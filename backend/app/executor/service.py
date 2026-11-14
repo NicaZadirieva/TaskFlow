@@ -12,15 +12,17 @@ from app.executor.schema import (
     ReassignedUserTaskRequest,
     RemoveUserFromTaskRequest,
 )
+from app.project.repository import ProjectRepositoryDeps
 from app.task.models import Task
 from app.user.models import TenantRole, User
 from app.user.repository import UserRepoDeps
 
 
 class ExecutorService:
-    def __init__(self, executor_repo: ExecutorRepoDeps, user_repo: UserRepoDeps):
+    def __init__(self, executor_repo: ExecutorRepoDeps, user_repo: UserRepoDeps, project_repo: ProjectRepositoryDeps):
         self.executor_repo = executor_repo
         self.user_repo = user_repo
+        self.project_repo = project_repo
 
     async def get_user_hourly_rate(self, task_id: int, user_id: int, tenant_id):
         existing = await self.executor_repo.get_by_task_and_user(
@@ -28,11 +30,7 @@ class ExecutorService:
             user_id=user_id,
             tenant_id=tenant_id,
         )
-        if existing is None or existing.removed or existing.hourly_rate is None:
-            return await self.user_repo.get_default_hourly_rate(
-                user_id=user_id, tenant_id=tenant_id
-            )
-        return existing.hourly_rate
+        return existing.hourly_rate if existing is not None else None
 
     async def change_hours_to_task(
         self, tenant_id, dto: OwnerChangeAssigneeHoursRequest
@@ -61,11 +59,12 @@ class ExecutorService:
         self, user_id: int, tenant_id: int, dto: CreateExecutorRequest
     ):
         stmt = (
-            select(Task.id)
+            select(Task)
             .where(Task.id == dto.task_id, Task.tenant_id == tenant_id)
             .with_for_update()
         )
-        if await self.executor_repo.db_session.scalar(stmt) is None:
+        task = await self.executor_repo.db_session.scalar(stmt)
+        if task is None:
             raise HTTPException(404, "Task not found")
 
         existing_user = await self.user_repo.get_by_login(dto.login, tenant_id)
@@ -92,6 +91,8 @@ class ExecutorService:
             raise HTTPException(409, "Assignment version is out of date")
         # Если была soft-deleted запись — реактивируем её, а не создаём дубль
         if existing is not None and existing.removed:
+            if existing.role_in_task != dto.role_in_task:
+                raise HTTPException(409, "Cannot change the role of a historical assignment")
             existing.removed = False
             existing.remove_reason = None
             existing.role_in_task = dto.role_in_task
@@ -101,7 +102,7 @@ class ExecutorService:
             elif dto.hours:
                 existing.hours = dto.hours
             existing.planned = dto.planned
-            existing.hourly_rate = dto.hourly_rate
+            # Reactivation retains the historical rate attached to recorded hours.
             return await self.executor_repo.save(existing), existing_user
 
         executor = Executor(
@@ -111,7 +112,7 @@ class ExecutorService:
             role_in_task=dto.role_in_task,
             hours=dto.hours,
             planned=dto.planned,
-            hourly_rate=dto.hourly_rate,
+            hourly_rate=await self.project_repo.get_hourly_rate(tenant_id, task.project_id, existing_user.id, dto.role_in_task),
             removed=False,
             assigned_by=user_id,  # кто назначил — текущий пользователь
         )
@@ -172,8 +173,8 @@ class ExecutorService:
         return await self.executor_repo.get_all_executors(user, only_active)
 
 
-def get_executor_service(executor_repo: ExecutorRepoDeps, user_repo: UserRepoDeps):
-    return ExecutorService(executor_repo, user_repo)
+def get_executor_service(executor_repo: ExecutorRepoDeps, user_repo: UserRepoDeps, project_repo: ProjectRepositoryDeps):
+    return ExecutorService(executor_repo, user_repo, project_repo)
 
 
 ExecutorServiceDeps = Annotated[ExecutorService, Depends(get_executor_service)]

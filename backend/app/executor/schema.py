@@ -9,7 +9,7 @@ from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field
 class CreateExecutorRequest(BaseModel):
     task_id: int
     login: str
-    role_in_task: str
+    role_in_task: str = Field(min_length=1, max_length=15)
     version: int | None = None
     hours: Decimal | None = None
     planned: Decimal | None = None

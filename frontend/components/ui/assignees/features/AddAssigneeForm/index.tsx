@@ -1,8 +1,10 @@
 'use client';
 
 import { PlusOutlined } from '@ant-design/icons';
-import { Form, Input, InputNumber, message, Modal, Select, Space } from 'antd';
+import { Form, Input, InputNumber, message, Modal, Select, Space, Typography } from 'antd';
 import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { getProjectRates } from '@/api/requests/project/rates/client/req';
 
 import { Executor } from '@/entities/executor.interface';
 import { User } from '@/entities/user.interface';
@@ -14,7 +16,6 @@ interface AddFormValues {
 	customRole?: string;
 	hours?: number;
 	planned?: number;
-	hourly_rate_from_admin: number;
 }
 
 const ROLE_OPTIONS = [
@@ -38,15 +39,22 @@ export default function AddAssigneeForm({
 	save,
 	isOpen,
 	onClose,
-	users
+	users,
+	projectId
 }: {
 	onClose: () => void;
 	isOpen: boolean;
 	save: (assignee: Executor) => void;
 	users?: User[];
+	projectId?: number | null;
 }) {
 	const [form] = Form.useForm<AddFormValues>();
 	const role = Form.useWatch('role', form);
+	const customRole = Form.useWatch('customRole', form);
+	const userId = Form.useWatch('userId', form);
+	const rates = useQuery({ queryKey: ['project-rates', projectId], queryFn: () => getProjectRates(projectId!), enabled: isOpen && projectId != null });
+	const selectedRole = role === OTHER_ROLE ? customRole?.trim() : role;
+	const rate = rates.data?.find(r => r.user_id === userId && r.role === selectedRole)?.hourly_rate ?? users?.find(u => u.id === userId)?.hourly_rate;
 
 	const userOptions = useMemo(
 		() =>
@@ -80,10 +88,9 @@ export default function AddAssigneeForm({
 				role_in_task: finalRole,
 				hours: values.hours ?? 0,
 				planned: values.planned ?? 1,
-				hourly_rate: values.hourly_rate_from_admin,
+				hourly_rate: rate,
 				is_active: true
 			};
-			console.log(newExecutor);
 			await save(newExecutor);
 
 			message.success(`${userLabel} добавлен`);
@@ -112,8 +119,7 @@ export default function AddAssigneeForm({
 				initialValues={{
 					role: 'Backend',
 					hours: 0,
-					planned: 1,
-					hourly_rate_from_admin: 0
+					planned: 1
 				}}
 			>
 				<Form.Item
@@ -149,7 +155,7 @@ export default function AddAssigneeForm({
 						label="Своя роль"
 						rules={[
 							{ required: true, message: 'Укажите роль' },
-							{ max: 60, message: 'Максимум 60 символов' },
+							{ max: 15, message: 'Максимум 15 символов' },
 							{
 								validator: (_, value) =>
 									value && !value.trim()
@@ -162,22 +168,7 @@ export default function AddAssigneeForm({
 					</Form.Item>
 				)}
 
-				<Form.Item
-					name="hourly_rate_from_admin"
-					label="Почасовая ставка, ₽"
-					rules={[
-						{ required: true, message: 'Укажите ставку' },
-						{ type: 'number', min: 0, message: 'Ставка не может быть меньше 0' }
-					]}
-				>
-					<InputNumber
-						min={0}
-						step={100}
-						precision={2}
-						style={{ width: '100%' }}
-						placeholder="Например, 1500"
-					/>
-				</Form.Item>
+				<Typography.Paragraph>Почасовая ставка: {rates.isError ? 'не удалось загрузить' : rates.isFetching ? 'загрузка…' : rate == null ? 'не задана' : `${rate} ₽/ч`}</Typography.Paragraph>
 
 				<Space size={12} className={styles.hoursRow}>
 					<Form.Item
