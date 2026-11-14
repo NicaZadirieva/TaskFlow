@@ -177,6 +177,7 @@ export default function TaskEditor({ task, canEdit }: { task: Task; canEdit: boo
 				</div>
 			</div>
 			<AddAssigneeForm
+				projectId={task.project_id}
 				isOpen={adding}
 				onClose={() => setAdding(false)}
 				save={addAssignee}

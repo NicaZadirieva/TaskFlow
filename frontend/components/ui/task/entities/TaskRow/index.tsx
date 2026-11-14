@@ -281,6 +281,7 @@ export default function TaskRow({ task, users, currentUser }: { task: Task, user
 				/>
 			)}
 			<AddAssigneeForm
+				projectId={task.project_id}
 				isOpen={adding}
 				onClose={() => setAdding(false)}
 				save={addAssignee}

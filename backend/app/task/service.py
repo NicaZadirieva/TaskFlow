@@ -7,6 +7,7 @@ from sqlalchemy import delete
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel, task_github_label
 from app.github_label.repository import GithubLabelRepoDeps
+from app.project.repository import ProjectRepositoryDeps
 from app.task.access import require_assignees_in_tenant, require_project_in_tenant
 from app.task.models import Task
 from app.task.schemas.create_task import CreateTaskRequest, UpdateTaskRequest
@@ -26,9 +27,11 @@ class TaskService:
         self,
         task_repo: TaskRepoDeps,
         github_label_repo: GithubLabelRepoDeps,
+        project_repo: ProjectRepositoryDeps,
     ):
         self.task_repo = task_repo
         self.github_label_repo = github_label_repo
+        self.project_repo = project_repo
 
     # ---------- write ----------
 
@@ -100,21 +103,20 @@ class TaskService:
                         new_task.id, tenant_id, tag.name, commit=False
                     )
             if dto.executors:
-                executors = [
-                    Executor(
+                executors = []
+                for e in dto.executors:
+                    executors.append(Executor(
                         user_id=e.user_id,
                         task_id=new_task.id,
                         tenant_id=tenant_id,
                         role_in_task=e.role_in_task,
                         hours=e.hours,
                         planned=e.planned,
-                        hourly_rate=e.hourly_rate,
+                        hourly_rate=await self.project_repo.get_hourly_rate(tenant_id, dto.project_id, e.user_id, e.role_in_task),
                         assigned_by=user_id,
                         is_active=True,
                         removed=False,
-                    )
-                    for e in dto.executors
-                ]
+                    ))
                 session.add_all(executors)
 
             await session.commit()
@@ -148,7 +150,7 @@ class TaskService:
             [task.id for task in items], user.tenant_id
         )
 
-        zero = Decimal("0")
+        zero = Decimal(0)
         enriched: list[TaskOut] = []
         total_planned = zero
         total_hours = zero
@@ -203,8 +205,9 @@ class TaskService:
 def get_task_service(
     task_repo: TaskRepoDeps,
     github_label_repo: GithubLabelRepoDeps,
+    project_repo: ProjectRepositoryDeps,
 ) -> TaskService:
-    return TaskService(task_repo, github_label_repo)
+    return TaskService(task_repo, github_label_repo, project_repo)
 
 
 TaskServiceDeps = Annotated[TaskService, Depends(get_task_service)]

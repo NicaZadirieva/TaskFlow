@@ -21,6 +21,7 @@ export function toCreateTaskRequest(task: TaskWithoutCreatedBy | NewTask): Creat
 
 		note: task.note ?? null,
 		task_images: task.task_images ?? null,
-		tags: task.tags ?? null
+		tags: task.tags ?? null,
+		executors: 'assignees' in task ? task.assignees.map(a => ({ user_id: a.user_id, login: a.login, role_in_task: a.role_in_task, is_active: a.is_active, hours: a.hours ?? 0, planned: a.planned ?? 0, hourly_rate: a.hourly_rate ?? 0 })) : null
 	};
 }

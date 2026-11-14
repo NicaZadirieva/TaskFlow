@@ -1,9 +1,8 @@
-from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.task.models import Priority, Status
 
@@ -19,11 +18,11 @@ class UpdateTaskProjectRequest(BaseModel):
 class CreateTaskExecutor(BaseModel):
     user_id: int
     login: str
-    role_in_task: str
+    role_in_task: str = Field(min_length=1, max_length=15)
     is_active: bool
     hours: Decimal
     planned: Decimal
-    hourly_rate: int
+    hourly_rate: int | None = None
 
 
 class CreateTaskRequest(BaseModel):
