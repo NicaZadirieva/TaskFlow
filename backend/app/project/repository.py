@@ -1,9 +1,9 @@
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import exists, select
+from sqlalchemy import delete, exists, select
 
-from app.project.models import Project
+from app.project.models import Project, ProjectRate
 from app.shared.db import DbSessionDeps
 from app.task.access import active_assignment, task_scope
 from app.task.models import Task
@@ -14,7 +14,36 @@ class ProjectRepository:
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
 
-    async def client_exists(self, client_id: int, tenant_id: int) -> bool:
+    async def get_hourly_rate(
+        self, tenant_id: int, project_id: int | None, user_id: int, role: str
+    ) -> int | None:
+        if project_id is not None:
+            stmt = (
+                select(ProjectRate.hourly_rate)
+                .join(Project, Project.id == ProjectRate.project_id)
+                .where(
+                    ProjectRate.project_id == project_id,
+                    ProjectRate.user_id == user_id,
+                    ProjectRate.role == role,
+                    Project.tenant_id == tenant_id,
+                )
+            )
+            rate = await self.db_session.scalar(stmt)
+            if rate is not None:
+                return rate
+        return await self.db_session.scalar(
+            select(User.hourly_rate).where(User.id == user_id, User.tenant_id == tenant_id)
+        )
+
+    async def list_project_rates(self, project_id: int) -> list[ProjectRate]:
+        return list(await self.db_session.scalars(select(ProjectRate).where(ProjectRate.project_id == project_id).order_by(ProjectRate.id)))
+
+    async def replace_project_rates(self, project_id: int, rates) -> None:
+        await self.db_session.execute(delete(ProjectRate).where(ProjectRate.project_id == project_id))
+        self.db_session.add_all([ProjectRate(project_id=project_id, **rate.model_dump()) for rate in rates])
+        await self.db_session.commit()
+
+    async def is_active_client_in_tenant(self, client_id: int, tenant_id: int) -> bool:
         stmt = (
             select(User.id)
             .where(
@@ -27,13 +56,13 @@ class ProjectRepository:
         )
         return await self.db_session.scalar(stmt) is not None
 
-    async def save(self, project: Project) -> Project:
+    async def save_project(self, project: Project) -> Project:
         self.db_session.add(project)
         await self.db_session.commit()
         await self.db_session.refresh(project)
         return project
 
-    async def list_visible(
+    async def list_accessible_projects(
         self, user: User, project_id: int | None = None
     ) -> list[Project]:
         stmt = select(Project).where(Project.tenant_id == user.tenant_id)
@@ -53,7 +82,7 @@ class ProjectRepository:
             await self.db_session.scalars(stmt.order_by(Project.name, Project.id))
         )
 
-    async def list_visible_tasks(
+    async def list_accessible_project_tasks(
         self, user: User, project_ids: list[int]
     ) -> list[Task]:
         if not project_ids:
