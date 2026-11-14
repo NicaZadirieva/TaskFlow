@@ -1,0 +1,1 @@
+Place components that are not route pages in the `components` folder. Organize them using the existing feature-sliced design structure (such as domain `entities`, `features`, and `widgets`), and keep route files focused on page composition.
