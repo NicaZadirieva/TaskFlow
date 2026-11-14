@@ -4,6 +4,8 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
 from app.executor.models import Executor
 from app.executor.repository import ExecutorRepository
 from app.executor.routes import add_hours_to_executor, change_hours_to_executor
@@ -14,7 +16,6 @@ from app.executor.schema import (
 from app.executor.service import ExecutorService
 from app.task.repository import TaskRepository
 from app.user.models import TenantRole, User
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 
 @pytest.mark.parametrize("operation", ["add", "change"])
@@ -45,7 +46,7 @@ def test_hours_response_totals(tmp_path, operation):
                                          hours=hours, planned=hours * 2,
                                          hourly_rate=100, removed=removed, is_active=active))
                 await session.commit()
-                service = ExecutorService(ExecutorRepository(session), None)
+                service = ExecutorService(ExecutorRepository(session), None, None)
                 user = SimpleNamespace(id=1, tenant_id=1, role=TenantRole.OWNER)
                 access = Mock(require_task=AsyncMock())
                 if operation == "add":

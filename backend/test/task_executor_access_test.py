@@ -19,6 +19,7 @@ from app.executor.service import ExecutorService
 from app.github_label.models import GithubLabel, task_github_label
 from app.github_label.repository import GithubLabelRepo
 from app.project.models import Project
+from app.project.repository import ProjectRepository
 from app.shared.db import Base, get_session
 from app.task.models import Status, Task
 from app.task.repository import TaskRepository
@@ -217,7 +218,7 @@ def test_create_task_service_validates_tenant_before_writing(
     )
     with Session(engine, expire_on_commit=False) as session:
         adapter = async_session_adapter(session)
-        service = TaskService(TaskRepository(adapter), GithubLabelRepo(adapter))
+        service = TaskService(TaskRepository(adapter), GithubLabelRepo(adapter), ProjectRepository(adapter))
         task_count = session.scalar(select(func.count()).select_from(Task))
         executor_count = session.scalar(select(func.count()).select_from(Executor))
         if error:
@@ -253,7 +254,7 @@ def test_create_executor_service_validates_tenant_before_writing(
     dto = CreateExecutorRequest(task_id=task_id, login=login, role_in_task="executor")
     with Session(engine, expire_on_commit=False) as session:
         adapter = async_session_adapter(session)
-        service = ExecutorService(ExecutorRepository(adapter), UserRepository(adapter))
+        service = ExecutorService(ExecutorRepository(adapter), UserRepository(adapter), ProjectRepository(adapter))
         executor_count = session.scalar(select(func.count()).select_from(Executor))
         if error:
             with pytest.raises(HTTPException) as exc:
