@@ -11,13 +11,6 @@ export function proxy(req: NextRequest) {
 		(p) => pathname === p || pathname.startsWith(`${p}/`)
 	);
 
-	// Уже авторизован, но зашёл на /login → выходим из системы
-	if (token && pathname === '/login') {
-		const response = NextResponse.redirect(new URL('/', req.url));
-		response.cookies.delete(COOKIE_NAME);
-		return response;
-	}
-
 	// Неавторизованного — на /login
 	if (!token && !isPublic) {
 		const loginUrl = new URL('/login', req.url);
