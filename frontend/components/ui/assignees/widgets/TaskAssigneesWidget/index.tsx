@@ -6,7 +6,6 @@ import { Button, Space, Typography } from 'antd';
 import { useMemo } from 'react';
 import TaskAssignee from '../../entities/TaskAssignee';
 
-
 const { Text } = Typography;
 
 export default function TaskAssigneesWidget({

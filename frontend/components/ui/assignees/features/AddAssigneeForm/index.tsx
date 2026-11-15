@@ -1,7 +1,16 @@
 'use client';
 
 import { PlusOutlined } from '@ant-design/icons';
-import { Form, Input, InputNumber, message, Modal, Select, Space, Typography } from 'antd';
+import {
+	Form,
+	Input,
+	InputNumber,
+	message,
+	Modal,
+	Select,
+	Space,
+	Typography
+} from 'antd';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getProjectRates } from '@/api/requests/project/rates/client/req';
@@ -31,9 +40,7 @@ const ROLE_OPTIONS = [
 
 const OTHER_ROLE = 'Other';
 
-
-const getUserLabel = (user: User) =>
-	user.name ?? user.email ?? String(user.id);
+const getUserLabel = (user: User) => user.name ?? user.email ?? String(user.id);
 
 export default function AddAssigneeForm({
 	save,
@@ -52,9 +59,15 @@ export default function AddAssigneeForm({
 	const role = Form.useWatch('role', form);
 	const customRole = Form.useWatch('customRole', form);
 	const userId = Form.useWatch('userId', form);
-	const rates = useQuery({ queryKey: ['project-rates', projectId], queryFn: () => getProjectRates(projectId!), enabled: isOpen && projectId != null });
+	const rates = useQuery({
+		queryKey: ['project-rates', projectId],
+		queryFn: () => getProjectRates(projectId!),
+		enabled: isOpen && projectId != null
+	});
 	const selectedRole = role === OTHER_ROLE ? customRole?.trim() : role;
-	const rate = rates.data?.find(r => r.user_id === userId && r.role === selectedRole)?.hourly_rate ?? users?.find(u => u.id === userId)?.hourly_rate;
+	const rate =
+		rates.data?.find((r) => r.user_id === userId && r.role === selectedRole)
+			?.hourly_rate ?? users?.find((u) => u.id === userId)?.hourly_rate;
 
 	const userOptions = useMemo(
 		() =>
@@ -128,15 +141,15 @@ export default function AddAssigneeForm({
 					rules={[{ required: true, message: 'Выберите пользователя' }]}
 				>
 					<Select
-						showSearch
+						showSearch={{
+							optionFilterProp: 'label',
+							filterOption: (input, option) =>
+								String(option?.label ?? '')
+									.toLowerCase()
+									.includes(input.toLowerCase())
+						}}
 						placeholder="Выберите из списка"
 						options={userOptions}
-						optionFilterProp="label"
-						filterOption={(input, option) =>
-							String(option?.label ?? '')
-								.toLowerCase()
-								.includes(input.toLowerCase())
-						}
 						autoFocus
 					/>
 				</Form.Item>
@@ -168,7 +181,16 @@ export default function AddAssigneeForm({
 					</Form.Item>
 				)}
 
-				<Typography.Paragraph>Почасовая ставка: {rates.isError ? 'не удалось загрузить' : rates.isFetching ? 'загрузка…' : rate == null ? 'не задана' : `${rate} ₽/ч`}</Typography.Paragraph>
+				<Typography.Paragraph>
+					Почасовая ставка:{' '}
+					{rates.isError
+						? 'не удалось загрузить'
+						: rates.isFetching
+							? 'загрузка…'
+							: rate == null
+								? 'не задана'
+								: `${rate} ₽/ч`}
+				</Typography.Paragraph>
 
 				<Space size={12} className={styles.hoursRow}>
 					<Form.Item

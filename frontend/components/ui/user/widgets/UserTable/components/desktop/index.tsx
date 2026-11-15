@@ -4,18 +4,14 @@ import { TenantRole, User } from '@/entities/user.interface';
 import { buildUserStatus } from '@/utils/buildUserStatus/buildUserStatus';
 import { Badge, Button, Table } from 'antd';
 
-
-
 const { Column } = Table;
-
-
 
 export default function DesktopUserTable({
 	onEdit,
 	dataSource
 }: {
 	onEdit?: (record: User) => void;
-	dataSource: User[]
+	dataSource: User[];
 }) {
 	return (
 		<div className="user-table-desktop">
@@ -39,15 +35,17 @@ export default function DesktopUserTable({
 						)
 					}
 				/>
-				{onEdit && <Column
-					title="Редактировать"
-					key="edit"
-					render={(_, record: User) => (
-						<Button type="link" onClick={() => onEdit(record)}>
-							Изменить
-						</Button>
-					)}
-				/>}
+				{onEdit && (
+					<Column
+						title="Редактировать"
+						key="edit"
+						render={(_, record: User) => (
+							<Button type="link" onClick={() => onEdit(record)}>
+								Изменить
+							</Button>
+						)}
+					/>
+				)}
 			</Table>
 		</div>
 	);

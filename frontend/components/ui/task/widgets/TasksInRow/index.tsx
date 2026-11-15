@@ -9,13 +9,13 @@ import getClientUsersReq from '@/api/requests/user/get_users/client/get_users.re
 import GetCurrentUserResponse from '@/api/dto/user/get_current_user/GetCurrentUserResponse';
 import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
 
-
-
-
-export default function TasksInRow({ currentUser, initialTasks,
+export default function TasksInRow({
+	currentUser,
+	initialTasks,
 	initialUsers,
-	search }: {
-	currentUser: GetCurrentUserResponse,
+	search
+}: {
+	currentUser: GetCurrentUserResponse;
 	initialTasks: Task[];
 	initialUsers: User[];
 	search: string;
@@ -49,7 +49,12 @@ export default function TasksInRow({ currentUser, initialTasks,
 				}}
 			>
 				{tasks.map((t) => (
-					<TaskRow key={t.id} task={t} users={users} currentUser={currentUser}/>
+					<TaskRow
+						key={t.id}
+						task={t}
+						users={users}
+						currentUser={currentUser}
+					/>
 				))}
 			</div>
 

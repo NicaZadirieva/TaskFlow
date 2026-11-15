@@ -1,17 +1,9 @@
 'use client';
 
 import { Executor } from '@/entities/executor.interface';
-import {
-	Alert,
-	Input,
-	InputNumber,
-	message,
-	Modal,
-	Typography
-} from 'antd';
+import { Alert, Input, InputNumber, message, Modal, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import styles from './index.module.css';
-
 
 const { Text } = Typography;
 
@@ -21,7 +13,7 @@ interface Props {
 	taskTitle?: string;
 	onClose: () => void;
 }
-
+// TODO: переделать компонент на форму, не вызывать setState внутри useEffect
 export default function UpdateTimeCostModal({
 	open,
 	assignee,

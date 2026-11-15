@@ -26,7 +26,13 @@ import cn from 'classnames';
 import TaskAssignee from '../../../assignees/entities/TaskAssignee';
 import AssigneeRemoval from '../../../assignees/features/RemoveAssigneeModal';
 import TimeCostsEditor from '../../../assignees/features/UpdateTimeCostModal';
-import { DividerWithMargins, GithubClickableTag, PriorityBadge, StatusTag, TooltipWithText } from '../../../shared';
+import {
+	DividerWithMargins,
+	GithubClickableTag,
+	PriorityBadge,
+	StatusTag,
+	TooltipWithText
+} from '../../../shared';
 import ShowDescription from '../ShowDescription';
 import ShowImages from '../ShowImages';
 import { User } from '@/entities/user.interface';
@@ -37,42 +43,60 @@ import { useReassignAssignee } from '@/hooks/useReassignAssignee';
 
 const { Text } = Typography;
 
-export default function TaskRow({ task, users, currentUser }: { task: Task, users: User[], currentUser: GetCurrentUserResponse }) {
+export default function TaskRow({
+	task,
+	users,
+	currentUser
+}: {
+	task: Task;
+	users: User[];
+	currentUser: GetCurrentUserResponse;
+}) {
 	const [showTimeEditor, setShowTimeEditor] = useState<boolean>(false);
 	const showTimeCostsEditor = () => setShowTimeEditor(true);
 	const hideTimeCostsEditor = () => setShowTimeEditor(false);
-	
+
 	const [showDesc, setShowDesc] = useState(false);
 	const showDescModal = () => setShowDesc(true);
 	const hideDescModal = () => setShowDesc(false);
-	
+
 	const [showImages, setShowImages] = useState(false);
 	const showImagesModal = () => setShowImages(true);
 	const hideImagesModal = () => setShowImages(false);
-	
-	const currentAssignee = task.assignees.filter((a) => a.user_id == currentUser.user_id)[0];
+
+	const currentAssignee = task.assignees.filter(
+		(a) => a.user_id == currentUser.user_id
+	)[0];
 	const isDescriptionLong = !!task.description && task.description.length > 180;
-	
+
 	const [removing, setRemoving] = useState<Executor | null>(null);
 	const [adding, setAdding] = useState(false);
-	
+
 	const activeCount = useMemo(
 		() => task.assignees.filter((a) => !a.removed).length,
 		[task.assignees]
 	);
 	const removedCount = task.assignees.length - activeCount;
-	
 
 	const removeAssigneeMutation = useRemoveAssignee({ taskId: task.id });
-	const addAssigneeMutation = useAddAssignee({ taskId: task.id, version: task.version });
+	const addAssigneeMutation = useAddAssignee({
+		taskId: task.id,
+		version: task.version
+	});
 	const reassignAssigneeMutation = useReassignAssignee({ taskId: task.id });
-	
+
 	const addAssignee = (a: Executor) => addAssigneeMutation.mutate(a);
 	const removeAssignee = (a: Executor) => removeAssigneeMutation.mutate(a);
 	const undoRemove = (a: Executor) => reassignAssigneeMutation.mutate(a);
 
-	const timeOver = task.hours.fact && task.hours.planned && task.hours.fact > task.hours.planned;
-	const budgetOver = task.budget.fact && task.budget.planned && task.budget.fact > task.budget.planned;
+	const timeOver =
+		task.hours.fact &&
+		task.hours.planned &&
+		task.hours.fact > task.hours.planned;
+	const budgetOver =
+		task.budget.fact &&
+		task.budget.planned &&
+		task.budget.fact > task.budget.planned;
 	const isOver = timeOver || budgetOver;
 
 	return (
@@ -92,7 +116,12 @@ export default function TaskRow({ task, users, currentUser }: { task: Task, user
 					}
 				}}
 				actions={[
-					<Button key="log" type="link" data-stop-card-click onClick={showTimeCostsEditor}>
+					<Button
+						key="log"
+						type="link"
+						data-stop-card-click
+						onClick={showTimeCostsEditor}
+					>
 						Изменить свои часы
 					</Button>
 				]}
@@ -118,7 +147,7 @@ export default function TaskRow({ task, users, currentUser }: { task: Task, user
 						>
 							<TooltipWithText text={task.title} />
 							{task.project_id && (
-								<Link href={`/projects/${  task.project_id}`}>
+								<Link href={`/projects/${task.project_id}`}>
 									<Button type="primary">К проекту</Button>
 								</Link>
 							)}

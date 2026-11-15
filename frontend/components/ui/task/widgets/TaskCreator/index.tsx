@@ -12,7 +12,11 @@ import { toCreateTaskRequest } from '@/api/dto/task/create/mapper/toCreateTaskRe
 import getClientUsersReq from '@/api/requests/user/get_users/client/get_users.req';
 import { Executor } from '@/entities/executor.interface';
 import { User } from '@/entities/user.interface';
-import { NewTask, TaskWithoutAssignees, TaskWithoutCreatedBy } from '@/utils/types';
+import {
+	NewTask,
+	TaskWithoutAssignees,
+	TaskWithoutCreatedBy
+} from '@/utils/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useRouter } from 'next/navigation';
@@ -63,7 +67,10 @@ export default function TaskCreator({
 	const [adding, setAdding] = useState(false);
 
 	// Задача без assignees
-	const [task, updateTask] = useState<TaskWithoutAssignees>(() => ({ ...createEmptyTask(), project_id: fixedProjectId }));
+	const [task, updateTask] = useState<TaskWithoutAssignees>(() => ({
+		...createEmptyTask(),
+		project_id: fixedProjectId
+	}));
 
 	// Исполнители — отдельный, независимый стейт
 	const [assignees, setAssignees] = useState<Executor[]>([]);
@@ -86,13 +93,17 @@ export default function TaskCreator({
 	/* ---------- Сохранение задачи ---------- */
 	const saveTaskMutation = useMutation({
 		mutationFn: (patch: TaskWithoutCreatedBy | NewTask) => {
-			const nextTask: TaskWithoutCreatedBy | NewTask = { ...task, ...patch, ...(fixedProjectId != null ? { project_id: fixedProjectId } : {}) };
+			const nextTask: TaskWithoutCreatedBy | NewTask = {
+				...task,
+				...patch,
+				...(fixedProjectId != null ? { project_id: fixedProjectId } : {})
+			};
 			return createTaskReq(toCreateTaskRequest(nextTask));
 		},
 
 		onSuccess: () => {
 			// 1. Список задач на доске должен увидеть новую задачу
-			queryClient.invalidateQueries({ queryKey: ['tasks'] }); 
+			queryClient.invalidateQueries({ queryKey: ['tasks'] });
 			queryClient.invalidateQueries({ queryKey: ['filter-tags'] });
 
 			// 2. Если API вернул созданную задачу — можно оптимистично добавить её в кэш
@@ -114,7 +125,11 @@ export default function TaskCreator({
 	});
 
 	const saveTask = useCallback(
-		(patch: TaskWithoutCreatedBy | NewTask) => saveTaskMutation.mutateAsync(patch).then(() => undefined).catch(() => undefined),
+		(patch: TaskWithoutCreatedBy | NewTask) =>
+			saveTaskMutation
+				.mutateAsync(patch)
+				.then(() => undefined)
+				.catch(() => undefined),
 		[saveTaskMutation]
 	);
 
@@ -188,8 +203,13 @@ export default function TaskCreator({
 
 	return (
 		<>
-			<TaskHeader title={task.title} description={task.description} status={task.status} priority={task.priority}
-				tags={task.tags} />
+			<TaskHeader
+				title={task.title}
+				description={task.description}
+				status={task.status}
+				priority={task.priority}
+				tags={task.tags}
+			/>
 			<div className={styles.grid}>
 				<EditTaskForm
 					projectOptions={fixedProjectId == null ? projectOptions : undefined}
@@ -214,7 +234,10 @@ export default function TaskCreator({
 						/>
 					</Card>
 
-					<Card className={styles.card} title={'Запланированные значения (без сохранения)'}>
+					<Card
+						className={styles.card}
+						title={'Запланированные значения (без сохранения)'}
+					>
 						<ShowMetrics
 							due_date={task.due_date?.toLocaleDateString('ru-RU')}
 							overdueDays={overdueDays}

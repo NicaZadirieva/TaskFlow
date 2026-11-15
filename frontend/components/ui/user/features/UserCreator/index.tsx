@@ -52,10 +52,18 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 					is_active: true
 				}}
 			>
-				<Form.Item label="Логин" name="login" rules={[{ required: true, message: 'Введите логин' }]}>
+				<Form.Item
+					label="Логин"
+					name="login"
+					rules={[{ required: true, message: 'Введите логин' }]}
+				>
 					<Input autoComplete="off" />
 				</Form.Item>
-				<Form.Item label="Пароль" name="password" rules={[{ required: true, message: 'Введите пароль' }]}>
+				<Form.Item
+					label="Пароль"
+					name="password"
+					rules={[{ required: true, message: 'Введите пароль' }]}
+				>
 					<Input.Password autoComplete="new-password" />
 				</Form.Item>
 				<Form.Item
@@ -91,12 +99,21 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 					/>
 				</Form.Item>
 
-				<Form.Item noStyle shouldUpdate={(previous, current) => previous.role !== current.role}>
-					{({ getFieldValue }) => getFieldValue('role') !== TenantRole.CLIENT ? (
-						<Form.Item label="Стоимость в час ₽/ч" name="hourly_rate" preserve={false}>
-							<InputNumber min={0} style={{ width: '100%' }} />
-						</Form.Item>
-					) : null}
+				<Form.Item
+					noStyle
+					shouldUpdate={(previous, current) => previous.role !== current.role}
+				>
+					{({ getFieldValue }) =>
+						getFieldValue('role') !== TenantRole.CLIENT ? (
+							<Form.Item
+								label="Стоимость в час ₽/ч"
+								name="hourly_rate"
+								preserve={false}
+							>
+								<InputNumber min={0} style={{ width: '100%' }} />
+							</Form.Item>
+						) : null
+					}
 				</Form.Item>
 
 				<Form.Item label="Активен" name="is_active" valuePropName="checked">

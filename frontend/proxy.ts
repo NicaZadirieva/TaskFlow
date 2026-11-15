@@ -23,7 +23,8 @@ export function proxy(req: NextRequest) {
 export const config = {
 	matcher: [
 		{
-			source: '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+			source:
+				'/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
 			missing: [
 				{ type: 'header', key: 'next-action' },
 				{ type: 'header', key: 'next-router-prefetch' },

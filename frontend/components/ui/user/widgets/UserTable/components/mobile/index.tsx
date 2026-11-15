@@ -2,8 +2,6 @@ import { TenantRole, User } from '@/entities/user.interface';
 import { buildUserStatus } from '@/utils/buildUserStatus/buildUserStatus';
 import { Button, Card, Tag, Typography } from 'antd';
 
-
-
 const { Text } = Typography;
 
 export default function MobileUserTable({
@@ -64,13 +62,15 @@ export default function MobileUserTable({
 							</Text>
 						</div>
 
-						{onEdit && <Button
-							type="link"
-							style={{ padding: 0, alignSelf: 'flex-start', marginTop: 4 }}
-							onClick={() => onEdit(item)}
-						>
-							Редактировать
-						</Button>}
+						{onEdit && (
+							<Button
+								type="link"
+								style={{ padding: 0, alignSelf: 'flex-start', marginTop: 4 }}
+								onClick={() => onEdit(item)}
+							>
+								Редактировать
+							</Button>
+						)}
 					</div>
 				</Card>
 			))}

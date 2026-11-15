@@ -1,6 +1,7 @@
 import { WarningOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import styles from './index.module.css';
 import { Tooltip } from 'antd';
+
 export const DefaultTaskNote = () => (
 	<TaskNote
 		note={{
@@ -10,6 +11,7 @@ export const DefaultTaskNote = () => (
 		}}
 	/>
 );
+
 export default function TaskNote({
 	note
 }: {

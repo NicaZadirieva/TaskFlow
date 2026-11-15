@@ -3,7 +3,9 @@ import RequestError from '@/api/utils/error';
 import getBackendUrl from '@/utils/getBackendUrl';
 import parseErrorMessage from '@/utils/parseErrorMessage';
 
-export default async function createTaskReqReal(task: CreateTaskRequest): Promise<true> {
+export default async function createTaskReqReal(
+	task: CreateTaskRequest
+): Promise<true> {
 	let res: Response;
 
 	try {

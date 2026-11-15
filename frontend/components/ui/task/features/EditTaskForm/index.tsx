@@ -1,7 +1,5 @@
 'use client';
 
-
-
 import { Task } from '@/entities/task.interface';
 import { getFormErrorMessage } from '@/utils/getFormErrorMessage';
 import { NewTask, TaskWithoutCreatedBy } from '@/utils/types';
@@ -21,7 +19,7 @@ import {
 	Upload
 } from 'antd';
 import dayjs from 'dayjs';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import EditTaskFormProps from './EditTaskForm.props';
 import EditTaskFormData from './EditTaskFormData.interface';
@@ -36,34 +34,47 @@ const STATUS_OPTIONS = [
 	{ value: 'DONE', label: 'Завершена' }
 ];
 
-const PRIORITY_OPTIONS = [  { value: 'low', label: 'Низкий' },
+const PRIORITY_OPTIONS = [
+	{ value: 'low', label: 'Низкий' },
 	{ value: 'medium', label: 'Средний' },
 	{ value: 'high', label: 'Высокий' }
 ];
 
-export default function EditTaskForm({ task, updateTask, saveTask, tagsOptions, projectOptions, onCancel, saving }: EditTaskFormProps) {
-  
-	const { handleSubmit, control, getValues, watch  } = useForm<EditTaskFormData>({
-		defaultValues: {
-			project_id: task?.project_id ?? null,
-			title: task ? task.title : '',
-			status: task ? task.status : undefined,
-			description: task ? task.description: '',
-			priority: task ? task.priority : 'medium',
-			due_date: task?.due_date ? (task.due_date.getTime() === 0 ? null : dayjs(task.due_date).toDate()) : null,
-			hours: task && task.hours ? task.hours : { fact: 0, planned: 0 },
-			budget: task && task.budget ? task.budget : { fact: 0, planned: 0 },
-			note: task ? task.note : undefined,
-			tags: task?.tags?.map(tag => tag.name) ?? [],
-			task_images: task?.task_images ?? []
+export default function EditTaskForm({
+	task,
+	updateTask,
+	saveTask,
+	tagsOptions,
+	projectOptions,
+	onCancel,
+	saving
+}: EditTaskFormProps) {
+	const { handleSubmit, control, getValues, watch } = useForm<EditTaskFormData>(
+		{
+			defaultValues: {
+				project_id: task?.project_id ?? null,
+				title: task ? task.title : '',
+				status: task ? task.status : undefined,
+				description: task ? task.description : '',
+				priority: task ? task.priority : 'medium',
+				due_date: task?.due_date
+					? task.due_date.getTime() === 0
+						? null
+						: dayjs(task.due_date).toDate()
+					: null,
+				hours: task && task.hours ? task.hours : { fact: 0, planned: 0 },
+				budget: task && task.budget ? task.budget : { fact: 0, planned: 0 },
+				note: task ? task.note : undefined,
+				tags: task?.tags?.map((tag) => tag.name) ?? [],
+				task_images: task?.task_images ?? []
+			}
 		}
-	});
- 
+	);
 
 	/** Преобразование данных формы в Task и отдача наверх */
-	const toTask = (data: EditTaskFormData): TaskWithoutCreatedBy | NewTask => ({
+	const toTask = useCallback((data: EditTaskFormData): TaskWithoutCreatedBy | NewTask => ({
 		...(task ?? ({} as Task)),
-    
+
 		title: data.title,
 		project_id: data.project_id ?? undefined,
 		status: data.status,
@@ -73,16 +84,19 @@ export default function EditTaskForm({ task, updateTask, saveTask, tagsOptions, 
 		hours: data.hours,
 		budget: data.budget,
 		note: data.note,
-		tags: data.tags?.map((tag) => { return {name: tag }}),
+		tags: data.tags?.map((tag) => {
+			return { name: tag };
+		}),
 		task_images: data.task_images
-	});
+	}), [task]);
 
 	useEffect(() => {
+		// TODO: переделай на useWatch
 		const sub = watch(() => {
 			updateTask(toTask(getValues()));
 		});
 		return () => sub.unsubscribe();
-	}, [watch, getValues, updateTask]);
+	}, [watch, getValues, updateTask, toTask]);
 
 	const onSubmit = async (data: EditTaskFormData) => {
 		updateTask(toTask(data));
@@ -106,14 +120,35 @@ export default function EditTaskForm({ task, updateTask, saveTask, tagsOptions, 
 
 			<Divider className={styles.divider} />
 
-			<Form layout="vertical" disabled={!saveTask} onFinish={handleSubmit(onSubmit)}>
+			<Form
+				layout="vertical"
+				disabled={!saveTask}
+				onFinish={handleSubmit(onSubmit)}
+			>
 				{/* --- Основное --- */}
 				<section className={styles.section}>
 					<Text className={styles.sectionTitle}>Основное</Text>
 
-					{projectOptions && <Controller name="project_id" control={control} render={({ field }) => (
-						<Form.Item label="Проект"><Select value={field.value ?? undefined} onChange={(value) => field.onChange(value ?? null)} options={projectOptions} allowClear showSearch optionFilterProp="label" size="large" placeholder="Без проекта" /></Form.Item>
-					)} />}
+					{projectOptions && (
+						<Controller
+							name="project_id"
+							control={control}
+							render={({ field }) => (
+								<Form.Item label="Проект">
+									<Select
+										value={field.value ?? undefined}
+										onChange={(value) => field.onChange(value ?? null)}
+										options={projectOptions}
+										allowClear
+										showSearch
+										optionFilterProp="label"
+										size="large"
+										placeholder="Без проекта"
+									/>
+								</Form.Item>
+							)}
+						/>
+					)}
 
 					<Controller
 						name="title"
@@ -414,10 +449,18 @@ export default function EditTaskForm({ task, updateTask, saveTask, tagsOptions, 
 				<Divider className={styles.divider} />
 
 				<Space className={styles.actions}>
-					<Button size="large" type="primary" htmlType="submit" disabled={!saveTask} loading={saving}>
+					<Button
+						size="large"
+						type="primary"
+						htmlType="submit"
+						disabled={!saveTask}
+						loading={saving}
+					>
 						Сохранить
 					</Button>
-					<Button size="large" onClick={onCancel}>Отмена</Button>
+					<Button size="large" onClick={onCancel}>
+						Отмена
+					</Button>
 				</Space>
 			</Form>
 		</Card>

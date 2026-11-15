@@ -1,4 +1,3 @@
-
 export interface FilterOptionData {
 	value: string; // на бэкенде
 	label: string; // на фронтенде
@@ -6,7 +5,7 @@ export interface FilterOptionData {
 }
 
 export default interface MultipleFilterDropdownProps {
-	iconSrc?: string; 
+	iconSrc?: string;
 	optionsGroupName: string;
 	widthInPx: number;
 	storage: FilterOptionData[];

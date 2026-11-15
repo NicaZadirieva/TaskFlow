@@ -92,8 +92,6 @@ export default function ShowMetrics({
 					/>
 				</div>
 			</div>
-
-      
 		</>
 	);
 }

@@ -9,9 +9,6 @@ type DecimalString = string;
 // datetime в JSON обычно приходит ISO-строкой.
 type ISODateTimeString = string;
 
-
-
-
 export interface TaskOut {
 	id: number;
 	version?: number;

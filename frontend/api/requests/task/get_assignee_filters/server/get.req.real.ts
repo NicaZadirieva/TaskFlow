@@ -5,7 +5,9 @@ import RequestError from '@/api/utils/error';
 import getBackendUrl from '@/utils/getBackendUrl';
 import parseErrorMessage from '@/utils/parseErrorMessage';
 
-export async function getFilterAssigneesRealServer(): Promise<ExecutorShortOut[]> {
+export async function getFilterAssigneesRealServer(): Promise<
+	ExecutorShortOut[]
+> {
 	let res: Response;
 
 	try {

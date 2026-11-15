@@ -7,7 +7,7 @@ import { Task } from '@/entities/task.interface';
 
 type AddAssigneeArgs = Pick<
 	Executor,
-  'login' | 'role_in_task' | 'hours' | 'planned' | 'hourly_rate'
+	'login' | 'role_in_task' | 'hours' | 'planned' | 'hourly_rate'
 >;
 
 interface UseAddAssigneeOptions {

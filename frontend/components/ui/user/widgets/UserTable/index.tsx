@@ -11,7 +11,13 @@ import UserEditor from '../../features/UserEditor';
 import DesktopUserTable from './components/desktop';
 import MobileUserTable from './components/mobile';
 
-export default function UserTable({ users, canEdit }: { users: User[]; canEdit: boolean }) {
+export default function UserTable({
+	users,
+	canEdit
+}: {
+	users: User[];
+	canEdit: boolean;
+}) {
 	const [editingRecord, setEditingRecord] = useState<User | null>(null);
 	const router = useRouter();
 	const onEdit = (record: User) => {
@@ -37,8 +43,6 @@ export default function UserTable({ users, canEdit }: { users: User[]; canEdit: 
 		}
 	};
 
-  
-
 	const onReset = () => setEditingRecord(null);
 
 	return (
@@ -52,11 +56,21 @@ export default function UserTable({ users, canEdit }: { users: User[]; canEdit: 
         }
       `}</style>
 
-			{canEdit && <Link href="/users/new"><Button type="primary">Создать пользователя</Button></Link>}
+			{canEdit && (
+				<Link href="/users/new">
+					<Button type="primary">Создать пользователя</Button>
+				</Link>
+			)}
 
-			<DesktopUserTable onEdit={canEdit ? onEdit : undefined} dataSource={users} />
+			<DesktopUserTable
+				onEdit={canEdit ? onEdit : undefined}
+				dataSource={users}
+			/>
 
-			<MobileUserTable onEdit={canEdit ? onEdit : undefined} dataSource={users} />
+			<MobileUserTable
+				onEdit={canEdit ? onEdit : undefined}
+				dataSource={users}
+			/>
 
 			{/* Модальное окно редактирования 
 	  TODO: доступно только OWNER*/}

@@ -77,7 +77,7 @@ export default function MultipleFilterDropdown({
 			optionRender={(option) => {
 				const v = String(option.value ?? '');
 				const l = String(option.label ?? '');
-				const dot = (option.data as any)?.dotHexColor;
+				const dot = option.data?.dotHexColor;
 				return (
 					<ColoredFilterOption
 						key={v}

@@ -8,10 +8,24 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+# Code style
+
+Use docs/rules/code-style.rule.md
+
 # When adding new request to API
 
 Use docs/rules/api-request.rule.md
 
+# When adding a new component or a page
+
+Use docs/rules/css-style.rule.md
+Use docs/rules/one-component-per-file.rule.md
+
 # When adding a new component (not a page)
 
 Use docs/rules/fsd.rule.md
+
+## After fixing a bug or creating a feature
+
+Use this command:
+prettier . --write

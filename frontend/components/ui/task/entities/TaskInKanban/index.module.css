@@ -2,14 +2,14 @@
 	border-radius: 0 !important;
 	height: 650px !important;
 	display: flex;
-	flex-direction: column
+	flex-direction: column;
 }
 
 .header {
 	width: 100%;
 	align-items: center;
 	height: 50px;
-	justify-content: space-between
+	justify-content: space-between;
 }
 
 .priority-status__wrapper {
@@ -24,7 +24,7 @@
 	display: flex;
 	align-items: flex-end;
 	flex-wrap: wrap;
-	gap: 6px
+	gap: 6px;
 }
 
 .attachments {
@@ -35,7 +35,7 @@
 .description__btn {
 	padding: 0;
 	margin-top: 4;
-	height: auto
+	height: auto;
 }
 
 .labels {

@@ -116,7 +116,11 @@ export default function SideMenu({ children }: { children: React.ReactNode }) {
 						size="small"
 						block
 						icon={<LogoutOutlined />}
-						style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+						style={{
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'center'
+						}}
 					>
 						Выход
 					</Button>
@@ -192,7 +196,10 @@ export default function SideMenu({ children }: { children: React.ReactNode }) {
 				{drawerContent}
 			</Sider>
 
-			<Layout className="side-menu-content" style={{ transition: 'margin 0.2s' }}>
+			<Layout
+				className="side-menu-content"
+				style={{ transition: 'margin 0.2s' }}
+			>
 				<div className="side-menu-mobile-spacer" />
 				<Content style={{ padding: 16, minWidth: 0 }}>{children}</Content>
 			</Layout>

@@ -1,4 +1,3 @@
-
 import { TaskOut } from '@/api/dto/task/get_tasks/TaskOut';
 import { Priority, TaskStatus } from '@/api/types/task.types';
 
@@ -8,7 +7,7 @@ const TEST_TASK: TaskOut = {
 	tenant_id: 1,
 	title: 'Исследовать варианты кэширования',
 	description:
-	  'Провести сравнительный анализ вариантов кэширования для высоконагруженных эндпоинтов: in-memory (LRU), Redis и CDN-кэш на уровне edge. Оценить latency, стоимость инфраструктуры, сложность инвалидации и влияние на консистентность данных. По итогам исследования подготовить краткий документ с рекомендацией и черновой схемой внедрения. Формат — timebox на 8 часов, оценка намеренно нестабильна.',
+		'Провести сравнительный анализ вариантов кэширования для высоконагруженных эндпоинтов: in-memory (LRU), Redis и CDN-кэш на уровне edge. Оценить latency, стоимость инфраструктуры, сложность инвалидации и влияние на консистентность данных. По итогам исследования подготовить краткий документ с рекомендацией и черновой схемой внедрения. Формат — timebox на 8 часов, оценка намеренно нестабильна.',
 	status: 'OPEN' as TaskStatus,
 	actual_hours: '4',
 	estimated_hours: '8',
@@ -60,8 +59,8 @@ const TEST_TASK: TaskOut = {
 	],
 	tags: [
 		{ id: 9, name: 'research', description: 'Исследование', tenant_id: 1 },
-		{ id: 10, name: 'performance', tenant_id: 1  },
-		{ id: 11, name: 'infra', tenant_id: 1  }
+		{ id: 10, name: 'performance', tenant_id: 1 },
+		{ id: 11, name: 'infra', tenant_id: 1 }
 	],
 	priority: 'high' as Priority
 };

@@ -8,7 +8,10 @@ import GithubLabelListOut from '@/api/dto/github_label/get_all/GithubLabelListOu
 function buildCookieHeader(
 	cookieStore: Awaited<ReturnType<typeof cookies>>
 ): string {
-	return cookieStore.getAll().map((c) => `${c.name}=${c.value}`).join('; ');
+	return cookieStore
+		.getAll()
+		.map((c) => `${c.name}=${c.value}`)
+		.join('; ');
 }
 
 export default async function getAllGithubLabelsReq(): Promise<GithubLabel[]> {

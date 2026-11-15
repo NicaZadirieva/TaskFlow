@@ -1,5 +1,7 @@
 import { FormHTMLAttributes } from 'react';
 
-export interface FormProps extends React.PropsWithChildren<FormHTMLAttributes<HTMLFormElement>> {
+export interface FormProps extends React.PropsWithChildren<
+	FormHTMLAttributes<HTMLFormElement>
+> {
 	title: string;
 }

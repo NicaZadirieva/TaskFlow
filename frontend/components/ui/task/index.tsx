@@ -1,4 +1,3 @@
-
 import DeadlineFilter from './entities/filters/DeadlineFilter';
 import PriorityTaskFilter from './entities/filters/PriorityTaskFilter';
 import StatusTaskFilter from './entities/filters/StatusTaskFilter';
@@ -13,5 +12,19 @@ import TaskCreator from './widgets/TaskCreator';
 import TaskEditor from './widgets/TaskEditor';
 import TasksInKanban from './widgets/TasksInKanban';
 import TasksInRow from './widgets/TasksInRow';
-export { DeadlineFilter, EditTaskForm, PriorityTaskFilter, ShowDescription, ShowImages, ShowMetrics, StatusTaskFilter, TaskCreator, TaskEditor, TaskHeader, TaskInKanban, TaskRow, TasksInKanban, TasksInRow };
-
+export {
+	DeadlineFilter,
+	EditTaskForm,
+	PriorityTaskFilter,
+	ShowDescription,
+	ShowImages,
+	ShowMetrics,
+	StatusTaskFilter,
+	TaskCreator,
+	TaskEditor,
+	TaskHeader,
+	TaskInKanban,
+	TaskRow,
+	TasksInKanban,
+	TasksInRow
+};

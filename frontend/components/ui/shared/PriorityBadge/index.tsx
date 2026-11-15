@@ -1,13 +1,8 @@
 import { Priority } from '@/entities/task.interface';
 import { Badge } from 'antd';
 
-
 type PriorityBadgeColor =
-  | 'success'
-  | 'error'
-  | 'default'
-  | 'warning'
-  | 'processing';
+	'success' | 'error' | 'default' | 'warning' | 'processing';
 
 const PRIORITY_META: Record<
 	Priority,

@@ -3,7 +3,9 @@ import RequestError from '@/api/utils/error';
 import getBackendUrl from '@/utils/getBackendUrl';
 import parseErrorMessage from '@/utils/parseErrorMessage';
 
-export async function getTasksClientReal(search?: URLSearchParams): Promise<TasksOut> {
+export async function getTasksClientReal(
+	search?: URLSearchParams
+): Promise<TasksOut> {
 	const qs = search?.toString();
 	const url = `${getBackendUrl()}/task/all${qs ? `?${qs}` : ''}`;
 

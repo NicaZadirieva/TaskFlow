@@ -27,11 +27,11 @@ export function useTaskFilters() {
 			// сброс пагинации, если меняем что-то кроме offset/limit
 			const touchedFilter =
 				patch.tag_ids !== undefined ||
-        patch.priority !== undefined ||
-        patch.status !== undefined ||
-        patch.deadline !== undefined ||
-        patch.sort_by !== undefined ||
-        patch.sort_order !== undefined;
+				patch.priority !== undefined ||
+				patch.status !== undefined ||
+				patch.deadline !== undefined ||
+				patch.sort_by !== undefined ||
+				patch.sort_order !== undefined;
 
 			if (!opts.keepOffset && (touchedFilter || patch.offset === undefined)) {
 				next.offset = 0;

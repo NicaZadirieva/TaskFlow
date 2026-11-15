@@ -1,6 +1,5 @@
 'use client';
 
-
 import { Priority } from '@/entities/task.interface';
 import { useTaskFilters } from '@/hooks/useTaskFilters';
 import MultipleFilterDropdown from '../../../features/MultipleFilterDropdown';

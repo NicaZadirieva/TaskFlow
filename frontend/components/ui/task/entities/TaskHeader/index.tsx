@@ -6,7 +6,6 @@ import { GithubClickableTag, PriorityBadge, StatusTag } from '../../../shared';
 import styles from './index.module.css';
 import TaskHeaderProps from './TaskHeader.props';
 
-
 export default function TaskHeader(props: TaskHeaderProps) {
 	return (
 		<Card classNames={{ body: cn(styles.card, styles['task-header']) }}>
@@ -23,17 +22,17 @@ export default function TaskHeader(props: TaskHeaderProps) {
 			</div>
 			<div className={styles['task-header__badges']}>
 				{props.tags &&
-          props.tags.map((tag) => {
-          	return (
-          		<GithubClickableTag
-          			githubLabel={tag}
-          			key={tag.name}
-          			onSelect={() => {
-          				/**TODO: добавить фильтр */
-          			}}
-          		></GithubClickableTag>
-          	);
-          })}
+					props.tags.map((tag) => {
+						return (
+							<GithubClickableTag
+								githubLabel={tag}
+								key={tag.name}
+								onSelect={() => {
+									/**TODO: добавить фильтр */
+								}}
+							></GithubClickableTag>
+						);
+					})}
 			</div>
 		</Card>
 	);

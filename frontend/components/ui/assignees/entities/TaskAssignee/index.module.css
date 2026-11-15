@@ -1,6 +1,6 @@
 .assignee-actions {
 	opacity: 0;
-	transition: opacity .15s ease;
+	transition: opacity 0.15s ease;
 }
 
 .assignee-row:hover {

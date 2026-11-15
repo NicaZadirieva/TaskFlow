@@ -1,13 +1,10 @@
 'use client';
 
-
-
 import { Card, message } from 'antd';
 
 import styles from './index.module.css';
 
 import { useCallback, useMemo, useState } from 'react';
-
 
 import { Executor } from '@/entities/executor.interface';
 import { Task } from '@/entities/task.interface';
@@ -22,25 +19,39 @@ import ShowMetrics from '../../entities/ShowMetrics';
 import TaskHeader from '../../entities/TaskHeader';
 import EditTaskForm from '../../features/EditTaskForm';
 
-export default function TaskEditor({ task, canEdit }: { task: Task; canEdit: boolean }) {
+export default function TaskEditor({
+	task,
+	canEdit
+}: {
+	task: Task;
+	canEdit: boolean;
+}) {
 	const router = useRouter();
 	const [version, setVersion] = useState(task.version);
 	const [saving, setSaving] = useState(false);
 	const saveTask = async (updated: Task) => {
-		if (version == null) { message.error('Не удалось определить версию задачи'); return }
+		if (version == null) {
+			message.error('Не удалось определить версию задачи');
+			return;
+		}
 		setSaving(true);
 		try {
 			const nextVersion = await updateTaskRequest(updated, version);
 			setVersion(nextVersion);
 			message.success('Задача сохранена');
 			router.refresh();
-		} catch (error) { message.error(error instanceof Error ? error.message : 'Не удалось сохранить задачу') }
-		finally { setSaving(false) }
+		} catch (error) {
+			message.error(
+				error instanceof Error ? error.message : 'Не удалось сохранить задачу'
+			);
+		} finally {
+			setSaving(false);
+		}
 	};
 	const [removing, setRemoving] = useState<Executor | null>(null);
 	const [adding, setAdding] = useState(false);
 
-	const [editedTask, updateEditedTask]  = useState<Task>(task);
+	const [editedTask, updateEditedTask] = useState<Task>(task);
 
 	/** Последнее удаление — для отката */
 	const [lastRemoved, setLastRemoved] = useState<{
@@ -52,7 +63,6 @@ export default function TaskEditor({ task, canEdit }: { task: Task; canEdit: boo
 	const updateTask = useCallback((patch: Partial<Task>) => {
 		updateEditedTask((prev) => ({ ...prev, ...patch }));
 	}, []);
-
 
 	/* ---------- Удаление ---------- */
 	const removeAssignee = (removed: Executor) => {
@@ -100,11 +110,15 @@ export default function TaskEditor({ task, canEdit }: { task: Task; canEdit: boo
 	};
 
 	const computeActualBudget = (assignee: Executor) => {
-		return assignee.hourly_rate ? assignee.hourly_rate * (assignee.hours ?? 0): 0;
+		return assignee.hourly_rate
+			? assignee.hourly_rate * (assignee.hours ?? 0)
+			: 0;
 	};
 
 	const computeEstimatedBudget = (assignee: Executor) => {
-		return assignee.hourly_rate ? assignee.hourly_rate * (assignee.planned ?? 0): 0;
+		return assignee.hourly_rate
+			? assignee.hourly_rate * (assignee.planned ?? 0)
+			: 0;
 	};
 
 	const computeActualHours = (assignee: Executor) => {
@@ -117,12 +131,12 @@ export default function TaskEditor({ task, canEdit }: { task: Task; canEdit: boo
 
 	/* ---------- Просрочка ---------- */
 	/**
-   * Вычисление количества дней просрочки.
-   * Просрочка не считается, если:
-   *  - нет даты дедлайна;
-   *  - задача выполнена (статус DONE / CLOSED — подставьте свои значения).
-   * Возвращает целое число дней просрочки (0, если не просрочено).
-   */
+	 * Вычисление количества дней просрочки.
+	 * Просрочка не считается, если:
+	 *  - нет даты дедлайна;
+	 *  - задача выполнена (статус DONE / CLOSED — подставьте свои значения).
+	 * Возвращает целое число дней просрочки (0, если не просрочено).
+	 */
 	const overdueDays = useMemo(() => {
 		if (!editedTask.due_date) return 0;
 
@@ -139,15 +153,25 @@ export default function TaskEditor({ task, canEdit }: { task: Task; canEdit: boo
 		return today.diff(dueDate, 'day');
 	}, [editedTask.due_date, editedTask.status]);
 
-
 	return (
 		<>
 			<TaskHeader {...editedTask} />
 			<div className={styles.grid}>
-				<EditTaskForm task={editedTask} updateTask={updateTask} saveTask={canEdit ? (patch) => saveTask({ ...editedTask, ...patch }) : undefined} saving={saving}/>
+				<EditTaskForm
+					task={editedTask}
+					updateTask={updateTask}
+					saveTask={
+						canEdit
+							? (patch) => saveTask({ ...editedTask, ...patch })
+							: undefined
+					}
+					saving={saving}
+				/>
 				<div className={styles.right}>
-					<Card title={'Эталонные значения для планирования'} className={styles.card}>
-            
+					<Card
+						title={'Эталонные значения для планирования'}
+						className={styles.card}
+					>
 						<ShowMetrics
 							due_date={editedTask.due_date?.toLocaleDateString('ru-RU')}
 							overdueDays={overdueDays /**TODO: посчитать на фронтенде */}
@@ -161,10 +185,22 @@ export default function TaskEditor({ task, canEdit }: { task: Task; canEdit: boo
 						<ShowMetrics
 							due_date={editedTask.due_date?.toLocaleDateString('ru-RU')}
 							overdueDays={overdueDays /**TODO: посчитать на фронтенде */}
-							actualBudget={editedTask.assignees.reduce((prev, cur) => prev + computeActualBudget(cur), 0)}
-							estimatedBudget={editedTask.assignees.reduce((prev, cur) => prev + computeEstimatedBudget(cur), 0)}
-							actualHours={editedTask.assignees.reduce((prev, cur) => prev + computeActualHours(cur), 0)}
-							estimatedHours={editedTask.assignees.reduce((prev, cur) => prev + computeEstimatedHours(cur), 0)}
+							actualBudget={editedTask.assignees.reduce(
+								(prev, cur) => prev + computeActualBudget(cur),
+								0
+							)}
+							estimatedBudget={editedTask.assignees.reduce(
+								(prev, cur) => prev + computeEstimatedBudget(cur),
+								0
+							)}
+							actualHours={editedTask.assignees.reduce(
+								(prev, cur) => prev + computeActualHours(cur),
+								0
+							)}
+							estimatedHours={editedTask.assignees.reduce(
+								(prev, cur) => prev + computeEstimatedHours(cur),
+								0
+							)}
 						/>
 						<TaskAssigneesWidget
 							assignees={editedTask.assignees}
@@ -194,4 +230,3 @@ export default function TaskEditor({ task, canEdit }: { task: Task; canEdit: boo
 		</>
 	);
 }
-

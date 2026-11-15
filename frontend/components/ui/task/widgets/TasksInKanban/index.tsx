@@ -15,7 +15,7 @@ export default function TasksInKanban({
 	initialUsers,
 	search
 }: {
-	currentUser: GetCurrentUserResponse,
+	currentUser: GetCurrentUserResponse;
 	initialTasks: Task[];
 	initialUsers: User[];
 	search: string;
@@ -40,8 +40,23 @@ export default function TasksInKanban({
 	});
 
 	return (
-		<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: 20, maxWidth: 1200, margin: '0 auto' }}>
-			{tasks.map((t) => <TaskInKanban key={t.id} task={t} users={users} currentUser={currentUser}/>)}
+		<div
+			style={{
+				display: 'grid',
+				gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
+				gap: 20,
+				maxWidth: 1200,
+				margin: '0 auto'
+			}}
+		>
+			{tasks.map((t) => (
+				<TaskInKanban
+					key={t.id}
+					task={t}
+					users={users}
+					currentUser={currentUser}
+				/>
+			))}
 		</div>
 	);
 }

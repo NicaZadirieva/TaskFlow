@@ -4,7 +4,7 @@ import CreateExecutorResponse from '@/api/dto/executor/create/CreateExecutorResp
 export default async function createExecutorReqMock(
 	dto: CreateExecutorRequest
 ) {
-	return  {
+	return {
 		id: 1,
 		user_id: 1,
 		user_name: 'Nica',

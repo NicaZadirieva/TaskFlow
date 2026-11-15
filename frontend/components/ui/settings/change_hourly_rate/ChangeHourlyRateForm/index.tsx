@@ -4,8 +4,6 @@ import { changeHourlyRateReq } from '@/api/requests';
 import { User } from '@/entities/user.interface';
 import { Button, Form, InputNumber, message } from 'antd';
 
-
-
 interface HourlyRateFormValues {
 	hourlyRate: number;
 }
@@ -13,7 +11,7 @@ interface HourlyRateFormValues {
 export default function ChangeHourlyRateForm({
 	currentUser
 }: {
-	currentUser: User | null
+	currentUser: User | null;
 }) {
 	const [form] = Form.useForm<HourlyRateFormValues>();
 

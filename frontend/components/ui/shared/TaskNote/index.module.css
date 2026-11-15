@@ -9,7 +9,6 @@
 	line-height: 1.4;
 	height: 70px;
 	overflow-y: auto;
-
 }
 
 /* Вариант "danger" — красный */
@@ -41,7 +40,7 @@
 /* Лейбл ("Причина:", "Timebox:" и т.п.) */
 .label {
 	font-weight: 600;
-	whiteSpace: nowrap;
+	whitespace: nowrap;
 	flex-shrink: 0;
 }
 

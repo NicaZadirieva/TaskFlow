@@ -6,7 +6,6 @@ import { Executor } from '@/entities/executor.interface';
 import { DeleteOutlined, UndoOutlined } from '@ant-design/icons';
 import styles from './index.module.css';
 
-
 export default function TaskAssignee({
 	assignee,
 	onChoose,

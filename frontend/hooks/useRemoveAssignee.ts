@@ -1,10 +1,8 @@
-
 import RemoveUserFromTaskResponse from '@/api/dto/executor/remove/RemoveUserFromTaskResponse';
 import removeExecutorFromTaskReq from '@/api/requests/executor/remove/client/remove.req';
 import { Executor } from '@/entities/executor.interface';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { message } from 'antd';
-
 
 type RemoveAssigneeArgs = Pick<Executor, 'user_id' | 'remove_reason'>;
 

@@ -81,12 +81,12 @@ export default function TaskInKanban({
 	);
 	const removedCount = task.assignees.length - activeCount;
 
-
 	const removeAssigneeMutation = useRemoveAssignee({ taskId: task.id });
-	const addAssigneeMutation = useAddAssignee({ taskId: task.id, version: task.version });
+	const addAssigneeMutation = useAddAssignee({
+		taskId: task.id,
+		version: task.version
+	});
 	const reassignAssigneeMutation = useReassignAssignee({ taskId: task.id });
-
-	
 
 	const addAssignee = (a: Executor) => addAssigneeMutation.mutate(a);
 	const removeAssignee = (a: Executor) => removeAssigneeMutation.mutate(a);

@@ -6,4 +6,3 @@ export default interface ColoredFilterOptionProps extends HtmlHTMLAttributes<HTM
 	data: FilterOptionData;
 	isActive?: boolean;
 }
-

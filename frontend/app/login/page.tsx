@@ -1,8 +1,5 @@
 'use client';
-import {
-	EyeInvisibleOutlined,
-	EyeTwoTone
-} from '@ant-design/icons';
+import { EyeInvisibleOutlined, EyeTwoTone } from '@ant-design/icons';
 import { Button, Form, Input, notification } from 'antd';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -12,7 +9,6 @@ import { getFormErrorMessage } from '../../utils/getFormErrorMessage';
 import { loginAction } from './api/actions';
 import styles from './index.module.css';
 import LoginFormData from './login_form.interface';
-
 
 export default function LoginPage() {
 	const router = useRouter();
@@ -36,7 +32,9 @@ export default function LoginPage() {
 			}
 			router.replace('/');
 		} catch {
-			api.error({ description: 'Не удалось выполнить вход. Попробуйте ещё раз.' });
+			api.error({
+				description: 'Не удалось выполнить вход. Попробуйте ещё раз.'
+			});
 		} finally {
 			setSubmitting(false);
 		}
@@ -113,6 +111,5 @@ export default function LoginPage() {
 				</TitledForm>
 			</div>
 		</>
-    
 	);
 }
