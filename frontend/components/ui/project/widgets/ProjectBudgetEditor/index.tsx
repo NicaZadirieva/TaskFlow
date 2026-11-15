@@ -1,6 +1,14 @@
 'use client';
 import styles from './index.module.css';
-import { Button, Card, Form, InputNumber, message } from 'antd';
+import {
+	Button,
+	Card,
+	Descriptions,
+	Form,
+	InputNumber,
+	Typography,
+	message
+} from 'antd';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ProjectSummary } from '@/api/requests/project/get_project/types';
@@ -20,6 +28,7 @@ export default function ProjectBudgetEditor({
 		setSaving(true);
 		try {
 			await updateProjectBudget(project.id, values);
+			messageApi.success('Бюджет и план часов сохранены');
 			setEditing(false);
 			router.refresh();
 		} catch {
@@ -32,9 +41,10 @@ export default function ProjectBudgetEditor({
 		<>
 			{contextHolder}
 			{editing ? (
-				<Card title="Редактирование бюджета и часов">
+				<Card title="Бюджет и план часов">
 					<Form
 						layout="vertical"
+						disabled={saving}
 						initialValues={{
 							budget: project.budget == null ? null : Number(project.budget),
 							budget_hours:
@@ -52,7 +62,11 @@ export default function ProjectBudgetEditor({
 								className={styles.fullWidth}
 							/>
 						</Form.Item>
-						<Form.Item label="Часы работ" name="budget_hours">
+						<Form.Item
+							label="Плановое количество часов"
+							name="budget_hours"
+							extra="Общий план по проекту для всех специалистов"
+						>
 							<InputNumber
 								min={0}
 								max={99999999.99}
@@ -61,13 +75,44 @@ export default function ProjectBudgetEditor({
 							/>
 						</Form.Item>
 						<Button type="primary" htmlType="submit" loading={saving}>
-							Сохранить
+							Сохранить бюджет и часы
 						</Button>{' '}
-						<Button onClick={() => setEditing(false)}>Отмена</Button>
+						<Button disabled={saving} onClick={() => setEditing(false)}>
+							Отмена
+						</Button>
 					</Form>
 				</Card>
 			) : (
-				<Button onClick={() => setEditing(true)}>Изменить бюджет и часы</Button>
+				<Card
+					title="Бюджет и план часов"
+					extra={<Button onClick={() => setEditing(true)}>Изменить</Button>}
+				>
+					<Descriptions
+						column={{ xs: 1, sm: 2 }}
+						items={[
+							{
+								key: 'budget',
+								label: 'Бюджет',
+								children:
+									project.budget == null
+										? 'Не указан'
+										: `${Number(project.budget).toLocaleString('ru-RU')} ₽`
+							},
+							{
+								key: 'hours',
+								label: 'План часов',
+								children:
+									project.budget_hours == null
+										? 'Не указан'
+										: `${Number(project.budget_hours).toLocaleString('ru-RU')} ч`
+							}
+						]}
+					/>
+					<Typography.Paragraph type="secondary">
+						Бюджет и часы — общий план проекта. Почасовые ставки специалистов
+						задаются ниже вместе с их ролями.
+					</Typography.Paragraph>
+				</Card>
 			)}
 		</>
 	);

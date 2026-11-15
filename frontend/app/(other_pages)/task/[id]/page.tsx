@@ -6,6 +6,7 @@ import RequestError from '@/api/utils/error';
 import TaskPageParams from './TaskPageParams';
 import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
 import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server/get_current_user.req';
+import getServerUsersReq from '@/api/requests/user/get_users/server/get_users.req';
 
 import { TenantRole } from '@/api/types/user.types';
 import TaskProjectEditor from '@/components/ui/task/features/TaskProjectEditor';
@@ -44,7 +45,12 @@ export default async function TaskPage({ params }: TaskPageParams) {
 
 	const mapped = fromTaskOut(task);
 
-	const projects = canEdit ? await getProjectsServerReq() : [];
+	const [projects, users] = canEdit
+		? await Promise.all([
+			getProjectsServerReq(),
+			getServerUsersReq().then((data) => data.users)
+		])
+		: [[], []];
 	return (
 		<>
 			{canEdit && (
@@ -58,6 +64,7 @@ export default async function TaskPage({ params }: TaskPageParams) {
 				key={`${mapped.id}-${mapped.version}`}
 				task={mapped}
 				canEdit={canEdit}
+				users={users}
 			/>
 		</>
 	);

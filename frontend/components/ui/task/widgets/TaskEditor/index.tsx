@@ -18,13 +18,16 @@ import { TaskNote } from '../../../shared';
 import ShowMetrics from '../../entities/ShowMetrics';
 import TaskHeader from '../../entities/TaskHeader';
 import EditTaskForm from '../../features/EditTaskForm';
+import { User } from '@/entities/user.interface';
 
 export default function TaskEditor({
 	task,
-	canEdit
+	canEdit,
+	users
 }: {
 	task: Task;
 	canEdit: boolean;
+	users: User[];
 }) {
 	const router = useRouter();
 	const [version, setVersion] = useState(task.version);
@@ -229,6 +232,7 @@ export default function TaskEditor({
 				isOpen={adding}
 				onClose={() => setAdding(false)}
 				save={addAssignee}
+				users={users}
 			/>
 
 			{removing && (

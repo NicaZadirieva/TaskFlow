@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button, Card, Modal, Typography } from 'antd';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import TaskCreator from '@/components/ui/task/widgets/TaskCreator';
 import type { ProjectSummary } from '@/api/requests/project/get_project/types';
@@ -12,11 +13,13 @@ import ProjectTaskList from './ProjectTaskList';
 export function ProjectTasksView({
 	project,
 	canCreate,
-	tagsOptions
+	tagsOptions,
+	children
 }: {
 	project: ProjectSummary;
 	canCreate: boolean;
 	tagsOptions: { value: string; label: string }[];
+	children?: ReactNode;
 }) {
 	const [creating, setCreating] = useState(false);
 	const router = useRouter();
@@ -35,13 +38,14 @@ export function ProjectTasksView({
 				Задачи проекта «{project.name}»
 			</Typography.Title>
 			{canCreate && (
-				<Button type="primary" onClick={() => setCreating(true)}>
+				<Button className={styles['create-task__btn']} type="primary" onClick={() => setCreating(true)}>
 					Создать задачу
 				</Button>
 			)}
 			<Card>
 				<ProjectTaskList tasks={project.tasks} />
 			</Card>
+			{children}
 			<Modal
 				title={`Новая задача проекта «${project.name}»`}
 				open={creating}

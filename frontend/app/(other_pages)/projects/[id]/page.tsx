@@ -7,6 +7,7 @@ import ProjectBudgetEditor from '@/components/ui/project/widgets/ProjectBudgetEd
 import ProjectRatesEditor from '@/components/ui/project/widgets/ProjectRatesEditor';
 import getAllGithubLabelsReq from '@/api/requests/github_label/server/get_all.req';
 import getProjectServerReq from '@/api/requests/project/get_project/server/req';
+import styles from '@/components/ui/project/index.module.css';
 
 function isValidProjectId(id: string) {
 	return /^\d+$/.test(id);
@@ -43,13 +44,24 @@ export default async function ProjectTasksPage({
 				project={project}
 				canCreate={canCreate}
 				tagsOptions={tags.map(({ name }) => ({ value: name, label: name }))}
-			/>
-			{user.role === TenantRole.OWNER && (
-				<>
-					<ProjectBudgetEditor project={project} />
-					<ProjectRatesEditor projectId={project.id} />
-				</>
-			)}
+			>
+				{user.role === TenantRole.OWNER && (
+					<section
+						className={styles.paymentSettings}
+						aria-labelledby="payment-settings-title"
+					>
+						<div>
+							<h2 id="payment-settings-title">Почасовая оплата</h2>
+							<p>
+								Задайте бюджет проекта и согласуйте ставки до назначения
+								специалистов на задачи.
+							</p>
+						</div>
+						<ProjectBudgetEditor project={project} />
+						<ProjectRatesEditor projectId={project.id} />
+					</section>
+				)}
+			</ProjectTasksView>
 		</>
 	);
 }

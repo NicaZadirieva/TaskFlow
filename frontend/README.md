@@ -13,7 +13,21 @@ hosts. Server requests use the backend URL directly and must forward cookies
 from the incoming request explicitly. Backend 401 and 403 responses pass through
 the API proxy without redirects to the login page.
 
-## Getting Started
+## Project hourly payment settings
+
+Project owners can configure hourly payment below the project task list. Budget
+and planned hours are project totals; specialist roles and hourly rates are saved
+together in a separate form. Each specialist and role pair must be unique.
+
+When adding a rate, the form shows whether that role already has a project rate
+or uses the specialist's default. Owners can copy the default into the form.
+Save roles and rates before assigning specialists to tasks with matching roles:
+assignment rates are captured at assignment time, and existing assignments are
+not recalculated. Without either rate, the assignment's hours have no monetary
+cost in budget calculations. The expandable guide also explains restrictions on
+changing rates for active assignees after a project has started.
+
+## Local development
 
 First, run the development server:
 
