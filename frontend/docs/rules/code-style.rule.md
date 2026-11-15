@@ -28,6 +28,25 @@ Example — Ant Design v6 `Select`:
   }}
 />
 
+Example - Ant Design v6 Listy instead of List:
+
+```tsx
+// ❌ Deprecated
+<List
+  dataSource={items}
+  renderItem={(item) => <List.Item>{item.content}</List.Item>}
+  rowKey="id"
+/>
+
+```tsx
+// ✅ Current
+<Listy
+  items={items}
+  itemRender={(item) => item.content}
+  rowKey="id"
+  height={400} // height is required for virtual scrolling
+/>
+
 ## Readability: No Complex Constructions
 
 **Do not write complex constructions. Divide them into simple, readable functions.**

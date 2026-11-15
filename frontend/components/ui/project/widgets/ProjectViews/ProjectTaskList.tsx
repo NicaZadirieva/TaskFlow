@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Empty, List, Tag } from 'antd';
+import { Empty, List, Listy, Tag } from 'antd';
 import type { ProjectSummary } from '@/api/requests/project/get_project/types';
 
 const labels: Record<string, string> = {
@@ -22,25 +22,21 @@ export default function ProjectTaskList({
 	tasks: ProjectSummary['tasks'];
 	limit?: number;
 }) {
-	return (
-		<List
-			size="small"
-			dataSource={limit ? tasks.slice(0, limit) : tasks}
-			locale={{
-				emptyText: (
-					<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Нет задач" />
-				)
-			}}
-			renderItem={(task) => (
-				<List.Item
-					extra={
-						<Tag color={colors[task.status]}>
-							{labels[task.status] ?? task.status}
-						</Tag>
-					}
-				>
+	const displayTasks = limit ? tasks.slice(0, limit) : tasks;
+
+	return displayTasks.length === 0 ? (
+		<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Нет задач" />
+	) : (
+		<Listy
+			items={displayTasks}
+			rowKey="id"
+			itemRender={(task) => (
+				<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
 					<Link href={`/task/${task.id}`}>{task.title}</Link>
-				</List.Item>
+					<Tag color={colors[task.status]}>
+						{labels[task.status] ?? task.status}
+					</Tag>
+				</div>
 			)}
 		/>
 	);
