@@ -3,10 +3,11 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy import delete, exists, select
 
+from app.executor.models import Executor
 from app.project.models import Project, ProjectRate
 from app.shared.db import DbSessionDeps
 from app.task.access import active_assignment, task_scope
-from app.task.models import Task
+from app.task.models import Status, Task
 from app.user.models import TenantRole, User
 
 
@@ -54,6 +55,35 @@ class ProjectRepository:
             [ProjectRate(project_id=project_id, **rate.model_dump()) for rate in rates]
         )
         await self.db_session.commit()
+
+    async def get_rate_locked_user_ids(
+        self, project_id: int, tenant_id: int
+    ) -> set[int]:
+        """Return active assignees whose rates are locked in a started project."""
+        started = await self.db_session.scalar(
+            select(Task.id)
+            .where(
+                Task.project_id == project_id,
+                Task.tenant_id == tenant_id,
+                Task.status.in_([Status.IN_PROGRESS, Status.DONE]),
+            )
+            .limit(1)
+        )
+        if started is None:
+            return set()
+        return set(
+            await self.db_session.scalars(
+                select(Executor.user_id)
+                .join(Task, Task.id == Executor.task_id)
+                .where(
+                    Task.project_id == project_id,
+                    Task.tenant_id == tenant_id,
+                    Executor.tenant_id == tenant_id,
+                    Executor.is_active.is_(True),
+                    Executor.removed.is_(False),
+                )
+            )
+        )
 
     async def is_active_client_in_tenant(self, client_id: int, tenant_id: int) -> bool:
         stmt = (

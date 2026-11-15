@@ -31,7 +31,13 @@ export default function ProjectTaskList({
 			items={displayTasks}
 			rowKey="id"
 			itemRender={(task) => (
-				<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+				<div
+					style={{
+						display: 'flex',
+						justifyContent: 'space-between',
+						alignItems: 'center'
+					}}
+				>
 					<Link href={`/task/${task.id}`}>{task.title}</Link>
 					<Tag color={colors[task.status]}>
 						{labels[task.status] ?? task.status}

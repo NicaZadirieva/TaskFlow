@@ -6,15 +6,7 @@ import {
 	PictureOutlined,
 	PlusOutlined
 } from '@ant-design/icons';
-import {
-	Badge,
-	Button,
-	Card,
-	Popover,
-	Space,
-	Tag,
-	Typography
-} from 'antd';
+import { Badge, Button, Card, Popover, Space, Tag, Typography } from 'antd';
 import styles from './index.module.css';
 
 import { useMemo, useState } from 'react';
@@ -243,7 +235,11 @@ export default function TaskInKanban({
 					</Space>
 				</div>
 				<div className={cn(styles.scrollArea, styles.assigneesScrollArea)}>
-					<Space orientation="vertical" size={4} className={styles.assigneeList}>
+					<Space
+						orientation="vertical"
+						size={4}
+						className={styles.assigneeList}
+					>
 						{task.assignees.map((assignee) => {
 							return (
 								<TaskAssignee

@@ -64,12 +64,12 @@ export default function UserEditor({
 				initialValues={
 					editingRecord
 						? {
-							name: editingRecord.name,
-							email: editingRecord.email,
-							role: editingRecord.role,
-							is_active: editingRecord.is_active,
-							hourly_rate: editingRecord.hourly_rate
-						}
+								name: editingRecord.name,
+								email: editingRecord.email,
+								role: editingRecord.role,
+								is_active: editingRecord.is_active,
+								hourly_rate: editingRecord.hourly_rate
+							}
 						: undefined
 				}
 			>

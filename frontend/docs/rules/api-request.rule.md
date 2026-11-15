@@ -39,13 +39,14 @@ result.
 ```jsx
 // ❌ BANNED — fetch inside a component
 function UserCard({ id }) {
-  const [user, setUser] = useState(null);
+	const [user, setUser] = useState(null);
 
-  useEffect(() => {
-    fetch(`/api/users/${id}`)
-      .then((r) => r.json())
-      .then(setUser);
-  }, [id]);
+	useEffect(() => {
+		fetch(`/api/users/${id}`)
+			.then((r) => r.json())
+			.then(setUser);
+	}, [id]);
 
-  return <div>{user?.name}</div>;
+	return <div>{user?.name}</div>;
 }
+```

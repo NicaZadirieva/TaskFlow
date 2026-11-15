@@ -8,7 +8,5 @@ export async function saveProjectRates(
 	projectId: number,
 	rates: ProjectRate[]
 ) {
-	return isMockEnabled()
-		? mockRequest()
-		: realRequest(projectId, rates);
+	return isMockEnabled() ? mockRequest() : realRequest(projectId, rates);
 }

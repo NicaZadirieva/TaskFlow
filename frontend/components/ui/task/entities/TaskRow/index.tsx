@@ -5,15 +5,7 @@ import {
 	PictureOutlined,
 	PlusOutlined
 } from '@ant-design/icons';
-import {
-	Badge,
-	Button,
-	Card,
-	Popover,
-	Space,
-	Tag,
-	Typography
-} from 'antd';
+import { Badge, Button, Card, Popover, Space, Tag, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import styles from './index.module.css';
 

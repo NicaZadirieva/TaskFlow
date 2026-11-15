@@ -1,16 +1,18 @@
 import { TenantRole } from '@/api/types/user.types';
+import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server/get_current_user.req';
+import getServerUsersReq from '@/api/requests/user/get_users/server/get_users.req';
 import { ChangeHourlyRateForm } from '@/components/ui/settings';
-import { User } from '@/entities/user.interface';
+import { Result } from 'antd';
 
-export default function ChangeHourlyRatePage() {
-	const currentUser: User = {
-		id: 101,
-		login: 'anna',
-		role: TenantRole.OWNER,
-		name: 'Анна Демченко',
-		email: 'anna@taskflow.io',
-		is_active: true,
-		hourly_rate: 1500 // ₽
-	};
+export default async function ChangeHourlyRatePage() {
+	const identity = await getCurrentUserServerReq();
+	if (identity.role !== TenantRole.OWNER) {
+		return <Result status="403" title="Доступ запрещён" />;
+	}
+	const { users } = await getServerUsersReq();
+	const currentUser = users.find((user) => user.id === identity.user_id);
+	if (!currentUser || !currentUser.is_active) {
+		return <Result status="403" title="Доступ запрещён" />;
+	}
 	return <ChangeHourlyRateForm currentUser={currentUser} />;
 }

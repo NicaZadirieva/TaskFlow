@@ -28,4 +28,4 @@ Use docs/rules/fsd.rule.md
 ## After fixing a bug or creating a feature
 
 Use this command:
-prettier . --write
+npx run prettier . --write

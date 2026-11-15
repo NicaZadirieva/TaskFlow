@@ -5,8 +5,13 @@ const COOKIE_NAME = 'jwt';
 
 export function proxy(req: NextRequest) {
 	const { pathname } = req.nextUrl;
-	const token = req.cookies.get(COOKIE_NAME)?.value;
+	// API authentication belongs to the backend so callers receive JSON errors.
+	if (pathname === '/api/backend' || pathname.startsWith('/api/backend/')) {
+		return NextResponse.next();
+	}
 
+	const token = req.cookies.get(COOKIE_NAME)?.value;
+	
 	const isPublic = PUBLIC_PATHS.some(
 		(p) => pathname === p || pathname.startsWith(`${p}/`)
 	);

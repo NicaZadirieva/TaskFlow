@@ -5,7 +5,7 @@ import isMockEnabled from '@/utils/isMockEnabled';
 import parseErrorMessage from '@/utils/parseErrorMessage';
 import createProjectMock from '../req.mock';
 import type { CreateProjectRequest, CreateProjectResponse } from '../types';
-
+// TODO: отрефакторить
 export default async function createProjectServerReq(
 	data: CreateProjectRequest
 ): Promise<CreateProjectResponse> {

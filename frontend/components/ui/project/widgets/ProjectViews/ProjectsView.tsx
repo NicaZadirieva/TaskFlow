@@ -74,8 +74,8 @@ export function ProjectsView({
 												<CalendarOutlined /> Срок:{' '}
 												{project.deadline
 													? new Date(project.deadline).toLocaleDateString(
-														'ru-RU'
-													)
+															'ru-RU'
+														)
 													: 'Не указан'}
 											</Typography.Text>
 										</Space>

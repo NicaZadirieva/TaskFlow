@@ -12,7 +12,7 @@
 
 Example — Ant Design v6 `Select`:
 
-```tsx
+````tsx
 // ❌ Deprecated
 <Select
   showSearch
@@ -51,23 +51,23 @@ Example - Ant Design v6 Listy instead of List:
 
 **Do not write complex constructions. Divide them into simple, readable functions.**
 
-Complexity hides bugs and makes code review harder. When a piece of logic has more 
+Complexity hides bugs and makes code review harder. When a piece of logic has more
 than one branch, extract it into a named function with early returns.
 
 ### Rules
 
-- **No nested ternaries.** A ternary may contain at most one condition. If you need 
+- **No nested ternaries.** A ternary may contain at most one condition. If you need
   two or more, extract a function with `if`/`return`.
-- **No multi-level ternaries inside JSX.** JSX must stay declarative. Move all 
+- **No multi-level ternaries inside JSX.** JSX must stay declarative. Move all
   conditional rendering logic into a named helper function or a small component.
-- **Prefer early returns over `else`.** Flat `if (...) return ...;` sequences read 
+- **Prefer early returns over `else`.** Flat `if (...) return ...;` sequences read
   top-to-bottom and eliminate indentation pyramids.
-- **Name the function after the question it answers**, not after the mechanism: 
+- **Name the function after the question it answers**, not after the mechanism:
   `getHourlyRateText`, not `formatRate`.
-- **Keep functions pure when possible.** Pass dependencies as arguments instead of 
+- **Keep functions pure when possible.** Pass dependencies as arguments instead of
   closing over component state, so the function is testable in isolation.
 - **One function, one job.** If a helper needs a comment explaining a branch, split it.
-- **Extract to a component when the output is purely presentational** and reused, or 
+- **Extract to a component when the output is purely presentational** and reused, or
   when it bundles a label with a value.
 
 ### Example — forbidden
@@ -99,7 +99,7 @@ useEffect(() => {
     setComment('');
   }
 }, [open, assignee]);
-```
+````
 
 ## React: Handle React Compiler "incompatible library" skips
 
@@ -116,11 +116,12 @@ values across a memoization boundary.
 ```jsx
 // ❌ BANNED — incompatible function passed down to a memoized child
 function Form() {
-  const { watch } = useForm();
-  const email = watch('email'); // interior-mutable function
-  return <MemoizedField value={email} />; // stale UI risk
+	const { watch } = useForm();
+	const email = watch('email'); // interior-mutable function
+	return <MemoizedField value={email} />; // stale UI risk
 }
 
 // ✅ useWatch is the compiler-safe replacement for watch()
 const { control } = useForm();
 const email = useWatch({ control, name: 'email' });
+```

@@ -27,13 +27,27 @@ class ProjectService:
         return await self.repository.list_project_rates(project_id)
 
     async def replace_project_rates(self, user: User, project_id: int, rates):
-        await self.get_project_rates(user, project_id)
+        existing = await self.get_project_rates(user, project_id)
         keys = {(rate.user_id, rate.role) for rate in rates}
         if len(keys) != len(rates):
             raise HTTPException(422, "Duplicate user and role")
         await require_assignees_in_tenant(
             self.repository.db_session, {rate.user_id for rate in rates}, user.tenant_id
         )
+        previous = {(rate.user_id, rate.role): rate.hourly_rate for rate in existing}
+        updated = {(rate.user_id, rate.role): rate.hourly_rate for rate in rates}
+        changed_user_ids = {
+            user_id
+            for user_id, role in previous.keys() | updated.keys()
+            if previous.get((user_id, role)) != updated.get((user_id, role))
+        }
+        locked_user_ids = await self.repository.get_rate_locked_user_ids(
+            project_id, user.tenant_id
+        )
+        if changed_user_ids & locked_user_ids:
+            raise HTTPException(
+                409, "Cannot change rates for active assignees in a started project"
+            )
         await self.repository.replace_project_rates(project_id, rates)
 
     async def create_project(self, user: User, dto: CreateProjectRequest) -> Project:

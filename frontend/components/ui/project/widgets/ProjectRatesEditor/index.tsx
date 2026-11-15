@@ -37,8 +37,10 @@ export default function ProjectRatesEditor({
 			await saveProjectRates(projectId, values ?? []);
 			await rates.refetch();
 			messageApi.success('Ставки сохранены');
-		} catch {
-			messageApi.error('Не удалось сохранить ставки');
+		} catch (error) {
+			messageApi.error(
+				error instanceof Error ? error.message : 'Не удалось сохранить ставки'
+			);
 		} finally {
 			setSaving(false);
 		}
@@ -55,6 +57,10 @@ export default function ProjectRatesEditor({
 			<p>
 				Если ставка для участника и роли не указана, применяется его ставка по
 				умолчанию. Ставка сохраняется при назначении на задачу.
+			</p>
+			<p>
+				Если хотя бы одна задача проекта в работе или завершена, ставки активных
+				исполнителей нельзя добавлять, изменять или удалять.
 			</p>
 			<Form
 				form={form}

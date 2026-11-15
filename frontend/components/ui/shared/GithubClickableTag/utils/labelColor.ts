@@ -6,9 +6,13 @@ export interface LabelColors {
 
 function hexToRgb(hex: string) {
 	const digits = hex.replace('#', '');
-	const expandedDigits = digits.length === 3
-		? digits.split('').map((digit) => digit + digit).join('')
-		: digits;
+	const expandedDigits =
+		digits.length === 3
+			? digits
+					.split('')
+					.map((digit) => digit + digit)
+					.join('')
+			: digits;
 	const packedColor = parseInt(expandedDigits, 16);
 	return {
 		red: (packedColor >> 16) & 255,
@@ -37,14 +41,17 @@ function linearChannel(channel: number): number {
 function luminance(hex: string): number {
 	const { red, green, blue } = hexToRgb(hex);
 	// Linearize sRGB channels before weighting their perceived brightness.
-	return 0.2126 * linearChannel(red) + 0.7152 * linearChannel(green) + 0.0722 * linearChannel(blue);
+	return (
+		0.2126 * linearChannel(red) +
+		0.7152 * linearChannel(green) +
+		0.0722 * linearChannel(blue)
+	);
 }
 
 function shade(hex: string, amount: number): string {
 	const { red, green, blue } = hexToRgb(hex);
-	const shiftChannel = (channel: number) => amount < 0
-		? channel * (1 + amount)
-		: channel + (255 - channel) * amount;
+	const shiftChannel = (channel: number) =>
+		amount < 0 ? channel * (1 + amount) : channel + (255 - channel) * amount;
 	return rgbToHex(shiftChannel(red), shiftChannel(green), shiftChannel(blue));
 }
 

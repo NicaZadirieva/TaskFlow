@@ -39,9 +39,14 @@ export default function MultipleFilterDropdown({
 			showSearch={showSearch ? { optionFilterProp: 'label' } : false}
 			maxTagCount={0}
 			maxTagPlaceholder={(omittedValues) => (
-				<FilterSelectionLabel count={omittedValues.length} filterName={optionsGroupName} />
+				<FilterSelectionLabel
+					count={omittedValues.length}
+					filterName={optionsGroupName}
+				/>
 			)}
-			placeholder={<FilterSelectionLabel count={0} filterName={optionsGroupName} />}
+			placeholder={
+				<FilterSelectionLabel count={0} filterName={optionsGroupName} />
+			}
 			options={storage}
 			optionRender={(option) => {
 				const v = String(option.value ?? '');

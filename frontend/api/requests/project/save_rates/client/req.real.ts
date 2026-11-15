@@ -15,6 +15,11 @@ export async function saveProjectRates(
 			body: JSON.stringify(rates)
 		}
 	);
+	if (response.status === 409) {
+		throw new Error(
+			'Нельзя менять ставки активных исполнителей в начавшемся проекте'
+		);
+	}
 	if (!response.ok) {
 		throw new Error('Не удалось сохранить ставки');
 	}

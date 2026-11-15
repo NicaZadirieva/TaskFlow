@@ -1,6 +1,9 @@
+import pytest
 from sqlalchemy.orm import Session
 
+from app.executor.models import Executor
 from app.project.routes import router
+from app.task.models import Status, Task
 from app.user.models import User
 from test.task_executor_access_test import api  # noqa: F401
 
@@ -50,3 +53,95 @@ def test_project_rates_are_scoped_and_assignment_keeps_snapshot(api):  # noqa: F
     )
     assert fallback.status_code == 201
     assert fallback.json()["hourly_rate"] == 700
+
+
+@pytest.mark.parametrize("status", [Status.IN_PROGRESS, Status.DONE])
+@pytest.mark.parametrize("change", ["update", "delete", "role", "add"])
+def test_started_project_protects_active_assignee_rates(api, status, change):  # noqa: F811
+    client, _, engine = api
+    client.app.include_router(router)
+    rate = {"user_id": 5, "role": "Backend", "hourly_rate": 1200}
+    assert client.put("/v1/project/1/rates", json=[rate]).status_code == 204
+    with Session(engine) as session:
+        session.get(Task, 2).status = status
+        session.commit()
+
+    original = client.get("/v1/project/1/rates").json()
+    assert client.put("/v1/project/1/rates", json=[rate]).status_code == 204
+    changes = {
+        "update": [{**rate, "hourly_rate": 2000}],
+        "delete": [],
+        "role": [{**rate, "role": "Frontend"}],
+        "add": [rate, {**rate, "role": "Frontend"}],
+    }
+    response = client.put("/v1/project/1/rates", json=changes[change])
+    assert response.status_code == 409
+    current = client.get("/v1/project/1/rates").json()
+    assert [(r["user_id"], r["role"], r["hourly_rate"]) for r in current] == [
+        (r["user_id"], r["role"], r["hourly_rate"]) for r in original
+    ]
+
+
+@pytest.mark.parametrize("status", [Status.OPEN, Status.BACKLOG])
+def test_unstarted_project_allows_assignee_rate_changes(api, status):  # noqa: F811
+    client, _, engine = api
+    client.app.include_router(router)
+    with Session(engine) as session:
+        session.get(Task, 1).status = status
+        session.get(Task, 2).status = status
+        session.commit()
+    rate = {"user_id": 5, "role": "Backend", "hourly_rate": 1200}
+    assert client.put("/v1/project/1/rates", json=[rate]).status_code == 204
+    rate["hourly_rate"] = 2000
+    assert client.put("/v1/project/1/rates", json=[rate]).status_code == 204
+    assert client.put("/v1/project/1/rates", json=[]).status_code == 204
+
+
+@pytest.mark.parametrize("assignment", ["none", "inactive", "removed", "other_tenant"])
+def test_started_project_allows_rates_without_active_assignment(api, assignment):  # noqa: F811
+    client, _, engine = api
+    client.app.include_router(router)
+    with Session(engine) as session:
+        session.get(Task, 6).status = Status.IN_PROGRESS
+        if assignment != "none":
+            session.add(
+                Executor(
+                    user_id=5,
+                    task_id=6,
+                    tenant_id=2 if assignment == "other_tenant" else 1,
+                    role_in_task="Backend",
+                    is_active=assignment != "inactive",
+                    removed=assignment == "removed",
+                )
+            )
+        session.commit()
+    rate = {"user_id": 5, "role": "Backend", "hourly_rate": 1200}
+    assert client.put("/v1/project/4/rates", json=[rate]).status_code == 204
+    rate["hourly_rate"] = 2000
+    assert client.put("/v1/project/4/rates", json=[rate]).status_code == 204
+    assert client.put("/v1/project/4/rates", json=[]).status_code == 204
+
+
+def test_other_tenant_task_does_not_start_project(api):  # noqa: F811
+    client, _, engine = api
+    client.app.include_router(router)
+    with Session(engine) as session:
+        session.get(Task, 4).project_id = 1
+        session.get(Task, 4).status = Status.IN_PROGRESS
+        session.commit()
+    rate = {"user_id": 5, "role": "Backend", "hourly_rate": 1200}
+    assert client.put("/v1/project/1/rates", json=[rate]).status_code == 204
+
+
+def test_started_project_rejects_bulk_changes_atomically(api):  # noqa: F811
+    client, _, engine = api
+    client.app.include_router(router)
+    rate = {"user_id": 5, "role": "Backend", "hourly_rate": 1200}
+    assert client.put("/v1/project/1/rates", json=[rate]).status_code == 204
+    with Session(engine) as session:
+        session.get(Task, 2).status = Status.IN_PROGRESS
+        session.commit()
+    new_rate = {"user_id": 1, "role": "Backend", "hourly_rate": 900}
+    assert client.put("/v1/project/1/rates", json=[new_rate]).status_code == 409
+    assert client.get("/v1/project/1/rates").json()[0]["user_id"] == 5
+    assert client.put("/v1/project/1/rates", json=[rate, new_rate]).status_code == 204

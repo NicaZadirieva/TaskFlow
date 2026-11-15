@@ -30,7 +30,7 @@ export default function ChangeHourlyRateForm({
 			if (response.success) {
 				message.success('Ставка успешно изменена');
 			} else {
-				message.error('Ошибка при изменении ставки');
+				message.error(response.detail ?? 'Ошибка при изменении ставки');
 			}
 		} catch (error) {
 			console.error('Ошибка изменения ставки:', error);

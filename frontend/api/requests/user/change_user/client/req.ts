@@ -1,3 +1,5 @@
+'use client';
+
 import isMockEnabled from '@/utils/isMockEnabled';
 import getBackendUrl from '@/utils/getBackendUrl';
 import parseErrorMessage from '@/utils/parseErrorMessage';

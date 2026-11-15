@@ -1,5 +1,18 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## API authentication
+
+Set `NEXT_PUBLIC_BACKEND_URL` to the backend API base URL, including `/v1`
+(for example, `http://127.0.0.1:8000/v1`). Restart Next.js after changing it;
+production deployments also require a rebuild.
+
+Login stores the JWT in an HttpOnly cookie on the frontend host. Browser API
+methods use `/api/backend`, which Next.js proxies to the configured backend
+with that cookie. This also works when frontend and backend have different
+hosts. Server requests use the backend URL directly and must forward cookies
+from the incoming request explicitly. Backend 401 and 403 responses pass through
+the API proxy without redirects to the login page.
+
 ## Getting Started
 
 First, run the development server:
