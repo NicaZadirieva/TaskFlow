@@ -18,9 +18,6 @@
 	.side-menu-header {
 		display: none;
 	}
-	.side-menu-content {
-		margin-inline-start: 240px;
-	}
 	.side-menu-mobile-spacer {
 		height: 0;
 	}

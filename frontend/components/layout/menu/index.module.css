@@ -72,16 +72,11 @@
 
 .sidebar {
 	overflow: auto;
-	height: 100vh;
 	position: fixed;
 	inset-inline-start: 0;
 	top: 0;
 	bottom: 0;
 	border-inline-end: 1px solid rgba(5, 5, 5, 0.06);
-}
-
-.mainLayout {
-	transition: margin 0.2s;
 }
 
 .mainContent {

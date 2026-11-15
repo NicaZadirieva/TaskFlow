@@ -2,6 +2,7 @@
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
 	gap: 20px;
-	max-width: 1200px;
-	margin: 0 auto;
+	/*TODO: убедиться что стили не нужны*/
+	/*max-width: 1200px;
+	margin: 0 auto;*/
 }
