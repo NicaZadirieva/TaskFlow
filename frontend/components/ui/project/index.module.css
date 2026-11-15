@@ -1,8 +1,55 @@
-.page { padding: 32px; background: #f5f6f8; min-height: 100vh; }
-.heading { margin-bottom: 24px; }
-.heading h2 { margin-bottom: 4px; }
-.card { height: 100%; }
-.urgent { background: #fffbe6; border-color: #ffe58f; }
-.content { width: 100%; }
-.back { padding-left: 0; }
-@media (max-width: 576px) { .page { padding: 20px 16px; } }
+.page {
+	background: #f5f6f8;
+	min-height: 100vh;
+}
+.heading {
+	margin-bottom: 24px;
+}
+.heading h2 {
+	margin-bottom: 4px;
+}
+
+.create-task__btn {
+	margin-bottom: 15px;
+}
+
+.card {
+	height: 100%;
+}
+.urgent {
+	background: #fffbe6;
+	border-color: #ffe58f;
+}
+.content {
+	width: 100%;
+}
+.back {
+	padding-left: 0;
+}
+.paymentSettings {
+	display: grid;
+	gap: 16px;
+	margin-top: 32px;
+}
+
+.paymentSettings h2 {
+	font-size: 24px;
+	font-weight: 600;
+}
+
+.paymentSettings p {
+	margin: 8px 0;
+}
+@media (max-width: 576px) {
+	.page {
+		padding: 20px 16px;
+	}
+}
+
+.formCard {
+	max-width: 640px;
+}
+
+.fullWidth {
+	width: 100%;
+}

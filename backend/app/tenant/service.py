@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from app.tenant.models import Tenant
-from app.tenant.schemas import CreateTenantRequest
+from app.tenant.schema import CreateTenantRequest
 from app.user.models import TenantRole, User
 from app.user.security import get_hashed_password
 

@@ -1,17 +1,41 @@
 from fastapi import APIRouter
 
-from app.project.schema import CreateProjectRequest, CreateProjectResponse, ProjectOut, UpdateProjectBudgetRequest
+from app.project.schema import (
+    CreateProjectRequest,
+    CreateProjectResponse,
+    ProjectOut,
+    ProjectRateIn,
+    ProjectRateOut,
+    UpdateProjectBudgetRequest,
+)
 from app.project.service import ProjectServiceDeps
 from app.task.access import ActiveUserDeps
 
 router = APIRouter(prefix="/v1/project", tags=["Projects"])
 
 
+@router.get("/{project_id}/rates", response_model=list[ProjectRateOut])
+async def get_project_rates(
+    project_id: int, service: ProjectServiceDeps, user: ActiveUserDeps
+):
+    return await service.get_project_rates(user, project_id)
+
+
+@router.put("/{project_id}/rates", status_code=204)
+async def replace_project_rates(
+    project_id: int,
+    rates: list[ProjectRateIn],
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
+):
+    await service.replace_project_rates(user, project_id, rates)
+
+
 @router.post("/create", response_model=CreateProjectResponse, status_code=201)
 async def create_project(
     dto: CreateProjectRequest, service: ProjectServiceDeps, user: ActiveUserDeps
 ) -> CreateProjectResponse:
-    project = await service.create(user, dto)
+    project = await service.create_project(user, dto)
     return CreateProjectResponse(id=project.id)
 
 
@@ -19,18 +43,21 @@ async def create_project(
 async def list_projects(
     service: ProjectServiceDeps, user: ActiveUserDeps
 ) -> list[ProjectOut]:
-    return await service.list_visible(user)
+    return await service.list_accessible_projects(user)
 
 
 @router.get("/{project_id}", response_model=ProjectOut)
 async def get_project(
     project_id: int, service: ProjectServiceDeps, user: ActiveUserDeps
 ) -> ProjectOut:
-    return await service.get_visible(user, project_id)
+    return await service.get_accessible_project(user, project_id)
 
 
 @router.patch("/{project_id}/budget", status_code=204)
 async def update_project_budget(
-    project_id: int, dto: UpdateProjectBudgetRequest, service: ProjectServiceDeps, user: ActiveUserDeps
+    project_id: int,
+    dto: UpdateProjectBudgetRequest,
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
 ) -> None:
-    await service.update_budget(user, project_id, dto)
+    await service.update_project_budget(user, project_id, dto)

@@ -1,10 +1,9 @@
 'use client';
+import styles from './index.module.css';
 import { createUserDto } from '@/api/mappers';
 import { changeHourlyRateReq } from '@/api/requests';
 import { User } from '@/entities/user.interface';
 import { Button, Form, InputNumber, message } from 'antd';
-
-
 
 interface HourlyRateFormValues {
 	hourlyRate: number;
@@ -13,13 +12,15 @@ interface HourlyRateFormValues {
 export default function ChangeHourlyRateForm({
 	currentUser
 }: {
-	currentUser: User | null
+	currentUser: User | null;
 }) {
 	const [form] = Form.useForm<HourlyRateFormValues>();
 
 	const handleChangeHourlyRate = async (values: HourlyRateFormValues) => {
 		try {
-			if (!currentUser) return;
+			if (!currentUser) {
+				return;
+			}
 
 			const response = await changeHourlyRateReq(
 				createUserDto(currentUser),
@@ -29,7 +30,7 @@ export default function ChangeHourlyRateForm({
 			if (response.success) {
 				message.success('Ставка успешно изменена');
 			} else {
-				message.error('Ошибка при изменении ставки');
+				message.error(response.detail ?? 'Ошибка при изменении ставки');
 			}
 		} catch (error) {
 			console.error('Ошибка изменения ставки:', error);
@@ -62,7 +63,7 @@ export default function ChangeHourlyRateForm({
 					min={0}
 					step={0.01}
 					precision={0}
-					style={{ width: '300px' }}
+					className={styles.hourlyRateInput}
 					placeholder="Введите ставку"
 				/>
 			</Form.Item>

@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import getTasksServerReq from '@/api/requests/task/get_tasks/server/req';
 
-
 import {
 	DeadlineFilter,
 	PriorityTaskFilter,
@@ -42,13 +41,14 @@ export default async function ListAllTasksPage({
 		getTagsFilterServerReq().catch(() => [])
 	]);
 
-	if (!tasks) return null;
+	if (!tasks) {
+		return null;
+	}
 	const mappedTasks = tasks.items.map(fromTaskOut);
 	const currentUser = await getCurrentUserServerReq();
 
-
 	return (
-		<div style={{ background: '#f5f6f8', minHeight: '100vh', padding: 32 }}>
+		<div className={styles.page}>
 			<Suspense fallback={null}>
 				<div className={styles.filters}>
 					<PriorityTaskFilter />

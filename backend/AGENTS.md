@@ -1,3 +1,11 @@
-# Backend guidance
+# Code styles
 
-Organize domain code into `schema.py`, `routes.py`, `service.py`, and `repository.py`. Keep request and response schemas in `schema.py`, HTTP handling in `routes.py`, business logic in `service.py`, and database queries in `repository.py`. Wire repositories and services through FastAPI `Depends`, following the existing domain patterns. Keep models in `models.py`.
+Use docs/rules/code-style.rule.md
+
+# When adding a new feature or fix a bug
+
+Use docs/rules/file_structure.rule.md
+
+# After fixing a bug or creating a feature
+Use this command:
+ ruff check --fix .

@@ -1,5 +1,6 @@
 'use client';
 
+import '@/components/ui/shared/user-table.css';
 import { createUserDto } from '@/api/mappers';
 import changeUserReq from '@/api/requests/user/change_user/client/req';
 import { TenantRole, User } from '@/entities/user.interface';
@@ -11,7 +12,13 @@ import UserEditor from '../../features/UserEditor';
 import DesktopUserTable from './components/desktop';
 import MobileUserTable from './components/mobile';
 
-export default function UserTable({ users, canEdit }: { users: User[]; canEdit: boolean }) {
+export default function UserTable({
+	users,
+	canEdit
+}: {
+	users: User[];
+	canEdit: boolean;
+}) {
 	const [editingRecord, setEditingRecord] = useState<User | null>(null);
 	const router = useRouter();
 	const onEdit = (record: User) => {
@@ -37,26 +44,25 @@ export default function UserTable({ users, canEdit }: { users: User[]; canEdit: 
 		}
 	};
 
-  
-
 	const onReset = () => setEditingRecord(null);
 
 	return (
 		<>
-			<style>{`
-        .user-table-desktop { display: none; }
-        .user-table-mobile { display: block; }
-        @media (min-width: 576px) {
-          .user-table-desktop { display: block; }
-          .user-table-mobile { display: none; }
-        }
-      `}</style>
+			{canEdit && (
+				<Link href="/users/new">
+					<Button type="primary">Создать пользователя</Button>
+				</Link>
+			)}
 
-			{canEdit && <Link href="/users/new"><Button type="primary">Создать пользователя</Button></Link>}
+			<DesktopUserTable
+				onEdit={canEdit ? onEdit : undefined}
+				dataSource={users}
+			/>
 
-			<DesktopUserTable onEdit={canEdit ? onEdit : undefined} dataSource={users} />
-
-			<MobileUserTable onEdit={canEdit ? onEdit : undefined} dataSource={users} />
+			<MobileUserTable
+				onEdit={canEdit ? onEdit : undefined}
+				dataSource={users}
+			/>
 
 			{/* Модальное окно редактирования 
 	  TODO: доступно только OWNER*/}

@@ -2,10 +2,10 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 
-from app.user.models import TenantRole, User
 from app.tenant.repository import TenantRepoDeps, TenantRepository
 from app.user.jwt import create_access_token
-from app.user.schemas import CreateUserRequest, UpdateUserRequest, UserLoginRequest
+from app.user.models import TenantRole, User
+from app.user.schema import CreateUserRequest, UpdateUserRequest, UserLoginRequest
 from app.user.security import get_hashed_password, verify_password
 
 from .repository import UserRepoDeps, UserRepository

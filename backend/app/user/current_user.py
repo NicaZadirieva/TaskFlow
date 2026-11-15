@@ -2,8 +2,8 @@ from typing import Annotated
 
 from fastapi import Cookie, Depends, HTTPException
 
-from app.user.models import User
 from app.user.jwt import decode_access_token
+from app.user.models import User
 from app.user.service import UserServiceDeps
 
 

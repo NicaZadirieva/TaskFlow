@@ -5,7 +5,6 @@ import { useState } from 'react';
 
 import TextArea from 'antd/es/input/TextArea';
 
-
 import { Executor } from '@/entities/executor.interface';
 import styles from './index.module.css';
 

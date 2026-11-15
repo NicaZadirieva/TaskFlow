@@ -1,0 +1,1 @@
+Use Conventional Commits for commit messages: `type(scope): description`. Common types include `feat`, `fix`, `docs`, `refactor`, `test`, and `chore`; the scope is optional. Use `!` or a `BREAKING CHANGE:` footer for breaking changes. For example: `fix(auth): restrict client project access`.

@@ -4,7 +4,6 @@ import { Form, Input, message, Modal } from 'antd';
 import { createUserDto } from '@/api/mappers';
 import changePasswordReq from '@/api/requests/settings/change_password/change_password.req';
 
-
 interface PasswordFormValues {
 	password: string;
 	confirm: string;

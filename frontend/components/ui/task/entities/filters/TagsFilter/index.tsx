@@ -7,8 +7,11 @@ import { FilterOptionData } from '@/components/ui/task/features/MultipleFilterDr
 import { useTaskFilters } from '@/hooks/useTaskFilters';
 import { useQuery } from '@tanstack/react-query';
 
-
-export default function TagsFilter({ initialData }: { initialData: GithubLabelOut[] }) {
+export default function TagsFilter({
+	initialData
+}: {
+	initialData: GithubLabelOut[];
+}) {
 	const { filters, setFilters } = useTaskFilters();
 
 	const { data: tags = [] } = useQuery({

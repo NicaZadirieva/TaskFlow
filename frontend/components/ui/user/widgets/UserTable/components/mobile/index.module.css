@@ -1,0 +1,46 @@
+.userCard {
+	margin-bottom: 12px;
+}
+
+.userDetails {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.userHeading {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+
+.userName {
+	font-size: 16px;
+}
+
+.email {
+	font-size: 13px;
+}
+
+.statusRow {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	margin-top: 4px;
+}
+
+.hourlyRate {
+	font-size: 13px;
+}
+
+.editButton {
+	padding: 0;
+	align-self: flex-start;
+	margin-top: 4px;
+}
+
+.cardBody {
+	padding: 12px;
+}

@@ -1,0 +1,89 @@
+.drawerContent {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+
+.drawerTitle {
+	height: 64px;
+	display: flex;
+	align-items: center;
+	padding: 0 16px;
+	font-weight: 600;
+	font-size: 18px;
+}
+
+.navigation {
+	flex: 1;
+	border-inline-end: 0;
+}
+
+.companySection {
+	padding: 16px;
+}
+
+.companyCard {
+	padding: 12px;
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	line-height: 1.4;
+	border: 1px solid rgba(5, 5, 5, 0.06);
+}
+
+.companyLabel {
+	font-size: 12px;
+}
+
+.companyName {
+	font-weight: 600;
+	margin-bottom: 8px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.logoutButton {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.shell {
+	min-height: 100vh;
+}
+
+.mobileHeader {
+	position: fixed;
+	width: 100%;
+	z-index: 100;
+	align-items: center;
+	padding: 0 16px;
+}
+
+.menuButton {
+	margin-right: 16px;
+}
+
+.brandName {
+	font-weight: 600;
+	font-size: 18px;
+}
+
+.sidebar {
+	overflow: auto;
+	position: fixed;
+	inset-inline-start: 0;
+	top: 0;
+	bottom: 0;
+	border-inline-end: 1px solid rgba(5, 5, 5, 0.06);
+}
+
+.mainContent {
+	padding: 16px;
+	min-width: 0;
+}
+
+.drawerBody {
+	padding: 0;
+}

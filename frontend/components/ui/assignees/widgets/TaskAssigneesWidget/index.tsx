@@ -1,11 +1,12 @@
 'use client';
+import cn from 'classnames';
 
+import styles from './index.module.css';
 import { Executor } from '@/entities/executor.interface';
 import { PlusOutlined } from '@ant-design/icons';
 import { Button, Space, Typography } from 'antd';
 import { useMemo } from 'react';
 import TaskAssignee from '../../entities/TaskAssignee';
-
 
 const { Text } = Typography;
 
@@ -28,34 +29,18 @@ export default function TaskAssigneesWidget({
 
 	return (
 		<>
-			<div
-				style={{
-					display: 'flex',
-					justifyContent: 'space-between',
-					alignItems: 'center',
-					marginBottom: 8,
-					minHeight: 24
-				}}
-			>
-				<Text
-					type="secondary"
-					style={{
-						fontSize: 11,
-						textTransform: 'uppercase'
-					}}
-				>
+			<div className={styles.heading}>
+				<Text type="secondary" className={styles.title}>
 					Исполнители
 				</Text>
 				<Space size={6} align="center">
-					<Text strong style={{ fontSize: 12 }}>
+					<Text strong className={styles.activeCount}>
 						{activeCount}
 					</Text>
 					<Text
-						style={{
-							fontSize: 11,
-							color: '#dc2626',
-							visibility: removedCount > 0 ? 'visible' : 'hidden'
-						}}
+						className={cn(styles.removedCount, {
+							[styles.hidden]: removedCount === 0
+						})}
 					>
 						−{removedCount || 0}
 					</Text>
@@ -63,25 +48,15 @@ export default function TaskAssigneesWidget({
 						type="link"
 						size="small"
 						onClick={showAssigneeAddModal}
-						style={{
-							display: 'inline-flex',
-							alignItems: 'center',
-							gap: 4
-						}}
+						className={styles.addButton}
 					>
-						<PlusOutlined style={{ fontSize: 12, lineHeight: 1 }} />
+						<PlusOutlined className={styles.addIcon} />
 						добавить
 					</Button>
 				</Space>
 			</div>
-			<div
-				style={{
-					overflowY: 'auto',
-					overflowX: 'hidden',
-					paddingRight: 4
-				}}
-			>
-				<Space orientation="vertical" size={4} style={{ width: '100%' }}>
+			<div className={styles.scrollArea}>
+				<Space orientation="vertical" size={4} className={styles.assigneeList}>
 					{assignees.map((assignee) => {
 						return (
 							<TaskAssignee

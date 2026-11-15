@@ -55,3 +55,22 @@ class CreateProjectResponse(BaseModel):
 class UpdateProjectBudgetRequest(BaseModel):
     budget: Decimal | None = Field(ge=0, max_digits=10, decimal_places=2)
     budget_hours: Decimal | None = Field(ge=0, max_digits=10, decimal_places=2)
+
+
+class ProjectRateIn(BaseModel):
+    user_id: int = Field(gt=0)
+    role: str = Field(min_length=1, max_length=15)
+    hourly_rate: int = Field(ge=0)
+
+    @field_validator("role")
+    @classmethod
+    def strip_role(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Role must not be blank")
+        return value
+
+
+class ProjectRateOut(ProjectRateIn):
+    id: int
+    model_config = {"from_attributes": True}

@@ -30,7 +30,10 @@ export async function getCurrentUserRealServer(): Promise<GetCurrentUserResponse
 	}
 
 	if (!res.ok) {
-		const message = await parseErrorMessage(res, `${res.status} ${res.statusText}`);
+		const message = await parseErrorMessage(
+			res,
+			`${res.status} ${res.statusText}`
+		);
 		throw new RequestError(message, res.status);
 	}
 

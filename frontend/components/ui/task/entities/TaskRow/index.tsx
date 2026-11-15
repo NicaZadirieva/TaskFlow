@@ -5,16 +5,7 @@ import {
 	PictureOutlined,
 	PlusOutlined
 } from '@ant-design/icons';
-import {
-	Badge,
-	Button,
-	Card,
-	message,
-	Popover,
-	Space,
-	Tag,
-	Typography
-} from 'antd';
+import { Badge, Button, Card, Popover, Space, Tag, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import styles from './index.module.css';
 
@@ -26,7 +17,13 @@ import cn from 'classnames';
 import TaskAssignee from '../../../assignees/entities/TaskAssignee';
 import AssigneeRemoval from '../../../assignees/features/RemoveAssigneeModal';
 import TimeCostsEditor from '../../../assignees/features/UpdateTimeCostModal';
-import { DividerWithMargins, GithubClickableTag, PriorityBadge, StatusTag, TooltipWithText } from '../../../shared';
+import {
+	DividerWithMargins,
+	GithubClickableTag,
+	PriorityBadge,
+	StatusTag,
+	TooltipWithText
+} from '../../../shared';
 import ShowDescription from '../ShowDescription';
 import ShowImages from '../ShowImages';
 import { User } from '@/entities/user.interface';
@@ -37,42 +34,60 @@ import { useReassignAssignee } from '@/hooks/useReassignAssignee';
 
 const { Text } = Typography;
 
-export default function TaskRow({ task, users, currentUser }: { task: Task, users: User[], currentUser: GetCurrentUserResponse }) {
+export default function TaskRow({
+	task,
+	users,
+	currentUser
+}: {
+	task: Task;
+	users: User[];
+	currentUser: GetCurrentUserResponse;
+}) {
 	const [showTimeEditor, setShowTimeEditor] = useState<boolean>(false);
 	const showTimeCostsEditor = () => setShowTimeEditor(true);
 	const hideTimeCostsEditor = () => setShowTimeEditor(false);
-	
+
 	const [showDesc, setShowDesc] = useState(false);
 	const showDescModal = () => setShowDesc(true);
 	const hideDescModal = () => setShowDesc(false);
-	
+
 	const [showImages, setShowImages] = useState(false);
 	const showImagesModal = () => setShowImages(true);
 	const hideImagesModal = () => setShowImages(false);
-	
-	const currentAssignee = task.assignees.filter((a) => a.user_id == currentUser.user_id)[0];
+
+	const currentAssignee = task.assignees.filter(
+		(a) => a.user_id == currentUser.user_id
+	)[0];
 	const isDescriptionLong = !!task.description && task.description.length > 180;
-	
+
 	const [removing, setRemoving] = useState<Executor | null>(null);
 	const [adding, setAdding] = useState(false);
-	
+
 	const activeCount = useMemo(
 		() => task.assignees.filter((a) => !a.removed).length,
 		[task.assignees]
 	);
 	const removedCount = task.assignees.length - activeCount;
-	
 
 	const removeAssigneeMutation = useRemoveAssignee({ taskId: task.id });
-	const addAssigneeMutation = useAddAssignee({ taskId: task.id, version: task.version });
+	const addAssigneeMutation = useAddAssignee({
+		taskId: task.id,
+		version: task.version
+	});
 	const reassignAssigneeMutation = useReassignAssignee({ taskId: task.id });
-	
+
 	const addAssignee = (a: Executor) => addAssigneeMutation.mutate(a);
 	const removeAssignee = (a: Executor) => removeAssigneeMutation.mutate(a);
 	const undoRemove = (a: Executor) => reassignAssigneeMutation.mutate(a);
 
-	const timeOver = task.hours.fact && task.hours.planned && task.hours.fact > task.hours.planned;
-	const budgetOver = task.budget.fact && task.budget.planned && task.budget.fact > task.budget.planned;
+	const timeOver =
+		task.hours.fact &&
+		task.hours.planned &&
+		task.hours.fact > task.hours.planned;
+	const budgetOver =
+		task.budget.fact &&
+		task.budget.planned &&
+		task.budget.fact > task.budget.planned;
 	const isOver = timeOver || budgetOver;
 
 	return (
@@ -80,19 +95,15 @@ export default function TaskRow({ task, users, currentUser }: { task: Task, user
 			<Card
 				hoverable
 				className={cn(styles.cardActions)}
-				classNames={{ body: styles['custom-card-body'] }}
-				styles={{
-					body: {
-						padding: 20,
-						flex: 1,
-						minHeight: 0,
+				classNames={{ body: cn(styles['custom-card-body'], styles.cardBody) }}
 
-						overflow: 'auto',
-						gap: 15
-					}
-				}}
 				actions={[
-					<Button key="log" type="link" data-stop-card-click onClick={showTimeCostsEditor}>
+					<Button
+						key="log"
+						type="link"
+						data-stop-card-click
+						onClick={showTimeCostsEditor}
+					>
 						Изменить свои часы
 					</Button>
 				]}
@@ -118,7 +129,7 @@ export default function TaskRow({ task, users, currentUser }: { task: Task, user
 						>
 							<TooltipWithText text={task.title} />
 							{task.project_id && (
-								<Link href={`/projects/${  task.project_id}`}>
+								<Link href={`/projects/${task.project_id}`}>
 									<Button type="primary">К проекту</Button>
 								</Link>
 							)}
@@ -198,34 +209,18 @@ export default function TaskRow({ task, users, currentUser }: { task: Task, user
 					)}
 				</div>
 				<div className={styles.right}>
-					<div
-						style={{
-							display: 'flex',
-							justifyContent: 'space-between',
-							alignItems: 'center', // было center
-							marginBottom: 8,
-							minHeight: 24
-						}}
-					>
-						<Text
-							type="secondary"
-							style={{
-								fontSize: 11,
-								textTransform: 'uppercase'
-							}}
-						>
+					<div className={styles.assigneesHeading}>
+						<Text type="secondary" className={styles.assigneesTitle}>
 							Исполнители
 						</Text>
 						<Space size={6} align="center">
-							<Text strong style={{ fontSize: 12 }}>
+							<Text strong className={styles.activeCount}>
 								{activeCount}
 							</Text>
 							<Text
-								style={{
-									fontSize: 11,
-									color: '#dc2626',
-									visibility: removedCount > 0 ? 'visible' : 'hidden'
-								}}
+								className={cn(styles.removedCount, {
+									[styles.hidden]: removedCount === 0
+								})}
 							>
 								−{removedCount || 0}
 							</Text>
@@ -233,23 +228,19 @@ export default function TaskRow({ task, users, currentUser }: { task: Task, user
 								type="link"
 								size="small"
 								onClick={() => setAdding(true)}
-								style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+								className={styles.addAssigneeButton}
 							>
-								<PlusOutlined style={{ fontSize: 12, lineHeight: 1 }} />
+								<PlusOutlined className={styles.addIcon} />
 								добавить
 							</Button>
 						</Space>
 					</div>
-					<div
-						className={styles.scrollArea}
-						style={{
-							height: 120,
-							overflowY: 'auto',
-							overflowX: 'hidden',
-							paddingRight: 4
-						}}
-					>
-						<Space orientation="vertical" size={4} style={{ width: '100%' }}>
+					<div className={cn(styles.scrollArea, styles.assigneesScrollArea)}>
+						<Space
+							orientation="vertical"
+							size={4}
+							className={styles.assigneeList}
+						>
 							{task.assignees.map((assignee) => {
 								return (
 									<TaskAssignee
@@ -281,6 +272,7 @@ export default function TaskRow({ task, users, currentUser }: { task: Task, user
 				/>
 			)}
 			<AddAssigneeForm
+				projectId={task.project_id}
 				isOpen={adding}
 				onClose={() => setAdding(false)}
 				save={addAssignee}

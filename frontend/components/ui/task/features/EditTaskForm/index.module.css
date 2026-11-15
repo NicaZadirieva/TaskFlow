@@ -89,3 +89,15 @@
 		align-items: stretch;
 	}
 }
+
+.fullWidth {
+	width: 100%;
+}
+
+.noteText {
+	margin-top: 8px;
+}
+
+.cardBody {
+	padding: 32px;
+}

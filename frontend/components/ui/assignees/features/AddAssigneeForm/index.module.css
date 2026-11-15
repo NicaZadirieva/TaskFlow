@@ -3,7 +3,7 @@
 }
 
 /* Метки полей: чуть компактнее и контрастнее дефолтных */
-.form :global(.ant-form-item-label)>label {
+.form :global(.ant-form-item-label) > label {
 	font-size: 13px;
 	font-weight: 500;
 	color: #4b5563;

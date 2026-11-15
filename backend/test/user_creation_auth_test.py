@@ -24,11 +24,16 @@ from app.user.service import UserService, get_user_service
     ],
 )
 def test_user_creation_requires_active_owner_of_target_tenant(
-    role, is_active, target_tenant, expected_status,
+    role,
+    is_active,
+    target_tenant,
+    expected_status,
 ):
     user_repo = AsyncMock()
     user_repo.get_by_id.return_value = SimpleNamespace(
-        role=role, is_active=is_active, tenant_id=1,
+        role=role,
+        is_active=is_active,
+        tenant_id=1,
     )
     user_repo.get_by_email.return_value = None
     user_repo.save.return_value = SimpleNamespace(id=20)

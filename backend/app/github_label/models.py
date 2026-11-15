@@ -1,11 +1,9 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean,
     Column,
     DateTime,
     ForeignKey,
-    Index,
     String,
     Table,
     UniqueConstraint,
@@ -35,19 +33,15 @@ task_github_label = Table(
 class GithubLabel(Base):
     __tablename__ = "github_label"
     __table_args__ = (
-        UniqueConstraint("tenant_id", "name",
-                         name="uq_github_label_tenant_name"),
+        UniqueConstraint("tenant_id", "name", name="uq_github_label_tenant_name"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    tenant_id: Mapped[int] = mapped_column(
-        ForeignKey("tenant.id"), nullable=False
-    )
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenant.id"), nullable=False)
 
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     # hex без '#' — например 'ff0000'
     # TODO: на будущее color: Mapped[str] = mapped_column(String(6), nullable=False)
-
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

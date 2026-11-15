@@ -1,0 +1,8 @@
+.columns {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+	gap: 20px;
+	/*TODO: убедиться что стили не нужны*/
+	/*max-width: 1200px;
+	margin: 0 auto;*/
+}

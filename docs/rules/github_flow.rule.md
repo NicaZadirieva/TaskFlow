@@ -1,0 +1,1 @@
+Keep `main` deployable. Create a short-lived branch from an up-to-date `main` for each change, push it, and open a pull request targeting `main`. Describe the change and its verification, address review feedback, and merge after the required checks and reviews pass. Delete the branch after merging.

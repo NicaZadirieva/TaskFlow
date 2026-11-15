@@ -1,11 +1,12 @@
-import pytest
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.user.current_user import get_current_user
 from app.user.routes import router
-from app.user.schemas import (
+from app.user.schema import (
     CreateUserRequest,
     GetUsersResponse,
     JWTResponse,
@@ -14,7 +15,6 @@ from app.user.schemas import (
     UserLoginRequest,
 )
 from app.user.service import get_user_service
-from app.user.current_user import get_current_user
 
 
 # ---------- Фикстуры ----------

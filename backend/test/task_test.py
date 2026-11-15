@@ -1,6 +1,7 @@
 # test/task/test.py
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
@@ -10,8 +11,9 @@ from fastapi.testclient import TestClient
 from app.shared.db import get_session
 from app.task.models import Priority, Status
 from app.task.routes import router
-from app.task.schemas.create_task import CreateTaskRequest, CreateTaskResponse
-from app.task.schemas.get_filtered_tasks import (
+from app.task.schema import (
+    CreateTaskRequest,
+    CreateTaskResponse,
     ExecutorShortOut,
     SortOrder,
     TagShortOut,
@@ -49,7 +51,9 @@ def client(mock_service, mock_current_user):
     app.include_router(router)
     app.dependency_overrides[get_task_service] = lambda: mock_service
     app.dependency_overrides[get_current_user] = lambda: mock_current_user
-    app.dependency_overrides[get_session] = lambda: Mock(scalar=AsyncMock(return_value=5))
+    app.dependency_overrides[get_session] = lambda: Mock(
+        scalar=AsyncMock(return_value=5)
+    )
     # Для фильтров переопределять не нужно — они идут через Query
     return TestClient(app)
 
@@ -71,7 +75,7 @@ class TestSchemas:
             description="Desc",
             status=Status.IN_PROGRESS,
             priority=Priority.HIGH,
-            due_date=datetime(2025, 1, 1),
+            due_date=datetime(2025, 1, 1, tzinfo=UTC).replace(tzinfo=None),
             estimated_budget=Decimal("1000.50"),
             actual_budget=Decimal("500.25"),
             estimated_hours=Decimal("10.00"),
@@ -96,9 +100,9 @@ class TestSchemas:
 
     def test_create_task_request_negative_values(self):
         with pytest.raises(ValueError):
-            CreateTaskRequest(title="t", estimated_budget=Decimal("-1"))
+            CreateTaskRequest(title="t", estimated_budget=Decimal(-1))
         with pytest.raises(ValueError):
-            CreateTaskRequest(title="t", estimated_hours=Decimal("-1"))
+            CreateTaskRequest(title="t", estimated_hours=Decimal(-1))
 
     def test_create_task_response_from_attributes(self):
         class Task:
@@ -190,7 +194,7 @@ class TestSchemas:
             status = Status.OPEN
             priority = Priority.HIGH
             due_date = None
-            created_at = datetime(2025, 1, 1)
+            created_at = datetime(2025, 1, 1, tzinfo=UTC).replace(tzinfo=None)
             created_by = 1
             estimated_budget = None
             actual_budget = None
@@ -198,8 +202,8 @@ class TestSchemas:
             actual_hours = None
             note = None
             task_images = None
-            tags = [Tag()]
-            executors = []
+            tags: ClassVar[list] = [Tag()]
+            executors: ClassVar[list] = []
 
         out = TaskOut.model_validate(Task())
         assert out.id == 1
@@ -361,8 +365,7 @@ class TestListAllTasks:
         )
         response = client.get("/v1/task/all?user_ids=1,2,3")
         assert response.status_code == 200
-        assert mock_service.list_tasks.call_args.kwargs["user_ids"] == [
-            1, 2, 3]
+        assert mock_service.list_tasks.call_args.kwargs["user_ids"] == [1, 2, 3]
 
     def test_list_all_tasks_with_filters(self, client, mock_service):
         mock_service.list_tasks.return_value = TasksOut(
@@ -411,10 +414,10 @@ class TestListAllTasks:
             title="Task",
             status=Status.OPEN,
             priority=Priority.HIGH,
-            created_at=datetime(2025, 1, 1),
+            created_at=datetime(2025, 1, 1, tzinfo=UTC).replace(tzinfo=None),
             created_by=1,
             tags=[tag],
-            executors=[ExecutorShortOut.model_validate(executor)]
+            executors=[ExecutorShortOut.model_validate(executor)],
         )
         mock_service.list_tasks.return_value = TasksOut(
             items=[task_out], total=1, limit=100, offset=0

@@ -1,8 +1,8 @@
 'use client';
 
-import {
-	Button
-} from 'antd';
+import '@/components/ui/shared/user-table.css';
+import styles from './index.module.css';
+import { Button } from 'antd';
 import { useState } from 'react';
 
 import { User } from '@/entities/user.interface';
@@ -10,35 +10,22 @@ import ChangePasswordModel from '../ChangePasswordModal';
 import DesktopUserTable from './components/desktop/DesktopUserTable';
 import MobileUserTable from './components/mobile/MobileUserTable';
 
-export default function ChangePasswordTable({users}: {users: User[]}) {
+export default function ChangePasswordTable({ users }: { users: User[] }) {
 	const [dataSource] = useState<User[]>(users);
 	const [selectedKey, setSelectedKey] = useState<React.Key | null>(null);
 	const [isModalOpen, setModalOpen] = useState<boolean>(false);
 	const selectedUser = dataSource.find((u) => u.id === selectedKey) ?? null;
 
 	const openPasswordModal = () => {
-		if (!selectedUser) return;
+		if (!selectedUser) {
+			return;
+		}
 		setModalOpen(true);
 	};
 
 	return (
 		<>
-			<style>{`
-        .user-table-desktop { display: none; }
-        .user-table-mobile { display: block; }
-        @media (min-width: 576px) {
-          .user-table-desktop { display: block; }
-          .user-table-mobile { display: none; }
-        }
-      `}</style>
-
-			<div
-				style={{
-					display: 'flex',
-					justifyContent: 'flex-end',
-					marginBottom: 12
-				}}
-			>
+			<div className={styles.actions}>
 				<Button
 					type="primary"
 					disabled={!selectedUser}
@@ -49,12 +36,22 @@ export default function ChangePasswordTable({users}: {users: User[]}) {
 				</Button>
 			</div>
 
-			<DesktopUserTable dataSource={dataSource} onChooseRow={(row: User) => setSelectedKey(row.id)}/>
+			<DesktopUserTable
+				dataSource={dataSource}
+				onChooseRow={(row: User) => setSelectedKey(row.id)}
+			/>
 
-			<MobileUserTable dataSource={dataSource} selectUser={(row: User) => setSelectedKey(row.id)} selectedUser={selectedUser}/>
+			<MobileUserTable
+				dataSource={dataSource}
+				selectUser={(row: User) => setSelectedKey(row.id)}
+				selectedUser={selectedUser}
+			/>
 
-			<ChangePasswordModel selectedUser={selectedUser} hideModal={() => setModalOpen(false)} isOpen={isModalOpen}/>
-      
+			<ChangePasswordModel
+				selectedUser={selectedUser}
+				hideModal={() => setModalOpen(false)}
+				isOpen={isModalOpen}
+			/>
 		</>
 	);
 }

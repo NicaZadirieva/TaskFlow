@@ -1,7 +1,5 @@
 import { Executor } from '@/entities/executor.interface';
 
-
-
 export const assignee: Executor = {
 	id: 1,
 	user_name: 'Иван',

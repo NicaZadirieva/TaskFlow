@@ -1,4 +1,7 @@
 'use client';
+import './responsive.css';
+import styles from './index.module.css';
+import cn from 'classnames';
 import { LogoutOutlined, MenuOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { Button, Drawer, Layout, Menu, theme, Typography } from 'antd';
@@ -33,46 +36,30 @@ export default function SideMenu({ children }: { children: React.ReactNode }) {
 		[pathname]
 	);
 
-	const [controlledOpenKeys, setControlledOpenKeys] =
-		useState<string[]>(openKeys);
-
-	useEffect(() => {
-		setControlledOpenKeys((prev) => {
-			const merged = new Set([...prev, ...openKeys]);
-			return Array.from(merged);
-		});
-	}, [openKeys]);
+	const [menuState, setMenuState] = useState({ pathname, keys: openKeys });
+	let controlledOpenKeys = menuState.keys;
+	if (menuState.pathname !== pathname) {
+		controlledOpenKeys = Array.from(new Set([...menuState.keys, ...openKeys]));
+		setMenuState({ pathname, keys: controlledOpenKeys });
+	}
+	const setControlledOpenKeys = (keys: string[]) =>
+		setMenuState({ pathname, keys });
 
 	// Закрываем drawer при переходе на десктоп
 	useEffect(() => {
 		const mq = window.matchMedia(`(min-width: ${MOBILE_BREAKPOINT}px)`);
 		const handle = (e: MediaQueryListEvent) => {
-			if (e.matches) setMobileOpen(false);
+			if (e.matches) {
+				setMobileOpen(false);
+			}
 		};
 		mq.addEventListener('change', handle);
 		return () => mq.removeEventListener('change', handle);
 	}, []);
 
 	const drawerContent = (
-		<div
-			style={{
-				display: 'flex',
-				flexDirection: 'column',
-				height: '100%'
-			}}
-		>
-			<div
-				style={{
-					height: 64,
-					display: 'flex',
-					alignItems: 'center',
-					padding: '0 16px',
-					fontWeight: 600,
-					fontSize: 18
-				}}
-			>
-				TaskFlow
-			</div>
+		<div className={styles.drawerContent}>
+			<div className={styles.drawerTitle}>TaskFlow</div>
 
 			<Menu
 				mode="inline"
@@ -81,42 +68,24 @@ export default function SideMenu({ children }: { children: React.ReactNode }) {
 				openKeys={controlledOpenKeys}
 				onOpenChange={setControlledOpenKeys}
 				onClick={closeMobile}
-				style={{ flex: 1, borderInlineEnd: 0 }}
+				className={styles.navigation}
 			/>
 
-			<div style={{ padding: 16 }}>
+			<div className={styles.companySection}>
 				<div
-					style={{
-						padding: 12,
-						display: 'flex',
-						flexDirection: 'column',
-						alignItems: 'stretch',
-						lineHeight: 1.4,
-						borderRadius: borderRadiusLG,
-						background: colorBgContainer,
-						border: '1px solid rgba(5,5,5,0.06)'
-					}}
+					className={styles.companyCard}
+					style={{ borderRadius: borderRadiusLG, background: colorBgContainer }}
 				>
-					<Text type="secondary" style={{ fontSize: 12 }}>
+					<Text type="secondary" className={styles.companyLabel}>
 						Компания
 					</Text>
-					<div
-						style={{
-							fontWeight: 600,
-							marginBottom: 8,
-							overflow: 'hidden',
-							textOverflow: 'ellipsis',
-							whiteSpace: 'nowrap'
-						}}
-					>
-						Моя компания
-					</div>
+					<div className={styles.companyName}>Моя компания</div>
 					<Button
 						type="primary"
 						size="small"
 						block
 						icon={<LogoutOutlined />}
-						style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+						className={styles.logoutButton}
 					>
 						Выход
 					</Button>
@@ -126,41 +95,20 @@ export default function SideMenu({ children }: { children: React.ReactNode }) {
 	);
 
 	return (
-		<Layout style={{ minHeight: '100vh' }}>
-			<style>{`
-        .side-menu-sider { display: none; }
-        .side-menu-header { display: flex; }
-        .side-menu-content { margin-inline-start: 0; }
-        .side-menu-mobile-spacer { height: 64px; }
-
-        @media (min-width: ${MOBILE_BREAKPOINT}px) {
-          .side-menu-sider { display: block; }
-          .side-menu-header { display: none; }
-          .side-menu-content { margin-inline-start: ${DRAWER_WIDTH}px; }
-          .side-menu-mobile-spacer { height: 0; }
-        }
-      `}</style>
-
+		<Layout className={styles.shell}>
 			{/* Мобильный хедер — скрыт на десктопе через CSS */}
 			<Header
-				className="side-menu-header"
-				style={{
-					position: 'fixed',
-					width: '100%',
-					zIndex: 100,
-					alignItems: 'center',
-					padding: '0 16px',
-					background: colorBgContainer
-				}}
+				className={cn('side-menu-header', styles.mobileHeader)}
+				style={{ background: colorBgContainer }}
 			>
 				<Button
 					type="text"
 					icon={<MenuOutlined />}
 					onClick={() => setMobileOpen(true)}
-					style={{ marginRight: 16 }}
+					className={styles.menuButton}
 					aria-label="OPEN menu"
 				/>
-				<span style={{ fontWeight: 600, fontSize: 18 }}>TaskFlow</span>
+				<span className={styles.brandName}>TaskFlow</span>
 			</Header>
 
 			{/* Мобильный Drawer */}
@@ -168,7 +116,7 @@ export default function SideMenu({ children }: { children: React.ReactNode }) {
 				placement="left"
 				open={mobileOpen}
 				onClose={closeMobile}
-				styles={{ body: { padding: 0 } }}
+				classNames={{ body: styles.drawerBody }}
 				size={DRAWER_WIDTH}
 			>
 				{drawerContent}
@@ -176,25 +124,16 @@ export default function SideMenu({ children }: { children: React.ReactNode }) {
 
 			{/* Десктопный Sider — скрыт на мобилке через CSS */}
 			<Sider
-				className="side-menu-sider"
+				className={cn('side-menu-sider', styles.sidebar)}
 				width={DRAWER_WIDTH}
 				theme="light"
-				style={{
-					overflow: 'auto',
-					height: '100vh',
-					position: 'fixed',
-					insetInlineStart: 0,
-					top: 0,
-					bottom: 0,
-					borderInlineEnd: '1px solid rgba(5,5,5,0.06)'
-				}}
 			>
 				{drawerContent}
 			</Sider>
 
-			<Layout className="side-menu-content" style={{ transition: 'margin 0.2s' }}>
+			<Layout className={cn('side-menu-content', styles.mainLayout)}>
 				<div className="side-menu-mobile-spacer" />
-				<Content style={{ padding: 16, minWidth: 0 }}>{children}</Content>
+				<Content className={styles.mainContent}>{children}</Content>
 			</Layout>
 		</Layout>
 	);

@@ -35,7 +35,6 @@ const mockUsers: UserDto[] = [
 	}
 ];
 
-
 export default async function getUsersReqMock(): Promise<GetUsersResponse> {
-	return {users: mockUsers};
+	return { users: mockUsers };
 }

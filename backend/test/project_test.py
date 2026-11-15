@@ -85,10 +85,17 @@ def test_update_project_budget_permissions_and_values(api):  # noqa: F811
     assert client.patch("/v1/project/1/budget", json=values).status_code == 403
     actor["id"] = 1
     assert client.patch("/v1/project/3/budget", json=values).status_code == 404
-    assert client.patch("/v1/project/1/budget", json={**values, "budget": -1}).status_code == 422
+    assert (
+        client.patch("/v1/project/1/budget", json={**values, "budget": -1}).status_code
+        == 422
+    )
     assert client.patch("/v1/project/1/budget", json=values).status_code == 204
     project = client.get("/v1/project/1").json()
     assert project["budget"] == "1500.25"
     assert project["budget_hours"] == "12.50"
-    assert client.patch("/v1/project/1/budget", json={"budget": None, "budget_hours": None}).status_code == 204
-
+    assert (
+        client.patch(
+            "/v1/project/1/budget", json={"budget": None, "budget_hours": None}
+        ).status_code
+        == 204
+    )

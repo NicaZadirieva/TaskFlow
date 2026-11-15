@@ -8,7 +8,7 @@ const mockUsers: User[] = [
 		name: 'Анна Демченко',
 		email: 'anna@taskflow.io',
 		is_active: true,
-		hourly_rate: 1500 ,
+		hourly_rate: 1500,
 		login: 'login'
 	},
 	{

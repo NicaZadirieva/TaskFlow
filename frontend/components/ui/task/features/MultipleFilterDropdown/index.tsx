@@ -1,43 +1,14 @@
 'use client';
 
+import styles from './index.module.css';
 import { Select } from 'antd';
+import cn from 'classnames';
 import { useState } from 'react';
 import ColoredFilterOption from '../../../shared/ColoredFilterOption';
 import MultipleFilterDropdownProps from './MultipleFilterDropdownProps.props';
-
-const badgeStyle: React.CSSProperties = {
-	display: 'inline-flex',
-	alignItems: 'center',
-	justifyContent: 'center',
-	minWidth: 20,
-	height: 20,
-	padding: '0 6px',
-	borderRadius: 10,
-	background: '#1890ff',
-	color: '#fff',
-	fontSize: 12,
-	fontWeight: 500,
-	lineHeight: 1
-};
-
-const renderLabel = (count: number, filterName: string) => (
-	<span
-		style={{
-			display: 'inline-flex',
-			alignItems: 'center',
-			gap: 8,
-			color: 'rgba(0, 0, 0, 0.88)'
-		}}
-	>
-		{filterName}
-		<span style={badgeStyle}>{count}</span>
-	</span>
-);
-
-const ACTIVE_COLOR = '#1890ff';
+import FilterSelectionLabel from './FilterSelectionLabel';
 
 export default function MultipleFilterDropdown({
-	iconSrc,
 	storage,
 	optionsGroupName,
 	widthInPx,
@@ -51,33 +22,36 @@ export default function MultipleFilterDropdown({
 	const selected = isControlled ? value! : local;
 
 	const handleChange = (next: string[]) => {
-		if (isControlled) onChange!(next);
-		else setLocal(next);
+		if (isControlled) {
+			onChange!(next);
+		} else {
+			setLocal(next);
+		}
 	};
 
 	return (
 		<Select
-			style={{
-				width: `${widthInPx}px`,
-				...(selected.length > 0 && {
-					backgroundColor: '#e6f4ff',
-					boxShadow: `0 0 0 1px ${ACTIVE_COLOR} inset`
-				})
-			}}
+			className={cn({ [styles.active]: selected.length > 0 })}
+			style={{ width: widthInPx }}
 			mode="multiple"
 			value={selected}
 			onChange={(v) => handleChange((v ?? []) as string[])}
 			showSearch={showSearch ? { optionFilterProp: 'label' } : false}
 			maxTagCount={0}
-			maxTagPlaceholder={(omittedValues) =>
-				renderLabel(omittedValues.length, optionsGroupName)
+			maxTagPlaceholder={(omittedValues) => (
+				<FilterSelectionLabel
+					count={omittedValues.length}
+					filterName={optionsGroupName}
+				/>
+			)}
+			placeholder={
+				<FilterSelectionLabel count={0} filterName={optionsGroupName} />
 			}
-			placeholder={renderLabel(0, optionsGroupName)}
 			options={storage}
 			optionRender={(option) => {
 				const v = String(option.value ?? '');
 				const l = String(option.label ?? '');
-				const dot = (option.data as any)?.dotHexColor;
+				const dot = option.data?.dotHexColor;
 				return (
 					<ColoredFilterOption
 						key={v}

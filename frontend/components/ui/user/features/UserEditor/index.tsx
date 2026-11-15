@@ -1,11 +1,19 @@
 'use client';
 
+import styles from './index.module.css';
 import { TenantRole, User } from '@/entities/user.interface';
 import { Form, Input, InputNumber, Modal, Select, Switch } from 'antd';
 import { useEffect } from 'react';
 
-
-export default function UserEditor({onSave, onReset, editingRecord = null}: {onSave: (user: User) => Promise<boolean>, editingRecord: User| null, onReset: () => void}) {
+export default function UserEditor({
+	onSave,
+	onReset,
+	editingRecord = null
+}: {
+	onSave: (user: User) => Promise<boolean>;
+	editingRecord: User | null;
+	onReset: () => void;
+}) {
 	const [form] = Form.useForm<User>();
 
 	useEffect(() => {
@@ -18,7 +26,6 @@ export default function UserEditor({onSave, onReset, editingRecord = null}: {onS
 				hourly_rate: editingRecord.hourly_rate
 			});
 		}
-	
 	}, [editingRecord, form]);
 
 	const closeEdit = () => {
@@ -26,12 +33,12 @@ export default function UserEditor({onSave, onReset, editingRecord = null}: {onS
 		form.resetFields();
 	};
 
-  
-
 	const handleSave = async () => {
 		try {
 			const user = await form.validateFields();
-			if (editingRecord && await onSave({ ...editingRecord, ...user })) closeEdit();
+			if (editingRecord && (await onSave({ ...editingRecord, ...user }))) {
+				closeEdit();
+			}
 		} catch {
 			// Валидация не прошла — ничего не делаем
 		}
@@ -57,12 +64,12 @@ export default function UserEditor({onSave, onReset, editingRecord = null}: {onS
 				initialValues={
 					editingRecord
 						? {
-							name: editingRecord.name,
-							email: editingRecord.email,
-							role: editingRecord.role,
-							is_active: editingRecord.is_active,
-							hourly_rate: editingRecord.hourly_rate
-						}
+								name: editingRecord.name,
+								email: editingRecord.email,
+								role: editingRecord.role,
+								is_active: editingRecord.is_active,
+								hourly_rate: editingRecord.hourly_rate
+							}
 						: undefined
 				}
 			>
@@ -103,7 +110,7 @@ export default function UserEditor({onSave, onReset, editingRecord = null}: {onS
 					{({ getFieldValue }) =>
 						getFieldValue('role') !== TenantRole.CLIENT ? (
 							<Form.Item label="Стоимость в час ₽/ч" name="hourly_rate">
-								<InputNumber min={0} style={{ width: '100%' }} />
+								<InputNumber min={0} className={styles.hourlyRateInput} />
 							</Form.Item>
 						) : null
 					}

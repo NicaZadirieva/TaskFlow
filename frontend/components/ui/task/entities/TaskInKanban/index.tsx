@@ -1,20 +1,12 @@
 'use client';
 
+import cn from 'classnames';
 import {
 	FileTextOutlined,
 	PictureOutlined,
 	PlusOutlined
 } from '@ant-design/icons';
-import {
-	Badge,
-	Button,
-	Card,
-	message,
-	Popover,
-	Space,
-	Tag,
-	Typography
-} from 'antd';
+import { Badge, Button, Card, Popover, Space, Tag, Typography } from 'antd';
 import styles from './index.module.css';
 
 import { useMemo, useState } from 'react';
@@ -81,12 +73,12 @@ export default function TaskInKanban({
 	);
 	const removedCount = task.assignees.length - activeCount;
 
-
 	const removeAssigneeMutation = useRemoveAssignee({ taskId: task.id });
-	const addAssigneeMutation = useAddAssignee({ taskId: task.id, version: task.version });
+	const addAssigneeMutation = useAddAssignee({
+		taskId: task.id,
+		version: task.version
+	});
 	const reassignAssigneeMutation = useReassignAssignee({ taskId: task.id });
-
-	
 
 	const addAssignee = (a: Executor) => addAssigneeMutation.mutate(a);
 	const removeAssignee = (a: Executor) => removeAssigneeMutation.mutate(a);
@@ -97,16 +89,7 @@ export default function TaskInKanban({
 			<Card
 				hoverable
 				className={styles.cardActions}
-				styles={{
-					body: {
-						padding: 20,
-						flex: 1,
-						minHeight: 0,
-						display: 'flex',
-						flexDirection: 'column',
-						overflow: 'auto'
-					}
-				}}
+				classNames={{ body: styles.cardBody }}
 				actions={[
 					<Button
 						key="log"
@@ -225,34 +208,18 @@ export default function TaskInKanban({
 				{task.note && <TaskNote note={task.note} />}
 				{!task.note && <DefaultTaskNote />}
 				<DividerWithMargins />
-				<div
-					style={{
-						display: 'flex',
-						justifyContent: 'space-between',
-						alignItems: 'center',
-						marginBottom: 8,
-						minHeight: 24
-					}}
-				>
-					<Text
-						type="secondary"
-						style={{
-							fontSize: 11,
-							textTransform: 'uppercase'
-						}}
-					>
+				<div className={styles.assigneesHeading}>
+					<Text type="secondary" className={styles.assigneesTitle}>
 						Исполнители
 					</Text>
 					<Space size={6} align="center">
-						<Text strong style={{ fontSize: 12 }}>
+						<Text strong className={styles.activeCount}>
 							{activeCount}
 						</Text>
 						<Text
-							style={{
-								fontSize: 11,
-								color: '#dc2626',
-								visibility: removedCount > 0 ? 'visible' : 'hidden'
-							}}
+							className={cn(styles.removedCount, {
+								[styles.hidden]: removedCount === 0
+							})}
 						>
 							−{removedCount || 0}
 						</Text>
@@ -260,23 +227,19 @@ export default function TaskInKanban({
 							type="link"
 							size="small"
 							onClick={() => setAdding(true)}
-							style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+							className={styles.addAssigneeButton}
 						>
-							<PlusOutlined style={{ fontSize: 12, lineHeight: 1 }} />
+							<PlusOutlined className={styles.addIcon} />
 							добавить
 						</Button>
 					</Space>
 				</div>
-				<div
-					className={styles.scrollArea}
-					style={{
-						height: 120, // подберите под макет
-						overflowY: 'auto',
-						overflowX: 'hidden',
-						paddingRight: 4 // чтобы контент не прилипал к скроллбару
-					}}
-				>
-					<Space orientation="vertical" size={4} style={{ width: '100%' }}>
+				<div className={cn(styles.scrollArea, styles.assigneesScrollArea)}>
+					<Space
+						orientation="vertical"
+						size={4}
+						className={styles.assigneeList}
+					>
 						{task.assignees.map((assignee) => {
 							return (
 								<TaskAssignee
@@ -307,6 +270,7 @@ export default function TaskInKanban({
 				/>
 			)}
 			<AddAssigneeForm
+				projectId={task.project_id}
 				isOpen={adding}
 				onClose={() => setAdding(false)}
 				save={addAssignee}

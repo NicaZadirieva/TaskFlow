@@ -3,6 +3,7 @@
 import { Executor } from '@/entities/executor.interface';
 import {
 	Alert,
+	Form,
 	Input,
 	InputNumber,
 	message,
@@ -12,7 +13,6 @@ import {
 import { useEffect, useState } from 'react';
 import styles from './index.module.css';
 
-
 const { Text } = Typography;
 
 interface Props {
@@ -21,6 +21,11 @@ interface Props {
 	taskTitle?: string;
 	onClose: () => void;
 }
+interface TimeEntry {
+	hours: number;
+	minutes: number;
+	comment: string;
+}
 
 export default function UpdateTimeCostModal({
 	open,
@@ -28,21 +33,19 @@ export default function UpdateTimeCostModal({
 	taskTitle,
 	onClose
 }: Props) {
-	const [hours, setHours] = useState<number>(0);
-	const [minutes, setMinutes] = useState<number>(0);
-	const [comment, setComment] = useState<string>('');
+	const [form] = Form.useForm<TimeEntry>();
+	const hours = Form.useWatch('hours', form) ?? 0;
+	const minutes = Form.useWatch('minutes', form) ?? 0;
 	const [saving, setSaving] = useState(false);
 
 	useEffect(() => {
 		if (open && assignee) {
-			setHours(0);
-			setMinutes(0);
-			setComment('');
+			form.resetFields();
 		}
-	}, [open, assignee]);
+	}, [open, assignee, form]);
 
 	const handleSave = async () => {
-		// Переводим всё в часы (десятичное число) для onSave
+		// Executor totals are stored as decimal hours.
 		const totalHours = hours + minutes / 60;
 
 		if (totalHours <= 0) {
@@ -51,11 +54,12 @@ export default function UpdateTimeCostModal({
 
 		setSaving(true);
 		try {
-			// await api.patch(`/tasks/${task.id}/assignees/${logTarget.id}`, { hours, comment });
 			message.success(`Часы обновлены: ${hours} ч`);
 		} catch {
 			message.error('Не удалось сохранить часы');
 			throw new Error('save failed');
+		} finally {
+			setSaving(false);
 		}
 	};
 
@@ -69,7 +73,11 @@ export default function UpdateTimeCostModal({
 			confirmLoading={saving}
 			okButtonProps={{ disabled: hours === 0 && minutes === 0 }}
 		>
-			<div className={styles.content}>
+			<Form
+				form={form}
+				initialValues={{ hours: 0, minutes: 0, comment: '' }}
+				className={styles.content}
+			>
 				{assignee && (
 					<Text type="secondary" className={styles.assignee}>
 						Executor: {assignee.user_name ?? assignee.id}
@@ -79,34 +87,31 @@ export default function UpdateTimeCostModal({
 				<div className={styles.timeRow}>
 					<div className={styles.timeField}>
 						<Text className={styles.timeLabel}>Часы</Text>
-						<InputNumber
-							min={0}
-							max={23}
-							precision={0}
-							value={hours}
-							onChange={(v) => setHours(v ?? 0)}
-							className={styles.timeInput}
-						/>
+						<Form.Item name="hours" noStyle>
+							<InputNumber
+								min={0}
+								max={23}
+								precision={0}
+								className={styles.timeInput}
+							/>
+						</Form.Item>
 					</div>
 					<div className={styles.timeField}>
 						<Text className={styles.timeLabel}>Минуты</Text>
-						<InputNumber
-							min={0}
-							max={59}
-							precision={0}
-							value={minutes}
-							onChange={(v) => setMinutes(v ?? 0)}
-							className={styles.timeInput}
-						/>
+						<Form.Item name="minutes" noStyle>
+							<InputNumber
+								min={0}
+								max={59}
+								precision={0}
+								className={styles.timeInput}
+							/>
+						</Form.Item>
 					</div>
 				</div>
 
-				<Input.TextArea
-					rows={3}
-					placeholder="Комментарий (необязательно)"
-					value={comment}
-					onChange={(e) => setComment(e.target.value)}
-				/>
+				<Form.Item name="comment" noStyle>
+					<Input.TextArea rows={3} placeholder="Комментарий (необязательно)" />
+				</Form.Item>
 
 				<Alert
 					type="info"
@@ -114,7 +119,7 @@ export default function UpdateTimeCostModal({
 					title={`Итого: ${hours} ч ${minutes} мин`}
 					className={styles.total}
 				/>
-			</div>
+			</Form>
 		</Modal>
 	);
 }

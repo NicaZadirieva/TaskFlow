@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
 			'@stylistic': stylistic
 		},
 		rules: {
+			curly: ['error', 'all'],
+			'no-nested-ternary': 'error',
 			'@stylistic/semi': ['error', 'always', { omitLastInOneLineBlock: true }],
 			'@stylistic/comma-dangle': ['error', 'never'],
 			'@stylistic/quotes': ['error', 'single'],
@@ -28,12 +30,7 @@ const eslintConfig = defineConfig([
 		}
 	},
 
-	globalIgnores([
-		'.next/**',
-		'out/**',
-		'build/**',
-		'next-env.d.ts'
-	])
+	globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts'])
 ]);
 
 export default eslintConfig;

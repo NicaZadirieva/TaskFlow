@@ -11,7 +11,7 @@ function executor(
 ): ExecutorShortOut {
 	return {
 		login: `user${overrides.user_id}`,
-		email: `${overrides.user_id  }@yandex.ru`,
+		email: `${overrides.user_id}@yandex.ru`,
 		role_in_task: 'Developer',
 		is_active: true,
 		removed: false,
@@ -27,7 +27,12 @@ function executor(
 // ---------- справочники ----------
 
 const TAGS: TagShortOut[] = [
-	{ id: 1, tenant_id: 1, name: 'feature', description: 'Новая функциональность' },
+	{
+		id: 1,
+		tenant_id: 1,
+		name: 'feature',
+		description: 'Новая функциональность'
+	},
 	{ id: 2, tenant_id: 1, name: 'frontend', description: 'Клиентская часть' },
 	{ id: 3, tenant_id: 1, name: 'reporting', description: null },
 	{ id: 4, tenant_id: 1, name: 'chore', description: 'Рутинная работа' },
@@ -41,17 +46,83 @@ const TAGS: TagShortOut[] = [
 ];
 
 const ALL_EXECUTORS: ExecutorShortOut[] = [
-	executor({ id: 101, user_id: 1,  name: 'Алексей К.',   login: 'alex',       role_in_task: 'Frontend' }),
-	executor({ id: 102, user_id: 2,  name: 'Мария С.',     login: 'maria',      role_in_task: 'Backend' }),
-	executor({ id: 103, user_id: 3,  name: 'Иван П.',      login: 'ivan',       role_in_task: 'Backend' }),
-	executor({ id: 104, user_id: 4,  name: 'Дмитрий П.',   login: 'dmitry',     role_in_task: 'Tech Lead' }),
-	executor({ id: 105, user_id: 5,  name: 'Елена С.',     login: 'elena',      role_in_task: 'Backend' }),
-	executor({ id: 106, user_id: 6,  name: 'Олег Р.',      login: 'oleg',       role_in_task: 'DevOps' }),
-	executor({ id: 107, user_id: 7,  name: 'Анна К.',      login: 'anna',       role_in_task: 'QA' }),
-	executor({ id: 108, user_id: 8,  name: 'Дмитрий В.',   login: 'dmitryv',    role_in_task: 'Backend' }),
-	executor({ id: 109, user_id: 9,  name: 'Мария П.',     login: 'mariap',     role_in_task: 'Frontend' }),
-	executor({ id: 110, user_id: 10, name: 'Сергей Н.',    login: 'sergey',     role_in_task: 'DevOps' }),
-	executor({ id: 111, user_id: 11, name: 'Ирина Л.',     login: 'irina',      role_in_task: 'Designer' })
+	executor({
+		id: 101,
+		user_id: 1,
+		name: 'Алексей К.',
+		login: 'alex',
+		role_in_task: 'Frontend'
+	}),
+	executor({
+		id: 102,
+		user_id: 2,
+		name: 'Мария С.',
+		login: 'maria',
+		role_in_task: 'Backend'
+	}),
+	executor({
+		id: 103,
+		user_id: 3,
+		name: 'Иван П.',
+		login: 'ivan',
+		role_in_task: 'Backend'
+	}),
+	executor({
+		id: 104,
+		user_id: 4,
+		name: 'Дмитрий П.',
+		login: 'dmitry',
+		role_in_task: 'Tech Lead'
+	}),
+	executor({
+		id: 105,
+		user_id: 5,
+		name: 'Елена С.',
+		login: 'elena',
+		role_in_task: 'Backend'
+	}),
+	executor({
+		id: 106,
+		user_id: 6,
+		name: 'Олег Р.',
+		login: 'oleg',
+		role_in_task: 'DevOps'
+	}),
+	executor({
+		id: 107,
+		user_id: 7,
+		name: 'Анна К.',
+		login: 'anna',
+		role_in_task: 'QA'
+	}),
+	executor({
+		id: 108,
+		user_id: 8,
+		name: 'Дмитрий В.',
+		login: 'dmitryv',
+		role_in_task: 'Backend'
+	}),
+	executor({
+		id: 109,
+		user_id: 9,
+		name: 'Мария П.',
+		login: 'mariap',
+		role_in_task: 'Frontend'
+	}),
+	executor({
+		id: 110,
+		user_id: 10,
+		name: 'Сергей Н.',
+		login: 'sergey',
+		role_in_task: 'DevOps'
+	}),
+	executor({
+		id: 111,
+		user_id: 11,
+		name: 'Ирина Л.',
+		login: 'irina',
+		role_in_task: 'Designer'
+	})
 ];
 
 // ---------- задачи ----------

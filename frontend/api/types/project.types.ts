@@ -3,7 +3,7 @@ import { Tenant } from './tenant.types';
 
 export interface Project {
 	id: number;
-	tenantId: number; 
+	tenantId: number;
 	name: string;
 	description?: string;
 	budgetHours?: number;

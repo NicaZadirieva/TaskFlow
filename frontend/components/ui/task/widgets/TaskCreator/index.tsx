@@ -12,7 +12,11 @@ import { toCreateTaskRequest } from '@/api/dto/task/create/mapper/toCreateTaskRe
 import getClientUsersReq from '@/api/requests/user/get_users/client/get_users.req';
 import { Executor } from '@/entities/executor.interface';
 import { User } from '@/entities/user.interface';
-import { NewTask, TaskWithoutAssignees, TaskWithoutCreatedBy } from '@/utils/types';
+import {
+	NewTask,
+	TaskWithoutAssignees,
+	TaskWithoutCreatedBy
+} from '@/utils/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useRouter } from 'next/navigation';
@@ -63,7 +67,10 @@ export default function TaskCreator({
 	const [adding, setAdding] = useState(false);
 
 	// Задача без assignees
-	const [task, updateTask] = useState<TaskWithoutAssignees>(() => ({ ...createEmptyTask(), project_id: fixedProjectId }));
+	const [task, updateTask] = useState<TaskWithoutAssignees>(() => ({
+		...createEmptyTask(),
+		project_id: fixedProjectId
+	}));
 
 	// Исполнители — отдельный, независимый стейт
 	const [assignees, setAssignees] = useState<Executor[]>([]);
@@ -86,13 +93,17 @@ export default function TaskCreator({
 	/* ---------- Сохранение задачи ---------- */
 	const saveTaskMutation = useMutation({
 		mutationFn: (patch: TaskWithoutCreatedBy | NewTask) => {
-			const nextTask: TaskWithoutCreatedBy | NewTask = { ...task, ...patch, ...(fixedProjectId != null ? { project_id: fixedProjectId } : {}) };
+			const nextTask: TaskWithoutCreatedBy | NewTask = {
+				...task,
+				...patch,
+				...(fixedProjectId != null ? { project_id: fixedProjectId } : {})
+			};
 			return createTaskReq(toCreateTaskRequest(nextTask));
 		},
 
 		onSuccess: () => {
 			// 1. Список задач на доске должен увидеть новую задачу
-			queryClient.invalidateQueries({ queryKey: ['tasks'] }); 
+			queryClient.invalidateQueries({ queryKey: ['tasks'] });
 			queryClient.invalidateQueries({ queryKey: ['filter-tags'] });
 
 			// 2. Если API вернул созданную задачу — можно оптимистично добавить её в кэш
@@ -103,8 +114,11 @@ export default function TaskCreator({
 			// 3. Уйти с формы создания — например, на страницу задачи или на доску
 			// Зависит от того, что возвращает createTaskReq:
 			// router.push(`/tasks/${created.id}`)
-			if (onCreated) onCreated();
-			else router.push('/tasks');
+			if (onCreated) {
+				onCreated();
+			} else {
+				router.push('/tasks');
+			}
 		},
 
 		onError: (err) => {
@@ -114,7 +128,11 @@ export default function TaskCreator({
 	});
 
 	const saveTask = useCallback(
-		(patch: TaskWithoutCreatedBy | NewTask) => saveTaskMutation.mutateAsync(patch).then(() => undefined).catch(() => undefined),
+		(patch: TaskWithoutCreatedBy | NewTask) =>
+			saveTaskMutation
+				.mutateAsync(patch)
+				.then(() => undefined)
+				.catch(() => undefined),
 		[saveTaskMutation]
 	);
 
@@ -122,7 +140,9 @@ export default function TaskCreator({
 	const removeAssignee = (removed: Executor) => {
 		setAssignees((prev) => {
 			const index = prev.findIndex((a) => a.user_id === removed.user_id);
-			if (index === -1) return prev;
+			if (index === -1) {
+				return prev;
+			}
 
 			setLastRemoved({ assignee: removed, index });
 			return prev.filter((a) => a.user_id !== removed.user_id);
@@ -133,7 +153,9 @@ export default function TaskCreator({
 	};
 
 	const undoRemove = () => {
-		if (!lastRemoved) return;
+		if (!lastRemoved) {
+			return;
+		}
 
 		setAssignees((prev) => {
 			const next = [...prev];
@@ -149,7 +171,9 @@ export default function TaskCreator({
 	const addAssignee = (assignee: Executor) => {
 		setAssignees((prev) => {
 			const exists = prev.some((a) => a.user_id === assignee.user_id);
-			if (exists) return prev;
+			if (exists) {
+				return prev;
+			}
 			return [...prev, assignee];
 		});
 
@@ -169,15 +193,21 @@ export default function TaskCreator({
 
 	/* ---------- Просрочка ---------- */
 	const overdueDays = useMemo(() => {
-		if (!task.due_date) return 0;
+		if (!task.due_date) {
+			return 0;
+		}
 
 		const doneStatuses = ['DONE', 'CLOSED', 'COMPLETED'];
-		if (doneStatuses.includes(task.status)) return 0;
+		if (doneStatuses.includes(task.status)) {
+			return 0;
+		}
 
 		const today = dayjs().startOf('day');
 		const dueDate = dayjs(task.due_date).startOf('day');
 
-		if (!dueDate.isBefore(today)) return 0;
+		if (!dueDate.isBefore(today)) {
+			return 0;
+		}
 		return today.diff(dueDate, 'day');
 	}, [task.due_date, task.status]);
 
@@ -188,8 +218,13 @@ export default function TaskCreator({
 
 	return (
 		<>
-			<TaskHeader title={task.title} description={task.description} status={task.status} priority={task.priority}
-				tags={task.tags} />
+			<TaskHeader
+				title={task.title}
+				description={task.description}
+				status={task.status}
+				priority={task.priority}
+				tags={task.tags}
+			/>
 			<div className={styles.grid}>
 				<EditTaskForm
 					projectOptions={fixedProjectId == null ? projectOptions : undefined}
@@ -214,7 +249,10 @@ export default function TaskCreator({
 						/>
 					</Card>
 
-					<Card className={styles.card} title={'Запланированные значения (без сохранения)'}>
+					<Card
+						className={styles.card}
+						title={'Запланированные значения (без сохранения)'}
+					>
 						<ShowMetrics
 							due_date={task.due_date?.toLocaleDateString('ru-RU')}
 							overdueDays={overdueDays}
@@ -248,6 +286,7 @@ export default function TaskCreator({
 			</div>
 
 			<AddAssigneeForm
+				projectId={task.project_id}
 				isOpen={adding}
 				onClose={() => setAdding(false)}
 				save={addAssignee}

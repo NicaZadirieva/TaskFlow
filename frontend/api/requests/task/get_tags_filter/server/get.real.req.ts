@@ -4,7 +4,9 @@ import getBackendUrl from '@/utils/getBackendUrl';
 import parseErrorMessage from '@/utils/parseErrorMessage';
 import { cookies } from 'next/headers';
 
-export default async function getTagsFilterServerReal(): Promise<GithubLabelOut[]> {
+export default async function getTagsFilterServerReal(): Promise<
+	GithubLabelOut[]
+> {
 	let res: Response;
 
 	try {

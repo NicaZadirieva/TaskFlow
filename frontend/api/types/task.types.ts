@@ -31,15 +31,15 @@ export interface Task {
 	executors?: Executor[];
 
 	task_images?: string[];
-	tags?: GithubLabel[]; 
+	tags?: GithubLabel[];
 }
 
 export interface TasksWithTags {
-	tasks: Task[],
-	allTags?: GithubLabel[],
+	tasks: Task[];
+	allTags?: GithubLabel[];
 	allAssignees?: {
-		userId: number,
-		userName: string,
-		tenantId: number
-	}[]
+		userId: number;
+		userName: string;
+		tenantId: number;
+	}[];
 }

@@ -1,9 +1,7 @@
 import isMockEnabled from '@/utils/isMockEnabled';
-import getProjectsMock from '../req.mock';
+import getProjectMock from '../req.mock';
 import { getProjectsServerReal } from './req.real';
 
-export default async function getProjectsServerReq(id?: string) {
-	return isMockEnabled() ? getProjectsMock(id) : getProjectsServerReal(id);
+export default async function getProjectsServerReq() {
+	return isMockEnabled() ? getProjectMock() : getProjectsServerReal();
 }
-
-export function currentTime() { return Date.now() }

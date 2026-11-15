@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from app.tenant.schemas import (
+from app.tenant.schema import (
     CreateTenantRequest,
     CreateTenantResponse,
     GetTenantResponse,

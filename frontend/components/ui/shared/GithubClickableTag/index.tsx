@@ -1,10 +1,12 @@
 import { Tag, Tooltip } from 'antd';
 
-import { GithubLabel, GithubLabelDefaultColor } from '@/entities/githubLabel.interface';
+import {
+	GithubLabel,
+	GithubLabelDefaultColor
+} from '@/entities/githubLabel.interface';
 import cn from 'classnames';
 import styles from './index.module.css';
 import { labelColors } from './utils/labelColor';
-
 
 const githubThemeColor = labelColors(GithubLabelDefaultColor);
 
@@ -15,7 +17,6 @@ export default function GithubClickableTag({
 	githubLabel: GithubLabel;
 	onSelect: (githubLabel: GithubLabel) => void;
 }) {
-
 	return (
 		<Tooltip
 			key={githubLabel.id ?? githubLabel.name}

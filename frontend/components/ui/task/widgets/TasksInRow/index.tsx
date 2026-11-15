@@ -1,5 +1,6 @@
 'use client';
 
+import styles from './index.module.css';
 import { Task } from '@/entities/task.interface';
 import TaskRow from '../../entities/TaskRow';
 import { User } from '@/entities/user.interface';
@@ -9,13 +10,13 @@ import getClientUsersReq from '@/api/requests/user/get_users/client/get_users.re
 import GetCurrentUserResponse from '@/api/dto/user/get_current_user/GetCurrentUserResponse';
 import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
 
-
-
-
-export default function TasksInRow({ currentUser, initialTasks,
+export default function TasksInRow({
+	currentUser,
+	initialTasks,
 	initialUsers,
-	search }: {
-	currentUser: GetCurrentUserResponse,
+	search
+}: {
+	currentUser: GetCurrentUserResponse;
 	initialTasks: Task[];
 	initialUsers: User[];
 	search: string;
@@ -39,25 +40,16 @@ export default function TasksInRow({ currentUser, initialTasks,
 	});
 	return (
 		<>
-			<div
-				style={{
-					display: 'grid',
-					gridTemplateColumns: '1fr',
-					gap: 20,
-					maxWidth: 1200,
-					margin: '0 auto'
-				}}
-			>
+			<div className={styles.taskList}>
 				{tasks.map((t) => (
-					<TaskRow key={t.id} task={t} users={users} currentUser={currentUser}/>
+					<TaskRow
+						key={t.id}
+						task={t}
+						users={users}
+						currentUser={currentUser}
+					/>
 				))}
 			</div>
-
-			<style>{`
-		.assignee-actions { opacity: 0; transition: opacity .15s ease; }
-		.assignee-row:hover { background: #f9fafb; }
-		.assignee-row:hover .assignee-actions { opacity: 1; }
-	  `}</style>
 		</>
 	);
 }

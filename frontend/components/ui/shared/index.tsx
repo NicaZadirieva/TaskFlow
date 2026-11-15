@@ -6,11 +6,12 @@ import StatusTag from './StatusTag';
 import TaskNote, { DefaultTaskNote } from './TaskNote';
 import TooltipWithText from './TooltipWithText';
 export {
-	ColoredFilterOption, DefaultTaskNote, DividerWithMargins,
+	ColoredFilterOption,
+	DefaultTaskNote,
+	DividerWithMargins,
 	GithubClickableTag,
 	PriorityBadge,
 	StatusTag,
 	TaskNote,
 	TooltipWithText
 };
-

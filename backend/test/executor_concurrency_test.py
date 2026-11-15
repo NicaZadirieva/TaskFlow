@@ -2,6 +2,9 @@ import asyncio
 from decimal import Decimal
 
 import pytest
+from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
 from app.executor.models import Executor
 from app.executor.repository import ExecutorRepository
 from app.executor.schema import (
@@ -10,8 +13,6 @@ from app.executor.schema import (
 )
 from app.executor.service import ExecutorService
 from app.user.models import TenantRole, User
-from fastapi import HTTPException
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 
 @pytest.mark.parametrize("initial", [None, Decimal("3.00")])
@@ -52,13 +53,17 @@ def test_concurrent_additions_and_stale_edit(tmp_path, initial):
                 assert stale.version == other.version == 1
                 dto = {"id": 1, "task_id": 1, "user_id": 1}
                 await asyncio.gather(
-                    ExecutorService(ExecutorRepository(first), None).add_hours_to_task(
+                    ExecutorService(
+                        ExecutorRepository(first), None, None
+                    ).add_hours_to_task(
                         1,
                         AddHoursToExecutorRequest(
                             **dto, today_hours_to_add=Decimal("1.25")
                         ),
                     ),
-                    ExecutorService(ExecutorRepository(second), None).add_hours_to_task(
+                    ExecutorService(
+                        ExecutorRepository(second), None, None
+                    ).add_hours_to_task(
                         1,
                         AddHoursToExecutorRequest(
                             **dto, today_hours_to_add=Decimal("2.50")
@@ -77,7 +82,7 @@ def test_concurrent_additions_and_stale_edit(tmp_path, initial):
                 )
                 with pytest.raises(HTTPException) as conflict:
                     await ExecutorService(
-                        ExecutorRepository(editor), None
+                        ExecutorRepository(editor), None, None
                     ).change_hours_to_task(
                         1, OwnerChangeAssigneeHoursRequest(**dto, hours=99)
                     )

@@ -3,7 +3,9 @@ import RequestError from '@/api/utils/error';
 import getBackendUrl from '@/utils/getBackendUrl';
 import parseErrorMessage from '@/utils/parseErrorMessage';
 
-export default async function getTagsFiltersClientRealReq(): Promise<GithubLabelOut[]> {
+export default async function getTagsFiltersClientRealReq(): Promise<
+	GithubLabelOut[]
+> {
 	let res: Response;
 
 	try {

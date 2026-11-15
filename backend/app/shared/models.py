@@ -4,11 +4,12 @@
 Импортируйте этот модуль один раз при старте приложения —
 тогда SQLAlchemy сможет резолвить строковые ссылки в relationship().
 """
-from app.executor.models import Executor
-from app.tenant.models import Tenant  # noqa: F401
-from app.user.models import User  # noqa: F401
-from app.project.models import Project  # noqa: F401
-from app.task.models import Task  # noqa: F401
-from app.github_label.models import GithubLabel
 
-__all__ = ["Tenant", "User", "Project", "Task", "Executor", "GithubLabel"]
+from app.executor.models import Executor
+from app.github_label.models import GithubLabel
+from app.project.models import Project
+from app.task.models import Task
+from app.tenant.models import Tenant
+from app.user.models import User
+
+__all__ = ["Executor", "GithubLabel", "Project", "Task", "Tenant", "User"]

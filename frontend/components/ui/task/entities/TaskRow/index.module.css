@@ -21,7 +21,7 @@
 	width: 100%;
 	align-items: center;
 	height: 50px;
-	justify-content: space-between
+	justify-content: space-between;
 }
 
 .priority-status__wrapper {
@@ -36,7 +36,7 @@
 	display: flex;
 	align-items: flex-end;
 	flex-wrap: wrap;
-	gap: 6px
+	gap: 6px;
 }
 
 .attachments {
@@ -47,7 +47,7 @@
 .description__btn {
 	padding: 0;
 	margin-top: 4;
-	height: auto
+	height: auto;
 }
 
 .labels {
@@ -82,4 +82,60 @@
 	.custom-card-body {
 		flex-direction: column;
 	}
+}
+
+.assigneesHeading {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 8px;
+	min-height: 24px;
+}
+
+.assigneesTitle {
+	font-size: 11px;
+	text-transform: uppercase;
+}
+
+.activeCount {
+	font-size: 12px;
+}
+
+.removedCount {
+	font-size: 11px;
+	color: #dc2626;
+}
+
+.addAssigneeButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.addIcon {
+	font-size: 12px;
+	line-height: 1;
+}
+
+.assigneesScrollArea {
+	height: 120px;
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding-right: 4px;
+}
+
+.assigneeList {
+	width: 100%;
+}
+
+.cardBody {
+	padding: 20px !important;
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	gap: 15px;
+}
+
+.hidden {
+	visibility: hidden;
 }

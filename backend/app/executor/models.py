@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from sqlalchemy import (
     Boolean,
@@ -15,6 +16,10 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.db import Base
+
+if TYPE_CHECKING:
+    from app.task.models import Task
+    from app.user.models import User
 
 
 class Executor(Base):
@@ -50,16 +55,17 @@ class Executor(Base):
     assigned_by: Mapped[int | None] = mapped_column(
         ForeignKey("user.id"), nullable=True
     )
-    assigner: Mapped["User | None"] = relationship(  # type: ignore  # noqa: F821
+    assigner: Mapped["User | None"] = relationship(
         foreign_keys=[assigned_by],
     )
 
     user: Mapped["User"] = relationship(
         back_populates="executors", foreign_keys=[user_id]
-    )  # type: ignore  # noqa: F821
-    task: Mapped["Task"] = relationship(back_populates="executors")  # type: ignore  # noqa: F821
+    )
+    task: Mapped["Task"] = relationship(back_populates="executors")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    __mapper_args__ = {"version_id_col": version}
+    # TODO: исправить предупреждение
+    __mapper_args__: ClassVar[dict[str, Any]] = {"version_id_col": version}
 
     # soft-delete / история переназначений
     removed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

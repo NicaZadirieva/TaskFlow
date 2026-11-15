@@ -7,8 +7,11 @@ import { FilterOptionData } from '@/components/ui/task/features/MultipleFilterDr
 import { useTaskFilters } from '@/hooks/useTaskFilters';
 import { useQuery } from '@tanstack/react-query';
 
-
-export default function AssigneesFilter({ initialData }: { initialData: ExecutorShortOut[] }) {
+export default function AssigneesFilter({
+	initialData
+}: {
+	initialData: ExecutorShortOut[];
+}) {
 	const { filters, setFilters } = useTaskFilters();
 
 	const { data: assignees = [] } = useQuery({

@@ -8,10 +8,24 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# API request organization
+# Code style
 
-Organize each API request under a domain-specific folder with `server` and `client` subfolders. Server requests are for Server Components only; client requests can be imported by Client Components and must not depend on server-only APIs. Place the shared mock request in the common domain-specific folder alongside `server` and `client`, and select it using the existing mock-mode convention.
+Use docs/rules/code-style.rule.md
 
-# Component organization
+# When adding new request to API
 
-Place components that are not route pages in the `components` folder. Organize them using the existing feature-sliced design structure (such as domain `entities`, `features`, and `widgets`), and keep route files focused on page composition.
+Use docs/rules/api-request.rule.md
+
+# When adding a new component or a page
+
+Use docs/rules/css-style.rule.md
+Use docs/rules/one-component-per-file.rule.md
+
+# When adding a new component (not a page)
+
+Use docs/rules/fsd.rule.md
+
+## After fixing a bug or creating a feature
+
+Use this command:
+npx run prettier . --write

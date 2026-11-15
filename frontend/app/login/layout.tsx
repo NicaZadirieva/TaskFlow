@@ -25,7 +25,9 @@ export default function RootLayout({ children }: LayoutProps<'/login'>) {
 			lang="en"
 			className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
 		>
-			<body className="grid min-h-full"><AntdRegistry>{children}</AntdRegistry></body>
+			<body className="grid min-h-full">
+				<AntdRegistry>{children}</AntdRegistry>
+			</body>
 		</html>
 	);
 }

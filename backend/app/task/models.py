@@ -8,8 +8,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.executor.models import Executor
-from app.shared.db import Base
 from app.github_label.models import task_github_label
+from app.shared.db import Base
 
 
 class Status(PyEnum):
@@ -74,7 +74,7 @@ class Task(Base):
     created_by_user: Mapped["User"] = relationship(  # type: ignore  # noqa: F821
         foreign_keys=[created_by],
     )
-    executors: Mapped[list["Executor"]] = relationship(  # type: ignore  # noqa: F821
+    executors: Mapped[list["Executor"]] = relationship(  # type: ignore
         back_populates="task",
         cascade="all, delete-orphan",
     )

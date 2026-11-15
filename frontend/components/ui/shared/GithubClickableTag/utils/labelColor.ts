@@ -5,63 +5,75 @@ export interface LabelColors {
 }
 
 function hexToRgb(hex: string) {
-	const h = hex.replace('#', '');
-	const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
-	return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+	const digits = hex.replace('#', '');
+	const expandedDigits =
+		digits.length === 3
+			? digits
+					.split('')
+					.map((digit) => digit + digit)
+					.join('')
+			: digits;
+	const packedColor = parseInt(expandedDigits, 16);
+	return {
+		red: (packedColor >> 16) & 255,
+		green: (packedColor >> 8) & 255,
+		blue: packedColor & 255
+	};
 }
 
-function rgbToHex(r: number, g: number, b: number) {
-	const f = (v: number) =>
-		Math.max(0, Math.min(255, Math.round(v)))
-			.toString(16)
-			.padStart(2, '0');
-	return `${f(r)}${f(g)}${f(b)}`;
+function channelToHex(channel: number): string {
+	return Math.max(0, Math.min(255, Math.round(channel)))
+		.toString(16)
+		.padStart(2, '0');
 }
 
-function luminance(hex: string) {
-	const { r, g, b } = hexToRgb(hex);
-	const a = [r, g, b].map((v) => {
-		const c = v / 255;
-		return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-	});
-	return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+function rgbToHex(red: number, green: number, blue: number): string {
+	return `${channelToHex(red)}${channelToHex(green)}${channelToHex(blue)}`;
 }
 
-/** Сдвигает яркость: amount < 0 — темнее, amount > 0 — светлее. */
-function shade(hex: string, amount: number) {
-	const { r, g, b } = hexToRgb(hex);
-	const f = (v: number) =>
-		amount < 0
-			? v * (1 + amount)
-			: v + (255 - v) * amount;
-	return rgbToHex(f(r), f(g), f(b));
+function linearChannel(channel: number): number {
+	const normalizedChannel = channel / 255;
+	return normalizedChannel <= 0.03928
+		? normalizedChannel / 12.92
+		: Math.pow((normalizedChannel + 0.055) / 1.055, 2.4);
 }
 
-/**
- * Возвращает согласованные цвета для GitHub-метки:
- * - мягкий фон (alpha),
- * - чуть плотнее граница,
- * - читаемый текст (при необходимости затемнённый/осветлённый).
- */
+function luminance(hex: string): number {
+	const { red, green, blue } = hexToRgb(hex);
+	// Linearize sRGB channels before weighting their perceived brightness.
+	return (
+		0.2126 * linearChannel(red) +
+		0.7152 * linearChannel(green) +
+		0.0722 * linearChannel(blue)
+	);
+}
+
+function shade(hex: string, amount: number): string {
+	const { red, green, blue } = hexToRgb(hex);
+	const shiftChannel = (channel: number) =>
+		amount < 0 ? channel * (1 + amount) : channel + (255 - channel) * amount;
+	return rgbToHex(shiftChannel(red), shiftChannel(green), shiftChannel(blue));
+}
+
+function getLabelTextColor(hex: string, brightness: number): string {
+	if (brightness > 0.6) {
+		return shade(hex, -0.35);
+	}
+	if (brightness < 0.15) {
+		return shade(hex, 0.25);
+	}
+	return hex;
+}
+
+/** Returns readable text, background and border colors for a hexadecimal label color. */
 export function labelColors(rawHex: string): LabelColors {
 	const hex = rawHex.replace('#', '').toLowerCase();
-	const lum = luminance(hex);
-
-	// Тёмный оттенок — оставляем как есть для текста,
-	// фон делаем плотнее, чтобы читалось.
-	// Светлый — текст затемняем, фон почти прозрачный.
-	const text =
-		lum > 0.6
-			? shade(hex, -0.35) // слишком светлый → темнее
-			: lum < 0.15
-				? shade(hex, 0.25) // почти чёрный → чуть светлее
-				: hex;
-
-	const bgAlpha = lum < 0.25 ? '33' : '1F';
-	const borderAlpha = lum < 0.25 ? '88' : '66';
-
+	const brightness = luminance(hex);
+	const text = getLabelTextColor(hex, brightness);
+	const backgroundAlpha = brightness < 0.25 ? '33' : '1F';
+	const borderAlpha = brightness < 0.25 ? '88' : '66';
 	return {
-		bg: `#${hex}${bgAlpha}`,
+		bg: `#${hex}${backgroundAlpha}`,
 		border: `#${hex}${borderAlpha}`,
 		text: `#${text}`
 	};

@@ -1,10 +1,7 @@
 'use client';
-import {
-	EyeInvisibleOutlined,
-	EyeTwoTone
-} from '@ant-design/icons';
+import { EyeInvisibleOutlined, EyeTwoTone } from '@ant-design/icons';
 import { Button, Form, Input, notification } from 'antd';
-import { redirect } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, SubmitHandler, useForm } from 'react-hook-form';
 import TitledForm from '../../components/ui/shared/form/form';
@@ -13,8 +10,8 @@ import { loginAction } from './api/actions';
 import styles from './index.module.css';
 import LoginFormData from './login_form.interface';
 
-
 export default function LoginPage() {
+	const router = useRouter();
 	const [api, contextHolder] = notification.useNotification();
 	const { handleSubmit, control } = useForm<LoginFormData>({
 		defaultValues: {
@@ -27,15 +24,20 @@ export default function LoginPage() {
 	const onSubmit: SubmitHandler<LoginFormData> = async (data) => {
 		setSubmitting(true);
 
-		const result = await loginAction(data.email, data.password);
-
-		if (result.error) {
+		try {
+			const result = await loginAction(data.email, data.password);
+			if (result.error) {
+				api.error({ description: result.error });
+				return;
+			}
+			router.replace('/');
+		} catch {
 			api.error({
-				description: result.error
+				description: 'Не удалось выполнить вход. Попробуйте ещё раз.'
 			});
-		} 
-		setSubmitting(false);
-		redirect('/');
+		} finally {
+			setSubmitting(false);
+		}
 	};
 
 	return (
@@ -109,6 +111,5 @@ export default function LoginPage() {
 				</TitledForm>
 			</div>
 		</>
-    
 	);
 }

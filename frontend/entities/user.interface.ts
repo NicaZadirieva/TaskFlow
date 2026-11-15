@@ -4,7 +4,6 @@ export enum TenantRole {
 	TEAM = 'TEAM'
 }
 
-
 export interface User {
 	id: number;
 	name: string;

@@ -1,4 +1,3 @@
-
 import GetCurrentUserResponse from '@/api/dto/user/get_current_user/GetCurrentUserResponse';
 import { TenantRole } from '@/api/types/user.types';
 

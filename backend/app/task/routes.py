@@ -2,14 +2,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.github_label.schemas import GithubLabelOut
+from app.github_label.schema import GithubLabelOut
 from app.task.access import ActiveUserDeps, TaskAccessDeps
-from app.task.schemas.create_task import CreateTaskRequest, CreateTaskResponse, UpdateTaskProjectRequest, UpdateTaskRequest
-from app.task.schemas.get_filtered_tasks import (
+from app.task.schema import (
+    CreateTaskRequest,
+    CreateTaskResponse,
     CsvIntList,
     TaskFiltersDeps,
-    TasksOut,
     TaskOut,
+    TasksOut,
+    UpdateTaskProjectRequest,
+    UpdateTaskRequest,
     UserShortOut,
 )
 from app.task.service import TaskServiceDeps
@@ -19,8 +22,11 @@ router = APIRouter(prefix="/v1/task", tags=["Tasks"])
 
 @router.put("/{task_id}")
 async def update_task(
-    task_id: int, dto: UpdateTaskRequest, service: TaskServiceDeps,
-    user: ActiveUserDeps, access: TaskAccessDeps,
+    task_id: int,
+    dto: UpdateTaskRequest,
+    service: TaskServiceDeps,
+    user: ActiveUserDeps,
+    access: TaskAccessDeps,
 ) -> dict[str, int]:
     access.require_owner()
     await access.require_task(task_id)
@@ -30,12 +36,16 @@ async def update_task(
 
 @router.patch("/{task_id}/project", status_code=204)
 async def update_task_project(
-    task_id: int, dto: UpdateTaskProjectRequest, service: TaskServiceDeps,
-    user: ActiveUserDeps, access: TaskAccessDeps,
+    task_id: int,
+    dto: UpdateTaskProjectRequest,
+    service: TaskServiceDeps,
+    user: ActiveUserDeps,
+    access: TaskAccessDeps,
 ) -> None:
     access.require_owner()
     await access.require_task(task_id)
     await service.update_project(task_id, user, dto.project_id)
+
 
 # TODO: добавить updated_at в редактирование задачи
 @router.post(
@@ -98,7 +108,7 @@ async def list_all_tasks(
         filters=filters,
         user_ids=user_ids,
     )
-    
+
 
 @router.get("/filters/assignees", response_model=list[UserShortOut])
 async def list_filter_assignees(

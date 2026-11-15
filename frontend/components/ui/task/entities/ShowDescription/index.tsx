@@ -23,7 +23,7 @@ export default function ShowDescription({
 			centered
 			destroyOnHidden
 		>
-			<Text>{`task id ${  task.id}`}</Text>
+			<Text>{`task id ${task.id}`}</Text>
 			<Paragraph className={styles.description}>{task.description}</Paragraph>
 		</Modal>
 	);

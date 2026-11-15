@@ -1,6 +1,33 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-## Getting Started
+## API authentication
+
+Set `NEXT_PUBLIC_BACKEND_URL` to the backend API base URL, including `/v1`
+(for example, `http://127.0.0.1:8000/v1`). Restart Next.js after changing it;
+production deployments also require a rebuild.
+
+Login stores the JWT in an HttpOnly cookie on the frontend host. Browser API
+methods use `/api/backend`, which Next.js proxies to the configured backend
+with that cookie. This also works when frontend and backend have different
+hosts. Server requests use the backend URL directly and must forward cookies
+from the incoming request explicitly. Backend 401 and 403 responses pass through
+the API proxy without redirects to the login page.
+
+## Project hourly payment settings
+
+Project owners can configure hourly payment below the project task list. Budget
+and planned hours are project totals; specialist roles and hourly rates are saved
+together in a separate form. Each specialist and role pair must be unique.
+
+When adding a rate, the form shows whether that role already has a project rate
+or uses the specialist's default. Owners can copy the default into the form.
+Save roles and rates before assigning specialists to tasks with matching roles:
+assignment rates are captured at assignment time, and existing assignments are
+not recalculated. Without either rate, the assignment's hours have no monetary
+cost in budget calculations. The expandable guide also explains restrictions on
+changing rates for active assignees after a project has started.
+
+## Local development
 
 First, run the development server:
 

@@ -1,0 +1,14 @@
+.user-table-desktop {
+	display: none;
+}
+.user-table-mobile {
+	display: block;
+}
+@media (min-width: 576px) {
+	.user-table-desktop {
+		display: block;
+	}
+	.user-table-mobile {
+		display: none;
+	}
+}

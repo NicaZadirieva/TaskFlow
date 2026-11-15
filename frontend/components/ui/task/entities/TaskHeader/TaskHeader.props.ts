@@ -7,5 +7,5 @@ export default interface TaskHeaderProps {
 	priority: Priority;
 	title: string;
 	description?: string;
-	tags?: GithubLabel[]
+	tags?: GithubLabel[];
 }

@@ -19,11 +19,12 @@ from app.executor.service import ExecutorService
 from app.github_label.models import GithubLabel, task_github_label
 from app.github_label.repository import GithubLabelRepo
 from app.project.models import Project
+from app.project.repository import ProjectRepository
 from app.shared.db import Base, get_session
 from app.task.models import Status, Task
 from app.task.repository import TaskRepository
 from app.task.routes import router as task_router
-from app.task.schemas.create_task import CreateTaskRequest
+from app.task.schema import CreateTaskRequest
 from app.task.service import TaskService
 from app.tenant.models import Tenant
 from app.user.current_user import get_current_user
@@ -45,7 +46,9 @@ def test_change_task_project_access_and_persistence(api):
     assert client.patch("/v1/task/1/project", json={"project_id": 3}).status_code == 404
     assert client.patch("/v1/task/1/project", json={"project_id": 2}).status_code == 204
     assert client.get("/v1/task/1").json()["project_id"] == 2
-    assert client.patch("/v1/task/1/project", json={"project_id": None}).status_code == 204
+    assert (
+        client.patch("/v1/task/1/project", json={"project_id": None}).status_code == 204
+    )
     assert client.get("/v1/task/1").json()["project_id"] is None
 
 
@@ -54,11 +57,19 @@ def test_update_task_fields_authorization_and_conflict(api):
     actor["id"] = 1
     original = client.get("/v1/task/1").json()
     payload = {
-        "version": original["version"], "title": "Updated", "description": "Details",
-        "status": "IN_PROGRESS", "priority": "high", "due_date": None,
-        "estimated_budget": "100.00", "actual_budget": None,
-        "estimated_hours": "3.50", "actual_hours": "0.00",
-        "note": None, "task_images": [], "tags": [{"name": "new tag"}],
+        "version": original["version"],
+        "title": "Updated",
+        "description": "Details",
+        "status": "IN_PROGRESS",
+        "priority": "high",
+        "due_date": None,
+        "estimated_budget": "100.00",
+        "actual_budget": None,
+        "estimated_hours": "3.50",
+        "actual_hours": "0.00",
+        "note": None,
+        "task_images": [],
+        "tags": [{"name": "new tag"}],
     }
     actor["id"] = 4
     assert client.put("/v1/task/1", json=payload).status_code == 403
@@ -77,8 +88,18 @@ def test_update_task_fields_authorization_and_conflict(api):
 
 def async_session_adapter(session):
     adapter = Mock(wraps=session)
-    for method in ("execute", "scalar", "scalars", "get", "flush", "commit", "refresh", "rollback"):
+    for method in (
+        "execute",
+        "scalar",
+        "scalars",
+        "get",
+        "flush",
+        "commit",
+        "refresh",
+        "rollback",
+    ):
         setattr(adapter, method, AsyncMock(wraps=getattr(session, method)))
+
     @asynccontextmanager
     async def begin_nested():
         with session.begin_nested():
@@ -217,7 +238,11 @@ def test_create_task_service_validates_tenant_before_writing(
     )
     with Session(engine, expire_on_commit=False) as session:
         adapter = async_session_adapter(session)
-        service = TaskService(TaskRepository(adapter), GithubLabelRepo(adapter))
+        service = TaskService(
+            TaskRepository(adapter),
+            GithubLabelRepo(adapter),
+            ProjectRepository(adapter),
+        )
         task_count = session.scalar(select(func.count()).select_from(Task))
         executor_count = session.scalar(select(func.count()).select_from(Executor))
         if error:
@@ -253,7 +278,11 @@ def test_create_executor_service_validates_tenant_before_writing(
     dto = CreateExecutorRequest(task_id=task_id, login=login, role_in_task="executor")
     with Session(engine, expire_on_commit=False) as session:
         adapter = async_session_adapter(session)
-        service = ExecutorService(ExecutorRepository(adapter), UserRepository(adapter))
+        service = ExecutorService(
+            ExecutorRepository(adapter),
+            UserRepository(adapter),
+            ProjectRepository(adapter),
+        )
         executor_count = session.scalar(select(func.count()).select_from(Executor))
         if error:
             with pytest.raises(HTTPException) as exc:
@@ -269,7 +298,11 @@ def test_create_executor_service_validates_tenant_before_writing(
 
     with Session(engine) as session:
         executor = session.get(Executor, executor_id)
-        assert (executor.tenant_id, executor.task_id, executor.user_id) == (1, task_id, 5)
+        assert (executor.tenant_id, executor.task_id, executor.user_id) == (
+            1,
+            task_id,
+            5,
+        )
 
 
 @pytest.mark.parametrize(
@@ -510,7 +543,9 @@ def test_create_task_rolls_back_late_failure(api, monkeypatch, failure):
         if failure == "executor":
             assert inserted == [4, 5]
         with Session(engine) as session:
-            after = [session.scalar(select(func.count()).select_from(t)) for t in tables]
+            after = [
+                session.scalar(select(func.count()).select_from(t)) for t in tables
+            ]
             assert after == before
     finally:
         event.remove(Executor, "before_insert", insert_executor)
@@ -519,10 +554,19 @@ def test_create_task_rolls_back_late_failure(api, monkeypatch, failure):
 @pytest.mark.parametrize(
     ("actor_id", "task_id", "status"),
     [
-        (1, 1, 200), (1, 999, 404), (1, 4, 404), (1, 7, 404),
-        (2, 1, 200), (2, 3, 404), (2, 5, 404),
-        (4, 1, 200), (4, 2, 404), (4, 3, 404), (4, 7, 404),
-        (6, 4, 200), (6, 1, 404),
+        (1, 1, 200),
+        (1, 999, 404),
+        (1, 4, 404),
+        (1, 7, 404),
+        (2, 1, 200),
+        (2, 3, 404),
+        (2, 5, 404),
+        (4, 1, 200),
+        (4, 2, 404),
+        (4, 3, 404),
+        (4, 7, 404),
+        (6, 4, 200),
+        (6, 1, 404),
     ],
 )
 def test_task_detail_access(api, actor_id, task_id, status):

@@ -1,9 +1,11 @@
-from typing import Annotated
+from fastapi import APIRouter
 
-from fastapi import APIRouter, Depends, Query
-
-
-from app.github_label.schemas import CreateGithubLabelRequest, CreateGithubLabelResponse, GithubLabelListOut, GithubLabelOut
+from app.github_label.schema import (
+    CreateGithubLabelRequest,
+    CreateGithubLabelResponse,
+    GithubLabelListOut,
+    GithubLabelOut,
+)
 from app.github_label.service import GithubLabelServiceDeps
 from app.user.current_user import CurrentUserDeps
 
@@ -34,12 +36,9 @@ async def create_tag(
     summary="Список всех тегов",
 )
 async def list_all_tags(
-    service: GithubLabelServiceDeps,
-    user: CurrentUserDeps
+    service: GithubLabelServiceDeps, user: CurrentUserDeps
 ) -> GithubLabelListOut:
-    tags = await service.get_all(
-        tenant_id=user.tenant_id
-    )
+    tags = await service.get_all(tenant_id=user.tenant_id)
     return GithubLabelListOut(
         items=[GithubLabelOut.model_validate(tag) for tag in tags]
     )

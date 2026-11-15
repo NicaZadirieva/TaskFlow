@@ -11,7 +11,7 @@ from app.shared import models  # noqa: F401
 from app.tenant.models import Tenant
 from app.tenant.repository import TenantRepository
 from app.tenant.routes import router
-from app.tenant.schemas import (
+from app.tenant.schema import (
     CreateTenantRequest,
     CreateTenantResponse,
     GetTenantResponse,
@@ -39,7 +39,9 @@ def client(mock_service):
 class TestSchemas:
     def test_create_tenant_request(self):
         req = CreateTenantRequest(
-            name="Acme", slug="acme", admin_email="owner@example.com",
+            name="Acme",
+            slug="acme",
+            admin_email="owner@example.com",
             admin_password="secret",
         )
         assert req.name == "Acme"
@@ -78,8 +80,10 @@ class TestCreateTenant:
         response = client.post(
             "/v1/tenant/create",
             json={
-                "name": "Acme", "slug": "acme",
-                "admin_email": "owner@example.com", "admin_password": "secret",
+                "name": "Acme",
+                "slug": "acme",
+                "admin_email": "owner@example.com",
+                "admin_password": "secret",
             },
         )
         assert response.status_code == 201, response.json()
@@ -96,7 +100,9 @@ class TestCreateTenant:
         assert response.status_code == 422
 
     def test_create_tenant_requires_owner_credentials(self, client, mock_service):
-        response = client.post("/v1/tenant/create", json={"name": "Acme", "slug": "acme"})
+        response = client.post(
+            "/v1/tenant/create", json={"name": "Acme", "slug": "acme"}
+        )
         assert response.status_code == 422
         mock_service.create.assert_not_awaited()
 

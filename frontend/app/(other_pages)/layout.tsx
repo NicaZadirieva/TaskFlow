@@ -6,7 +6,6 @@ import SideMenu from '../../components/layout/menu';
 import { Providers } from '../providers';
 import './globals.css';
 
-
 const geistSans = Geist({
 	variable: '--font-geist-sans',
 	subsets: ['latin']
