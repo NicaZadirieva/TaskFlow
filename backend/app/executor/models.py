@@ -64,6 +64,7 @@ class Executor(Base):
     )
     task: Mapped["Task"] = relationship(back_populates="executors")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # TODO: исправить предупреждение
     __mapper_args__: ClassVar[dict[str, Any]] = {"version_id_col": version}
 
     # soft-delete / история переназначений
