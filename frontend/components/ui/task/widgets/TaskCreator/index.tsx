@@ -114,8 +114,11 @@ export default function TaskCreator({
 			// 3. Уйти с формы создания — например, на страницу задачи или на доску
 			// Зависит от того, что возвращает createTaskReq:
 			// router.push(`/tasks/${created.id}`)
-			if (onCreated) onCreated();
-			else router.push('/tasks');
+			if (onCreated) {
+				onCreated();
+			} else {
+				router.push('/tasks');
+			}
 		},
 
 		onError: (err) => {
@@ -137,7 +140,9 @@ export default function TaskCreator({
 	const removeAssignee = (removed: Executor) => {
 		setAssignees((prev) => {
 			const index = prev.findIndex((a) => a.user_id === removed.user_id);
-			if (index === -1) return prev;
+			if (index === -1) {
+				return prev;
+			}
 
 			setLastRemoved({ assignee: removed, index });
 			return prev.filter((a) => a.user_id !== removed.user_id);
@@ -148,7 +153,9 @@ export default function TaskCreator({
 	};
 
 	const undoRemove = () => {
-		if (!lastRemoved) return;
+		if (!lastRemoved) {
+			return;
+		}
 
 		setAssignees((prev) => {
 			const next = [...prev];
@@ -164,7 +171,9 @@ export default function TaskCreator({
 	const addAssignee = (assignee: Executor) => {
 		setAssignees((prev) => {
 			const exists = prev.some((a) => a.user_id === assignee.user_id);
-			if (exists) return prev;
+			if (exists) {
+				return prev;
+			}
 			return [...prev, assignee];
 		});
 
@@ -184,15 +193,21 @@ export default function TaskCreator({
 
 	/* ---------- Просрочка ---------- */
 	const overdueDays = useMemo(() => {
-		if (!task.due_date) return 0;
+		if (!task.due_date) {
+			return 0;
+		}
 
 		const doneStatuses = ['DONE', 'CLOSED', 'COMPLETED'];
-		if (doneStatuses.includes(task.status)) return 0;
+		if (doneStatuses.includes(task.status)) {
+			return 0;
+		}
 
 		const today = dayjs().startOf('day');
 		const dueDate = dayjs(task.due_date).startOf('day');
 
-		if (!dueDate.isBefore(today)) return 0;
+		if (!dueDate.isBefore(today)) {
+			return 0;
+		}
 		return today.diff(dueDate, 'day');
 	}, [task.due_date, task.status]);
 

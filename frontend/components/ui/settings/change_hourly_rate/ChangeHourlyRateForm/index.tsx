@@ -1,4 +1,5 @@
 'use client';
+import styles from './index.module.css';
 import { createUserDto } from '@/api/mappers';
 import { changeHourlyRateReq } from '@/api/requests';
 import { User } from '@/entities/user.interface';
@@ -17,7 +18,9 @@ export default function ChangeHourlyRateForm({
 
 	const handleChangeHourlyRate = async (values: HourlyRateFormValues) => {
 		try {
-			if (!currentUser) return;
+			if (!currentUser) {
+				return;
+			}
 
 			const response = await changeHourlyRateReq(
 				createUserDto(currentUser),
@@ -60,7 +63,7 @@ export default function ChangeHourlyRateForm({
 					min={0}
 					step={0.01}
 					precision={0}
-					style={{ width: '300px' }}
+					className={styles.hourlyRateInput}
 					placeholder="Введите ставку"
 				/>
 			</Form.Item>

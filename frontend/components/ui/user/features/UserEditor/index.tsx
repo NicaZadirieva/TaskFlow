@@ -1,5 +1,6 @@
 'use client';
 
+import styles from './index.module.css';
 import { TenantRole, User } from '@/entities/user.interface';
 import { Form, Input, InputNumber, Modal, Select, Switch } from 'antd';
 import { useEffect } from 'react';
@@ -35,8 +36,9 @@ export default function UserEditor({
 	const handleSave = async () => {
 		try {
 			const user = await form.validateFields();
-			if (editingRecord && (await onSave({ ...editingRecord, ...user })))
+			if (editingRecord && (await onSave({ ...editingRecord, ...user }))) {
 				closeEdit();
+			}
 		} catch {
 			// Валидация не прошла — ничего не делаем
 		}
@@ -108,7 +110,7 @@ export default function UserEditor({
 					{({ getFieldValue }) =>
 						getFieldValue('role') !== TenantRole.CLIENT ? (
 							<Form.Item label="Стоимость в час ₽/ч" name="hourly_rate">
-								<InputNumber min={0} style={{ width: '100%' }} />
+								<InputNumber min={0} className={styles.hourlyRateInput} />
 							</Form.Item>
 						) : null
 					}

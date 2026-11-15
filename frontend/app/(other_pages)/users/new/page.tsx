@@ -3,7 +3,6 @@ import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server
 import { TenantRole } from '@/api/types/user.types';
 import { Result } from 'antd';
 
-
 function isAllowed(role: string) {
 	return role == TenantRole.OWNER;
 }

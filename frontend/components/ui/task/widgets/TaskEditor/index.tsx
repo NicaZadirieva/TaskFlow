@@ -68,7 +68,9 @@ export default function TaskEditor({
 	const removeAssignee = (removed: Executor) => {
 		updateEditedTask((prev) => {
 			const index = prev.assignees.findIndex((a) => a.id === removed.id);
-			if (index === -1) return prev;
+			if (index === -1) {
+				return prev;
+			}
 
 			setLastRemoved({ assignee: removed, index });
 
@@ -83,7 +85,9 @@ export default function TaskEditor({
 	};
 
 	const undoRemove = () => {
-		if (!lastRemoved) return;
+		if (!lastRemoved) {
+			return;
+		}
 
 		updateEditedTask((prev) => {
 			const next = [...prev.assignees];
@@ -100,7 +104,9 @@ export default function TaskEditor({
 		// Защита от дубликатов по id
 		updateEditedTask((prev) => {
 			const exists = prev.assignees.some((a) => a.id === assignee.id);
-			if (exists) return prev;
+			if (exists) {
+				return prev;
+			}
 
 			return { ...prev, assignees: [...prev.assignees, assignee] };
 		});
@@ -138,17 +144,23 @@ export default function TaskEditor({
 	 * Возвращает целое число дней просрочки (0, если не просрочено).
 	 */
 	const overdueDays = useMemo(() => {
-		if (!editedTask.due_date) return 0;
+		if (!editedTask.due_date) {
+			return 0;
+		}
 
 		// Если задача выполнена — просрочки нет
 		const doneStatuses = ['DONE', 'CLOSED', 'COMPLETED'];
-		if (doneStatuses.includes(editedTask.status)) return 0;
+		if (doneStatuses.includes(editedTask.status)) {
+			return 0;
+		}
 
 		const today = dayjs().startOf('day');
 		const dueDate = dayjs(editedTask.due_date).startOf('day');
 
 		// Если дедлайн в будущем или сегодня — просрочки нет
-		if (!dueDate.isBefore(today)) return 0;
+		if (!dueDate.isBefore(today)) {
+			return 0;
+		}
 
 		return today.diff(dueDate, 'day');
 	}, [editedTask.due_date, editedTask.status]);

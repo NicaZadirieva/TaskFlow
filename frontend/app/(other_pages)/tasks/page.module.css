@@ -3,3 +3,9 @@
 	gap: 8px;
 	margin-bottom: 8px;
 }
+
+.page {
+	background: #f5f6f8;
+	min-height: 100vh;
+	padding: 32px;
+}

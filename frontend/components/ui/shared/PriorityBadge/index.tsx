@@ -1,3 +1,4 @@
+import styles from './index.module.css';
 import { Priority } from '@/entities/task.interface';
 import { Badge } from 'antd';
 
@@ -19,7 +20,7 @@ export default function PriorityBadge({ priority }: { priority: Priority }) {
 		<Badge
 			status={PRIORITY_META[priority].color}
 			text={PRIORITY_META[priority].label}
-			style={{ lineHeight: 1 }}
+			className={styles.badge}
 		/>
 	);
 }

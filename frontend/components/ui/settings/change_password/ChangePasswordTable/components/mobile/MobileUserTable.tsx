@@ -1,3 +1,5 @@
+import cn from 'classnames';
+import styles from './index.module.css';
 import { User } from '@/entities/user.interface';
 import { Card, Tag, Typography } from 'antd';
 const { Text } = Typography;
@@ -18,29 +20,19 @@ export default function MobileUserTable({
 					<Card
 						key={user.id}
 						size="small"
-						style={{
-							marginBottom: 12,
-							borderColor: isSelected ? '#1677ff' : undefined,
-							borderWidth: isSelected ? 2 : 1
-						}}
-						styles={{ body: { padding: 12 } }}
+						className={cn(styles.userCard, { [styles.selected]: isSelected })}
+
+						classNames={{ body: styles.cardBody }}
 						onClick={() => selectUser(user)}
 					>
-						<div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-							<div
-								style={{
-									display: 'flex',
-									justifyContent: 'space-between',
-									alignItems: 'center',
-									gap: 8
-								}}
-							>
-								<Text strong style={{ fontSize: 16 }}>
+						<div className={styles.userDetails}>
+							<div className={styles.userHeading}>
+								<Text strong className={styles.userName}>
 									{user.name}
 								</Text>
 								<Tag color="blue">{user.role}</Tag>
 							</div>
-							<Text type="secondary" style={{ fontSize: 13 }}>
+							<Text type="secondary" className={styles.email}>
 								{user.email}
 							</Text>
 						</div>

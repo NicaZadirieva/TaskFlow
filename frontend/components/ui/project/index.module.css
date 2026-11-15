@@ -27,3 +27,11 @@
 		padding: 20px 16px;
 	}
 }
+
+.formCard {
+	max-width: 640px;
+}
+
+.fullWidth {
+	width: 100%;
+}

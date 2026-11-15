@@ -9,7 +9,6 @@ import {
 	Badge,
 	Button,
 	Card,
-	message,
 	Popover,
 	Space,
 	Tag,
@@ -104,17 +103,8 @@ export default function TaskRow({
 			<Card
 				hoverable
 				className={cn(styles.cardActions)}
-				classNames={{ body: styles['custom-card-body'] }}
-				styles={{
-					body: {
-						padding: 20,
-						flex: 1,
-						minHeight: 0,
+				classNames={{ body: cn(styles['custom-card-body'], styles.cardBody) }}
 
-						overflow: 'auto',
-						gap: 15
-					}
-				}}
 				actions={[
 					<Button
 						key="log"
@@ -227,34 +217,18 @@ export default function TaskRow({
 					)}
 				</div>
 				<div className={styles.right}>
-					<div
-						style={{
-							display: 'flex',
-							justifyContent: 'space-between',
-							alignItems: 'center', // было center
-							marginBottom: 8,
-							minHeight: 24
-						}}
-					>
-						<Text
-							type="secondary"
-							style={{
-								fontSize: 11,
-								textTransform: 'uppercase'
-							}}
-						>
+					<div className={styles.assigneesHeading}>
+						<Text type="secondary" className={styles.assigneesTitle}>
 							Исполнители
 						</Text>
 						<Space size={6} align="center">
-							<Text strong style={{ fontSize: 12 }}>
+							<Text strong className={styles.activeCount}>
 								{activeCount}
 							</Text>
 							<Text
-								style={{
-									fontSize: 11,
-									color: '#dc2626',
-									visibility: removedCount > 0 ? 'visible' : 'hidden'
-								}}
+								className={cn(styles.removedCount, {
+									[styles.hidden]: removedCount === 0
+								})}
 							>
 								−{removedCount || 0}
 							</Text>
@@ -262,23 +236,19 @@ export default function TaskRow({
 								type="link"
 								size="small"
 								onClick={() => setAdding(true)}
-								style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+								className={styles.addAssigneeButton}
 							>
-								<PlusOutlined style={{ fontSize: 12, lineHeight: 1 }} />
+								<PlusOutlined className={styles.addIcon} />
 								добавить
 							</Button>
 						</Space>
 					</div>
-					<div
-						className={styles.scrollArea}
-						style={{
-							height: 120,
-							overflowY: 'auto',
-							overflowX: 'hidden',
-							paddingRight: 4
-						}}
-					>
-						<Space orientation="vertical" size={4} style={{ width: '100%' }}>
+					<div className={cn(styles.scrollArea, styles.assigneesScrollArea)}>
+						<Space
+							orientation="vertical"
+							size={4}
+							className={styles.assigneeList}
+						>
 							{task.assignees.map((assignee) => {
 								return (
 									<TaskAssignee

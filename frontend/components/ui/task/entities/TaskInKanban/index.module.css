@@ -64,3 +64,60 @@
 .scrollArea::-webkit-scrollbar-thumb:hover {
 	background: #bfbfbf;
 }
+
+.assigneesHeading {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 8px;
+	min-height: 24px;
+}
+
+.assigneesTitle {
+	font-size: 11px;
+	text-transform: uppercase;
+}
+
+.activeCount {
+	font-size: 12px;
+}
+
+.removedCount {
+	font-size: 11px;
+	color: #dc2626;
+}
+
+.addAssigneeButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.addIcon {
+	font-size: 12px;
+	line-height: 1;
+}
+
+.assigneesScrollArea {
+	height: 120px;
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding-right: 4px;
+}
+
+.assigneeList {
+	width: 100%;
+}
+
+.cardBody {
+	padding: 20px !important;
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: auto;
+}
+
+.hidden {
+	visibility: hidden;
+}

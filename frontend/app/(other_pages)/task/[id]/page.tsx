@@ -24,8 +24,12 @@ export default async function TaskPage({ params }: TaskPageParams) {
 
 	const task = await getTaskReq(taskId).catch((error: unknown) => {
 		if (error instanceof RequestError) {
-			if (error.statusCode === 404) notFound();
-			if (error.statusCode === 403) return null;
+			if (error.statusCode === 404) {
+				notFound();
+			}
+			if (error.statusCode === 403) {
+				return null;
+			}
 		}
 		throw error;
 	});
@@ -35,14 +39,12 @@ export default async function TaskPage({ params }: TaskPageParams) {
 		return <p role="alert">Задача не найдена.</p>;
 	}
 
-
 	const user = await getCurrentUserServerReq();
 	const canEdit = user.role === TenantRole.OWNER;
 
 	const mapped = fromTaskOut(task);
 
-	const projects =
-		canEdit ? await getProjectsServerReq() : [];
+	const projects = canEdit ? await getProjectsServerReq() : [];
 	return (
 		<>
 			{canEdit && (

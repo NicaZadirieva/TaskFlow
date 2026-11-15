@@ -12,10 +12,11 @@ export async function createProjectClientReal(
 		headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 		body: JSON.stringify(data)
 	});
-	if (!response.ok)
+	if (!response.ok) {
 		throw new RequestError(
 			await parseErrorMessage(response, response.statusText),
 			response.status
 		);
+	}
 	return (await response.json()) as CreateProjectResponse;
 }

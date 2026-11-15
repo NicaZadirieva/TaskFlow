@@ -1,10 +1,11 @@
 'use client';
+import styles from './index.module.css';
 import { Button, Card, Form, InputNumber, message } from 'antd';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ProjectSummary } from '@/api/requests/project/get_project/types';
-import getBackendUrl from '@/utils/getBackendUrl';
-import isMockEnabled from '@/utils/isMockEnabled';
+import updateProjectBudget from '@/api/requests/project/update_budget/client/req';
+import type { UpdateProjectBudgetRequest } from '@/api/requests/project/update_budget/types';
 
 export default function ProjectBudgetEditor({
 	project
@@ -15,28 +16,10 @@ export default function ProjectBudgetEditor({
 	const [saving, setSaving] = useState(false);
 	const [messageApi, contextHolder] = message.useMessage();
 	const router = useRouter();
-	const submit = async (values: {
-		budget?: number | null;
-		budget_hours?: number | null;
-	}) => {
+	const submit = async (values: UpdateProjectBudgetRequest) => {
 		setSaving(true);
 		try {
-			// TODO: перенести в функцию аналогично api папке
-			if (!isMockEnabled()) {
-				const response = await fetch(
-					`${getBackendUrl()}/project/${project.id}/budget`,
-					{
-						method: 'PATCH',
-						credentials: 'include',
-						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify({
-							budget: values.budget ?? null,
-							budget_hours: values.budget_hours ?? null
-						})
-					}
-				);
-				if (!response.ok) throw new Error('Request failed');
-			}
+			await updateProjectBudget(project.id, values);
 			setEditing(false);
 			router.refresh();
 		} catch {
@@ -66,7 +49,7 @@ export default function ProjectBudgetEditor({
 								min={0}
 								max={99999999.99}
 								precision={2}
-								style={{ width: '100%' }}
+								className={styles.fullWidth}
 							/>
 						</Form.Item>
 						<Form.Item label="Часы работ" name="budget_hours">
@@ -74,7 +57,7 @@ export default function ProjectBudgetEditor({
 								min={0}
 								max={99999999.99}
 								precision={2}
-								style={{ width: '100%' }}
+								className={styles.fullWidth}
 							/>
 						</Form.Item>
 						<Button type="primary" htmlType="submit" loading={saving}>

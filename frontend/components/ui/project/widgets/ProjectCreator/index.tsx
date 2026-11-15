@@ -49,7 +49,7 @@ export default function ProjectCreator({
 		<main className={styles.page}>
 			{contextHolder}
 			<Typography.Title level={2}>Создание проекта</Typography.Title>
-			<Card style={{ maxWidth: 640 }}>
+			<Card className={styles.formCard}>
 				<Form layout="vertical" onFinish={submit}>
 					<Form.Item
 						label="Название"
@@ -69,7 +69,7 @@ export default function ProjectCreator({
 							min={0}
 							max={99999999.99}
 							precision={2}
-							style={{ width: '100%' }}
+							className={styles.fullWidth}
 						/>
 					</Form.Item>
 					<Form.Item label="Часы работ" name="budget_hours">
@@ -77,7 +77,7 @@ export default function ProjectCreator({
 							min={0}
 							max={99999999.99}
 							precision={2}
-							style={{ width: '100%' }}
+							className={styles.fullWidth}
 						/>
 					</Form.Item>
 					<Form.Item label="Срок" name="deadline">

@@ -8,11 +8,11 @@ Keep changes focused and consistent with existing patterns. Run the relevant tes
 
 ### Always Use Brackets with Control Statements
 
-Use docs/rule/code-style.rule.md
+Use docs/rules/code-style.rule.md
 
 ### Comments
 
-Use docs/rule/comment.rule.md
+Use docs/rules/comment.rule.md
 
 ## When creating a commit
 

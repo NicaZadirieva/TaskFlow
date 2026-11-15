@@ -12,20 +12,20 @@ export const buildMenuItems = (navItems: NavItem[]): MenuProps['items'] =>
 	navItems.map((item) =>
 		item.children
 			? {
-					key: item.id,
-					icon: item.icon,
-					label: item.label,
-					children: item.children.map((child) => ({
-						key: child.href,
-						icon: child.icon,
-						label: <Link href={child.href}>{child.label}</Link>
-					}))
-				}
+				key: item.id,
+				icon: item.icon,
+				label: item.label,
+				children: item.children.map((child) => ({
+					key: child.href,
+					icon: child.icon,
+					label: <Link href={child.href}>{child.label}</Link>
+				}))
+			}
 			: {
-					key: item.href!,
-					icon: item.icon,
-					label: <Link href={item.href!}>{item.label}</Link>
-				}
+				key: item.href!,
+				icon: item.icon,
+				label: <Link href={item.href!}>{item.label}</Link>
+			}
 	);
 
 /**

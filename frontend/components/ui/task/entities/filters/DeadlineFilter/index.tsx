@@ -1,27 +1,10 @@
 'use client';
 
+import styles from './index.module.css';
 import { useTaskFilters } from '@/hooks/useTaskFilters';
 import type { TaskDeadline } from '@/lib/taskFilters';
 
 import { Select } from 'antd';
-import type { CSSProperties, ReactElement } from 'react';
-
-type MultipleSelectProps<T> = {
-	mode: 'multiple';
-	value?: T[];
-	onChange?: (value: T[]) => void;
-	options?: { value: T; label: string }[];
-	allowClear?: boolean;
-	placeholder?: string;
-	style?: CSSProperties;
-	maxTagCount?: number | 'responsive';
-	showSearch?: boolean;
-};
-
-// antd не сужает тип по mode="multiple" → сужаем сами.
-const MultipleSelect = Select as unknown as <T>(
-	props: MultipleSelectProps<T>
-) => ReactElement;
 
 const deadlineOptions: { value: TaskDeadline; label: string }[] = [
 	{ value: 'overdue', label: 'Просрочено' },
@@ -35,14 +18,14 @@ export default function DeadlineFilter() {
 	const { filters, setFilters } = useTaskFilters();
 
 	return (
-		<MultipleSelect<TaskDeadline>
+		<Select<TaskDeadline[]>
 			mode="multiple"
 			allowClear
 			placeholder="Дедлайн"
 			options={deadlineOptions}
 			value={filters.deadline}
 			onChange={(vals) => setFilters({ deadline: vals ?? [] })}
-			style={{ minWidth: 250 }}
+			className={styles.select}
 			maxTagCount="responsive"
 			showSearch={false}
 		/>

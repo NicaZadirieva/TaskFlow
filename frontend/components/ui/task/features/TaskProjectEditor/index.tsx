@@ -42,8 +42,8 @@ export default function TaskProjectEditor({
 						onChange={(next) => setValue(next ?? null)}
 						options={options}
 						allowClear
-						showSearch
-						optionFilterProp="label"
+						showSearch={{ optionFilterProp: 'label' }}
+
 						placeholder="Без проекта"
 					/>
 				</Form.Item>

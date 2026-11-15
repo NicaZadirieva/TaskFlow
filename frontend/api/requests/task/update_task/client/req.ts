@@ -9,8 +9,9 @@ export default async function updateTask(
 	task: Task,
 	version: number
 ): Promise<number> {
-	if (isMockEnabled())
+	if (isMockEnabled()) {
 		throw new Error('Сохранение задачи недоступно в демонстрационном режиме');
+	}
 	const data = toCreateTaskRequest(task);
 	const response = await fetch(`${getBackendUrl()}/task/${task.id}`, {
 		method: 'PUT',
@@ -23,10 +24,11 @@ export default async function updateTask(
 			version
 		})
 	});
-	if (!response.ok)
+	if (!response.ok) {
 		throw new RequestError(
 			await parseErrorMessage(response, response.statusText),
 			response.status
 		);
+	}
 	return ((await response.json()) as { version: number }).version;
 }

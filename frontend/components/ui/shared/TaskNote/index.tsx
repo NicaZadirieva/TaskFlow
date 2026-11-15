@@ -1,16 +1,9 @@
+import cn from 'classnames';
 import { WarningOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import styles from './index.module.css';
 import { Tooltip } from 'antd';
 
-export const DefaultTaskNote = () => (
-	<TaskNote
-		note={{
-			kind: 'info',
-			label: 'Замечаний нет',
-			text: 'Все хорошо'
-		}}
-	/>
-);
+export { DefaultTaskNote } from './DefaultTaskNote';
 
 export default function TaskNote({
 	note
@@ -22,14 +15,15 @@ export default function TaskNote({
 	return (
 		<Tooltip title={note.text}>
 			<div
-				className={`${styles.note} ${
+				className={cn(
+					styles.note,
 					isDanger ? styles.noteDanger : styles.noteInfo
-				}`}
+				)}
 			>
 				{isDanger ? (
-					<WarningOutlined className={`${styles.icon} ${styles.iconDanger}`} />
+					<WarningOutlined className={cn(styles.icon, styles.iconDanger)} />
 				) : (
-					<InfoCircleOutlined className={`${styles.icon} ${styles.iconInfo}`} />
+					<InfoCircleOutlined className={cn(styles.icon, styles.iconInfo)} />
 				)}
 
 				<span className={styles.label}>{note.label}:</span>

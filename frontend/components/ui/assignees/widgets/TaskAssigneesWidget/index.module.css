@@ -1,0 +1,46 @@
+.heading {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 8px;
+	min-height: 24px;
+}
+
+.title {
+	font-size: 11px;
+	text-transform: uppercase;
+}
+
+.activeCount {
+	font-size: 12px;
+}
+
+.removedCount {
+	font-size: 11px;
+	color: #dc2626;
+}
+
+.addButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.addIcon {
+	font-size: 12px;
+	line-height: 1;
+}
+
+.scrollArea {
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding-right: 4px;
+}
+
+.assigneeList {
+	width: 100%;
+}
+
+.hidden {
+	visibility: hidden;
+}

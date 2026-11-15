@@ -1,5 +1,6 @@
 'use client';
 
+import '@/components/ui/shared/user-table.css';
 import { createUserDto } from '@/api/mappers';
 import changeUserReq from '@/api/requests/user/change_user/client/req';
 import { TenantRole, User } from '@/entities/user.interface';
@@ -47,15 +48,6 @@ export default function UserTable({
 
 	return (
 		<>
-			<style>{`
-        .user-table-desktop { display: none; }
-        .user-table-mobile { display: block; }
-        @media (min-width: 576px) {
-          .user-table-desktop { display: block; }
-          .user-table-mobile { display: none; }
-        }
-      `}</style>
-
 			{canEdit && (
 				<Link href="/users/new">
 					<Button type="primary">Создать пользователя</Button>

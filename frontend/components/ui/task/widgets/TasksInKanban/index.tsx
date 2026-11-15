@@ -1,5 +1,6 @@
 'use client';
 
+import styles from './index.module.css';
 import getTasksClientReq from '@/api/requests/task/get_tasks/client/req';
 import getClientUsersReq from '@/api/requests/user/get_users/client/get_users.req';
 import { Task } from '@/entities/task.interface';
@@ -40,15 +41,7 @@ export default function TasksInKanban({
 	});
 
 	return (
-		<div
-			style={{
-				display: 'grid',
-				gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
-				gap: 20,
-				maxWidth: 1200,
-				margin: '0 auto'
-			}}
-		>
+		<div className={styles.columns}>
 			{tasks.map((t) => (
 				<TaskInKanban
 					key={t.id}

@@ -9,11 +9,12 @@ export async function getProjectsClientReal(): Promise<ProjectSummary[]> {
 		credentials: 'include',
 		headers: { Accept: 'application/json' }
 	});
-	if (!response.ok)
+	if (!response.ok) {
 		throw new RequestError(
 			await parseErrorMessage(response, response.statusText),
 			response.status
 		);
+	}
 	const data = await response.json();
 	return data as ProjectSummary[];
 }

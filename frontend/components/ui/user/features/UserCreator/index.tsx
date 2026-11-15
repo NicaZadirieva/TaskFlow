@@ -1,4 +1,5 @@
 'use client';
+import styles from './index.module.css';
 import type { CreateUserRequest } from '@/api/requests/user/create_user/types';
 import { TenantRole } from '@/entities/user.interface';
 import { Form, Input, InputNumber, message, Modal, Select, Switch } from 'antd';
@@ -110,7 +111,7 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 								name="hourly_rate"
 								preserve={false}
 							>
-								<InputNumber min={0} style={{ width: '100%' }} />
+								<InputNumber min={0} className={styles.hourlyRateInput} />
 							</Form.Item>
 						) : null
 					}

@@ -1,5 +1,7 @@
 'use client';
 
+import '@/components/ui/shared/user-table.css';
+import styles from './index.module.css';
 import { Button } from 'antd';
 import { useState } from 'react';
 
@@ -15,28 +17,15 @@ export default function ChangePasswordTable({ users }: { users: User[] }) {
 	const selectedUser = dataSource.find((u) => u.id === selectedKey) ?? null;
 
 	const openPasswordModal = () => {
-		if (!selectedUser) return;
+		if (!selectedUser) {
+			return;
+		}
 		setModalOpen(true);
 	};
 
 	return (
 		<>
-			<style>{`
-        .user-table-desktop { display: none; }
-        .user-table-mobile { display: block; }
-        @media (min-width: 576px) {
-          .user-table-desktop { display: block; }
-          .user-table-mobile { display: none; }
-        }
-      `}</style>
-
-			<div
-				style={{
-					display: 'flex',
-					justifyContent: 'flex-end',
-					marginBottom: 12
-				}}
-			>
+			<div className={styles.actions}>
 				<Button
 					type="primary"
 					disabled={!selectedUser}

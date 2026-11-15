@@ -13,7 +13,7 @@ import {
 } from 'antd';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getProjectRates } from '@/api/requests/project/rates/client/req';
+import { getProjectRates } from '@/api/requests/project/get_rates/client/req';
 
 import { Executor } from '@/entities/executor.interface';
 import { User } from '@/entities/user.interface';
@@ -41,6 +41,23 @@ const ROLE_OPTIONS = [
 const OTHER_ROLE = 'Other';
 
 const getUserLabel = (user: User) => user.name ?? user.email ?? String(user.id);
+
+function getHourlyRateText(
+	isError: boolean,
+	isFetching: boolean,
+	rate: number | null | undefined
+): string {
+	if (isError) {
+		return 'не удалось загрузить';
+	}
+	if (isFetching) {
+		return 'загрузка…';
+	}
+	if (rate == null) {
+		return 'не задана';
+	}
+	return `${rate} ₽/ч`;
+}
 
 export default function AddAssigneeForm({
 	save,
@@ -183,13 +200,7 @@ export default function AddAssigneeForm({
 
 				<Typography.Paragraph>
 					Почасовая ставка:{' '}
-					{rates.isError
-						? 'не удалось загрузить'
-						: rates.isFetching
-							? 'загрузка…'
-							: rate == null
-								? 'не задана'
-								: `${rate} ₽/ч`}
+					{getHourlyRateText(rates.isError, rates.isFetching, rate)}
 				</Typography.Paragraph>
 
 				<Space size={12} className={styles.hoursRow}>

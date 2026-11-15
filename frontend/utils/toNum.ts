@@ -2,7 +2,9 @@
  * Приводит значение к конечному числу (finite number) либо к значению по умолчанию.
  */
 export default function toNum(value: unknown, fallback = 0): number {
-	if (value == null) return fallback;
+	if (value == null) {
+		return fallback;
+	}
 
 	let n: number;
 	if (typeof value === 'number') {

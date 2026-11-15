@@ -86,9 +86,7 @@ export default function ShowMetrics({
 					<FactRow
 						label="Просрочка"
 						value={overdueDays > 0 ? `+${overdueDays} дней` : 'нет'}
-						valueStyle={
-							overdueDays > 0 ? { color: '#dc2626' } : { color: '#16a34a' }
-						}
+						isOverdue={overdueDays > 0}
 					/>
 				</div>
 			</div>

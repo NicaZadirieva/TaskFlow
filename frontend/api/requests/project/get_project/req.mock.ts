@@ -20,6 +20,8 @@ export default async function getProjectMock(
 	id: string
 ): Promise<ProjectSummary> {
 	const project = projects.find((item) => String(item.id) === id);
-	if (!project) throw new RequestError('Project not found', 404);
+	if (!project) {
+		throw new RequestError('Project not found', 404);
+	}
 	return project;
 }

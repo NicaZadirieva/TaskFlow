@@ -1,3 +1,4 @@
+import styles from './index.module.css';
 import { TenantRole, User } from '@/entities/user.interface';
 import { buildUserStatus } from '@/utils/buildUserStatus/buildUserStatus';
 import { Button, Card, Tag, Typography } from 'antd';
@@ -17,45 +18,24 @@ export default function MobileUserTable({
 				<Card
 					key={item.id}
 					size="small"
-					style={{ marginBottom: 12 }}
-					styles={{ body: { padding: 12 } }}
+					className={styles.userCard}
+					classNames={{ body: styles.cardBody }}
 				>
-					<div
-						style={{
-							display: 'flex',
-							flexDirection: 'column',
-							gap: 4
-						}}
-					>
-						<div
-							style={{
-								display: 'flex',
-								justifyContent: 'space-between',
-								alignItems: 'center',
-								gap: 8
-							}}
-						>
-							<Text strong style={{ fontSize: 16 }}>
+					<div className={styles.userDetails}>
+						<div className={styles.userHeading}>
+							<Text strong className={styles.userName}>
 								{item.name}
 							</Text>
 							{buildUserStatus(item)}
 						</div>
 
-						<Text type="secondary" style={{ fontSize: 13 }}>
+						<Text type="secondary" className={styles.email}>
 							{item.email}
 						</Text>
 
-						<div
-							style={{
-								display: 'flex',
-								justifyContent: 'space-between',
-								alignItems: 'center',
-								gap: 8,
-								marginTop: 4
-							}}
-						>
+						<div className={styles.statusRow}>
 							<Tag color="blue">{item.role}</Tag>
-							<Text type="secondary" style={{ fontSize: 13 }}>
+							<Text type="secondary" className={styles.hourlyRate}>
 								{item.role === TenantRole.CLIENT
 									? 'Клиент не имеет'
 									: `${item.hourly_rate ?? '—'} ₽/ч`}
@@ -65,7 +45,7 @@ export default function MobileUserTable({
 						{onEdit && (
 							<Button
 								type="link"
-								style={{ padding: 0, alignSelf: 'flex-start', marginTop: 4 }}
+								className={styles.editButton}
 								onClick={() => onEdit(item)}
 							>
 								Редактировать

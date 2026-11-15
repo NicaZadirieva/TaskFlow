@@ -1,0 +1,27 @@
+.side-menu-sider {
+	display: none;
+}
+.side-menu-header {
+	display: flex;
+}
+.side-menu-content {
+	margin-inline-start: 0;
+}
+.side-menu-mobile-spacer {
+	height: 64px;
+}
+
+@media (min-width: 576px) {
+	.side-menu-sider {
+		display: block;
+	}
+	.side-menu-header {
+		display: none;
+	}
+	.side-menu-content {
+		margin-inline-start: 240px;
+	}
+	.side-menu-mobile-spacer {
+		height: 0;
+	}
+}

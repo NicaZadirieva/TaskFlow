@@ -19,8 +19,8 @@ import {
 	Upload
 } from 'antd';
 import dayjs from 'dayjs';
-import { useCallback, useEffect } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useCallback, useEffect, useEffectEvent } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import EditTaskFormProps from './EditTaskForm.props';
 import EditTaskFormData from './EditTaskFormData.interface';
 import styles from './index.module.css';
@@ -40,6 +40,13 @@ const PRIORITY_OPTIONS = [
 	{ value: 'high', label: 'Высокий' }
 ];
 
+function getInitialDueDate(dueDate?: Date): Date | null {
+	if (!dueDate || dueDate.getTime() === 0) {
+		return null;
+	}
+	return dayjs(dueDate).toDate();
+}
+
 export default function EditTaskForm({
 	task,
 	updateTask,
@@ -49,54 +56,51 @@ export default function EditTaskForm({
 	onCancel,
 	saving
 }: EditTaskFormProps) {
-	const { handleSubmit, control, getValues, watch } = useForm<EditTaskFormData>(
-		{
-			defaultValues: {
-				project_id: task?.project_id ?? null,
-				title: task ? task.title : '',
-				status: task ? task.status : undefined,
-				description: task ? task.description : '',
-				priority: task ? task.priority : 'medium',
-				due_date: task?.due_date
-					? task.due_date.getTime() === 0
-						? null
-						: dayjs(task.due_date).toDate()
-					: null,
-				hours: task && task.hours ? task.hours : { fact: 0, planned: 0 },
-				budget: task && task.budget ? task.budget : { fact: 0, planned: 0 },
-				note: task ? task.note : undefined,
-				tags: task?.tags?.map((tag) => tag.name) ?? [],
-				task_images: task?.task_images ?? []
-			}
+	const { handleSubmit, control, getValues } = useForm<EditTaskFormData>({
+		defaultValues: {
+			project_id: task?.project_id ?? null,
+			title: task ? task.title : '',
+			status: task ? task.status : undefined,
+			description: task ? task.description : '',
+			priority: task ? task.priority : 'medium',
+			due_date: getInitialDueDate(task?.due_date),
+			hours: task && task.hours ? task.hours : { fact: 0, planned: 0 },
+			budget: task && task.budget ? task.budget : { fact: 0, planned: 0 },
+			note: task ? task.note : undefined,
+			tags: task?.tags?.map((tag) => tag.name) ?? [],
+			task_images: task?.task_images ?? []
 		}
-	);
+	});
 
 	/** Преобразование данных формы в Task и отдача наверх */
-	const toTask = useCallback((data: EditTaskFormData): TaskWithoutCreatedBy | NewTask => ({
-		...(task ?? ({} as Task)),
+	const toTask = useCallback(
+		(data: EditTaskFormData): TaskWithoutCreatedBy | NewTask => ({
+			...(task ?? ({} as Task)),
 
-		title: data.title,
-		project_id: data.project_id ?? undefined,
-		status: data.status,
-		description: data.description,
-		priority: data.priority,
-		due_date: data.due_date ?? new Date(0),
-		hours: data.hours,
-		budget: data.budget,
-		note: data.note,
-		tags: data.tags?.map((tag) => {
-			return { name: tag };
+			title: data.title,
+			project_id: data.project_id ?? undefined,
+			status: data.status,
+			description: data.description,
+			priority: data.priority,
+			due_date: data.due_date ?? new Date(0),
+			hours: data.hours,
+			budget: data.budget,
+			note: data.note,
+			tags: data.tags?.map((tag) => {
+				return { name: tag };
+			}),
+			task_images: data.task_images
 		}),
-		task_images: data.task_images
-	}), [task]);
+		[task]
+	);
 
+	const values = useWatch({ control });
+	const notifyTaskChange = useEffectEvent(() => {
+		updateTask(toTask(getValues()));
+	});
 	useEffect(() => {
-		// TODO: переделай на useWatch
-		const sub = watch(() => {
-			updateTask(toTask(getValues()));
-		});
-		return () => sub.unsubscribe();
-	}, [watch, getValues, updateTask, toTask]);
+		notifyTaskChange();
+	}, [values]);
 
 	const onSubmit = async (data: EditTaskFormData) => {
 		updateTask(toTask(data));
@@ -107,7 +111,7 @@ export default function EditTaskForm({
 		<Card
 			className={styles.card}
 			variant={'borderless'}
-			styles={{ body: { padding: 32 } }}
+			classNames={{ body: styles.cardBody }}
 		>
 			<div className={styles.header}>
 				<Title level={4} className={styles.title}>
@@ -140,8 +144,8 @@ export default function EditTaskForm({
 										onChange={(value) => field.onChange(value ?? null)}
 										options={projectOptions}
 										allowClear
-										showSearch
-										optionFilterProp="label"
+										showSearch={{ optionFilterProp: 'label' }}
+
 										size="large"
 										placeholder="Без проекта"
 									/>
@@ -245,7 +249,7 @@ export default function EditTaskForm({
 										onChange={(d) => field.onChange(d ? d.toDate() : null)}
 										size="large"
 										format="DD.MM.YYYY"
-										style={{ width: '100%' }}
+										className={styles.fullWidth}
 										placeholder="Выберите дату"
 									/>
 								</Form.Item>
@@ -276,7 +280,7 @@ export default function EditTaskForm({
 												min={0}
 												step={0.5}
 												size="large"
-												style={{ width: '100%' }}
+												className={styles.fullWidth}
 												placeholder="0"
 											/>
 										</Form.Item>
@@ -292,7 +296,7 @@ export default function EditTaskForm({
 												min={0}
 												step={0.5}
 												size="large"
-												style={{ width: '100%' }}
+												className={styles.fullWidth}
 												placeholder="0"
 											/>
 										</Form.Item>
@@ -315,7 +319,7 @@ export default function EditTaskForm({
 												{...field}
 												min={0}
 												size="large"
-												style={{ width: '100%' }}
+												className={styles.fullWidth}
 												placeholder="0"
 											/>
 										</Form.Item>
@@ -330,7 +334,7 @@ export default function EditTaskForm({
 												{...field}
 												min={0}
 												size="large"
-												style={{ width: '100%' }}
+												className={styles.fullWidth}
 												placeholder="0"
 											/>
 										</Form.Item>
@@ -438,7 +442,7 @@ export default function EditTaskForm({
 										})
 									}
 									rows={2}
-									style={{ marginTop: 8 }}
+									className={styles.noteText}
 									placeholder="Текст заметки..."
 								/>
 							</Form.Item>

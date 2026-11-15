@@ -1,0 +1,33 @@
+.userCard {
+	margin-bottom: 12px;
+}
+
+.userDetails {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.userHeading {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+
+.userName {
+	font-size: 16px;
+}
+
+.email {
+	font-size: 13px;
+}
+
+.cardBody {
+	padding: 12px;
+}
+
+.selected {
+	border-color: #1677ff;
+	border-width: 2px;
+}

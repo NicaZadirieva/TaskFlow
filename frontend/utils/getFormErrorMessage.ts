@@ -9,8 +9,14 @@ export const getFormErrorMessage = (
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	error?: FieldError | Merge<FieldError, FieldErrorsImpl<any>>
 ): string => {
-	if (!error) return '';
-	if (typeof error === 'string') return error;
-	if (typeof error.message === 'string') return error.message;
+	if (!error) {
+		return '';
+	}
+	if (typeof error === 'string') {
+		return error;
+	}
+	if (typeof error.message === 'string') {
+		return error.message;
+	}
 	return 'Ошибка валидации';
 };

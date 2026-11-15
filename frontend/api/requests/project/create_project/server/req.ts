@@ -9,7 +9,9 @@ import type { CreateProjectRequest, CreateProjectResponse } from '../types';
 export default async function createProjectServerReq(
 	data: CreateProjectRequest
 ): Promise<CreateProjectResponse> {
-	if (isMockEnabled()) return createProjectMock();
+	if (isMockEnabled()) {
+		return createProjectMock();
+	}
 	const cookie = (await cookies())
 		.getAll()
 		.map((item) => `${item.name}=${item.value}`)
@@ -23,10 +25,11 @@ export default async function createProjectServerReq(
 		},
 		body: JSON.stringify(data)
 	});
-	if (!response.ok)
+	if (!response.ok) {
 		throw new RequestError(
 			await parseErrorMessage(response, response.statusText),
 			response.status
 		);
+	}
 	return (await response.json()) as CreateProjectResponse;
 }

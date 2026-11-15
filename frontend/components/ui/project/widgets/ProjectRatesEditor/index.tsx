@@ -1,5 +1,6 @@
 'use client';
 
+import styles from './index.module.css';
 import {
 	Button,
 	Card,
@@ -13,11 +14,9 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import getClientUsersReq from '@/api/requests/user/get_users/client/get_users.req';
-import {
-	getProjectRates,
-	saveProjectRates,
-	type ProjectRate
-} from '@/api/requests/project/rates/client/req';
+import { getProjectRates } from '@/api/requests/project/get_rates/client/req';
+import { saveProjectRates } from '@/api/requests/project/save_rates/client/req';
+import type { ProjectRate } from '@/api/types/project-rate.types';
 
 export default function ProjectRatesEditor({
 	projectId
@@ -44,11 +43,12 @@ export default function ProjectRatesEditor({
 			setSaving(false);
 		}
 	};
-	// TODO: исправить скобки
-	if (rates.isLoading || users.isLoading) return <Card loading />;
-	// TODO: исправить скобки
-	if (rates.isError || users.isError)
+	if (rates.isLoading || users.isLoading) {
+		return <Card loading />;
+	}
+	if (rates.isError || users.isError) {
 		return <Card>Не удалось загрузить ставки или пользователей</Card>;
+	}
 	return (
 		<Card title="Ставки участников проекта">
 			{holder}
@@ -74,7 +74,7 @@ export default function ProjectRatesEditor({
 										rules={[{ required: true }]}
 									>
 										<Select
-											style={{ minWidth: 180 }}
+											className={styles.userSelect}
 											options={(users.data?.users ?? [])
 												.filter((u) => u.is_active && u.role !== 'CLIENT')
 												.map((u) => ({ value: u.id, label: u.name }))}

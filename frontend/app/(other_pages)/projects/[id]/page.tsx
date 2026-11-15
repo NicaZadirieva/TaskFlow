@@ -18,13 +18,17 @@ export default async function ProjectTasksPage({
 	params: Promise<{ id: string }>;
 }) {
 	const { id } = await params;
-	if (!isValidProjectId(id)) notFound();
+	if (!isValidProjectId(id)) {
+		notFound();
+	}
 
 	let project;
 	try {
 		project = await getProjectServerReq(id);
 	} catch (error) {
-		if (error instanceof RequestError && error.statusCode === 404) notFound();
+		if (error instanceof RequestError && error.statusCode === 404) {
+			notFound();
+		}
 		throw error;
 	}
 

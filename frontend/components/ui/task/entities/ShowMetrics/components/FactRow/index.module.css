@@ -20,3 +20,10 @@
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
+
+.overdue {
+	color: #dc2626;
+}
+.onTime {
+	color: #16a34a;
+}
