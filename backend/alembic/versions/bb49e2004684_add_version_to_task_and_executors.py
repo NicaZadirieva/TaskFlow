@@ -5,17 +5,17 @@ Revises: b2eb52c8c200
 Create Date: 2026-10-18 10:37:00.956601
 
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'bb49e2004684'
-down_revision: Union[str, Sequence[str], None] = 'b2eb52c8c200'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = 'b2eb52c8c200'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

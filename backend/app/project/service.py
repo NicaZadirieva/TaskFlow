@@ -31,14 +31,19 @@ class ProjectService:
         keys = {(rate.user_id, rate.role) for rate in rates}
         if len(keys) != len(rates):
             raise HTTPException(422, "Duplicate user and role")
-        await require_assignees_in_tenant(self.repository.db_session, {rate.user_id for rate in rates}, user.tenant_id)
+        await require_assignees_in_tenant(
+            self.repository.db_session, {rate.user_id for rate in rates}, user.tenant_id
+        )
         await self.repository.replace_project_rates(project_id, rates)
 
     async def create_project(self, user: User, dto: CreateProjectRequest) -> Project:
         if user.role != TenantRole.OWNER:
             raise HTTPException(403, "Owner access required")
-        if dto.client_id is not None and not await self.repository.is_active_client_in_tenant(
-            dto.client_id, user.tenant_id
+        if (
+            dto.client_id is not None
+            and not await self.repository.is_active_client_in_tenant(
+                dto.client_id, user.tenant_id
+            )
         ):
             raise HTTPException(404, "Client not found")
         return await self.repository.save_project(
@@ -53,7 +58,9 @@ class ProjectService:
             )
         )
 
-    async def update_project_budget(self, user: User, project_id: int, dto: UpdateProjectBudgetRequest) -> None:
+    async def update_project_budget(
+        self, user: User, project_id: int, dto: UpdateProjectBudgetRequest
+    ) -> None:
         if user.role != TenantRole.OWNER:
             raise HTTPException(403, "Owner access required")
         projects = await self.repository.list_accessible_projects(user, project_id)

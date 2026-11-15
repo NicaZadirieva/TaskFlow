@@ -1,15 +1,12 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
-
-from alembic import context
-from app.shared.db import Base
-from app.shared.settings import Settings
+from sqlalchemy import engine_from_config, pool
 
 # не удалять этот импорт. без него не загрузятся модели в БД
 import app.shared.models  # noqa: F401
-
+from alembic import context
+from app.shared.db import Base
+from app.shared.settings import Settings
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

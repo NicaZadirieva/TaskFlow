@@ -15,12 +15,19 @@ router = APIRouter(prefix="/v1/project", tags=["Projects"])
 
 
 @router.get("/{project_id}/rates", response_model=list[ProjectRateOut])
-async def get_project_rates(project_id: int, service: ProjectServiceDeps, user: ActiveUserDeps):
+async def get_project_rates(
+    project_id: int, service: ProjectServiceDeps, user: ActiveUserDeps
+):
     return await service.get_project_rates(user, project_id)
 
 
 @router.put("/{project_id}/rates", status_code=204)
-async def replace_project_rates(project_id: int, rates: list[ProjectRateIn], service: ProjectServiceDeps, user: ActiveUserDeps):
+async def replace_project_rates(
+    project_id: int,
+    rates: list[ProjectRateIn],
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
+):
     await service.replace_project_rates(user, project_id, rates)
 
 
@@ -48,6 +55,9 @@ async def get_project(
 
 @router.patch("/{project_id}/budget", status_code=204)
 async def update_project_budget(
-    project_id: int, dto: UpdateProjectBudgetRequest, service: ProjectServiceDeps, user: ActiveUserDeps
+    project_id: int,
+    dto: UpdateProjectBudgetRequest,
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
 ) -> None:
     await service.update_project_budget(user, project_id, dto)

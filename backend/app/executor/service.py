@@ -1,25 +1,66 @@
-from typing import Annotated
+from typing import Annotated, TypeGuard
 
 from fastapi import Depends, HTTPException
-from sqlalchemy import select
 
 from app.executor.models import Executor
 from app.executor.repository import ExecutorRepoDeps
 from app.executor.schema import (
     AddHoursToExecutorRequest,
+    AddHoursToExecutorResponse,
     CreateExecutorRequest,
     OwnerChangeAssigneeHoursRequest,
     ReassignedUserTaskRequest,
     RemoveUserFromTaskRequest,
 )
 from app.project.repository import ProjectRepositoryDeps
-from app.task.models import Task
 from app.user.models import TenantRole, User
 from app.user.repository import UserRepoDeps
 
 
+def _is_active_assignee(user: User | None) -> TypeGuard[User]:
+    if user is None:
+        return False
+    return user.is_active and user.role in (TenantRole.OWNER, TenantRole.TEAM)
+
+
+def _is_current_assignment(
+    executor: Executor | None, assignment_id: int
+) -> TypeGuard[Executor]:
+    if executor is None:
+        return False
+    return executor.id == assignment_id and not executor.removed
+
+
+def _has_assignment_version_conflict(
+    executor: Executor | None, version: int | None
+) -> bool:
+    if executor is None:
+        return False
+    if version is None:
+        return False
+    return executor.version != version
+
+
+def _is_assignee_in_tenant(user: User | None, tenant_id: int) -> TypeGuard[User]:
+    if not _is_active_assignee(user):
+        return False
+    return user.tenant_id == tenant_id
+
+
+def can_add_assignee_hours(user: User, assignee_id: int) -> bool:
+    """Allow owners to log hours for anyone, and team members for themselves."""
+    if user.role == TenantRole.OWNER:
+        return True
+    return user.role == TenantRole.TEAM and assignee_id == user.id
+
+
 class ExecutorService:
-    def __init__(self, executor_repo: ExecutorRepoDeps, user_repo: UserRepoDeps, project_repo: ProjectRepositoryDeps):
+    def __init__(
+        self,
+        executor_repo: ExecutorRepoDeps,
+        user_repo: UserRepoDeps,
+        project_repo: ProjectRepositoryDeps,
+    ):
         self.executor_repo = executor_repo
         self.user_repo = user_repo
         self.project_repo = project_repo
@@ -40,7 +81,7 @@ class ExecutorService:
             user_id=dto.user_id,
             tenant_id=tenant_id,
         )
-        if existing is None or existing.id != dto.id or existing.removed:
+        if not _is_current_assignment(existing, dto.id):
             return None
         existing.hours = dto.hours
         existing.planned = dto.planned if dto.planned is not None else existing.planned
@@ -58,21 +99,12 @@ class ExecutorService:
     async def create_executor(
         self, user_id: int, tenant_id: int, dto: CreateExecutorRequest
     ):
-        stmt = (
-            select(Task)
-            .where(Task.id == dto.task_id, Task.tenant_id == tenant_id)
-            .with_for_update()
-        )
-        task = await self.executor_repo.db_session.scalar(stmt)
+        task = await self.executor_repo.get_task_for_update(dto.task_id, tenant_id)
         if task is None:
             raise HTTPException(404, "Task not found")
 
         existing_user = await self.user_repo.get_by_login(dto.login, tenant_id)
-        if (
-            existing_user is None
-            or not existing_user.is_active
-            or existing_user.role not in (TenantRole.OWNER, TenantRole.TEAM)
-        ):
+        if not _is_active_assignee(existing_user):
             raise HTTPException(404, "Assignee not found")
         existing = await self.executor_repo.get_by_task_and_user(
             task_id=dto.task_id,
@@ -82,17 +114,14 @@ class ExecutorService:
         )
         if existing is not None and not existing.removed:
             raise HTTPException(409, "User is already assigned to this task")
-        # TODO: добавить проверку на version только если edit_task
-        if (
-            dto.version is not None
-            and existing is not None
-            and existing.version != dto.version
-        ):
+        if _has_assignment_version_conflict(existing, dto.version):
             raise HTTPException(409, "Assignment version is out of date")
         # Если была soft-deleted запись — реактивируем её, а не создаём дубль
         if existing is not None and existing.removed:
             if existing.role_in_task != dto.role_in_task:
-                raise HTTPException(409, "Cannot change the role of a historical assignment")
+                raise HTTPException(
+                    409, "Cannot change the role of a historical assignment"
+                )
             existing.removed = False
             existing.remove_reason = None
             existing.role_in_task = dto.role_in_task
@@ -112,7 +141,9 @@ class ExecutorService:
             role_in_task=dto.role_in_task,
             hours=dto.hours,
             planned=dto.planned,
-            hourly_rate=await self.project_repo.get_hourly_rate(tenant_id, task.project_id, existing_user.id, dto.role_in_task),
+            hourly_rate=await self.project_repo.get_hourly_rate(
+                tenant_id, task.project_id, existing_user.id, dto.role_in_task
+            ),
             removed=False,
             assigned_by=user_id,  # кто назначил — текущий пользователь
         )
@@ -157,12 +188,7 @@ class ExecutorService:
             raise HTTPException(409, "User is already active on this task")
 
         user = await self.user_repo.get_by_id(dto.user_id)
-        if (
-            user is None
-            or not user.is_active
-            or user.tenant_id != tenant_id
-            or user.role not in (TenantRole.OWNER, TenantRole.TEAM)
-        ):
+        if not _is_assignee_in_tenant(user, tenant_id):
             raise HTTPException(404, "Assignee not found")
 
         executor.removed = False
@@ -173,8 +199,36 @@ class ExecutorService:
         return await self.executor_repo.get_all_executors(user, only_active)
 
 
-def get_executor_service(executor_repo: ExecutorRepoDeps, user_repo: UserRepoDeps, project_repo: ProjectRepositoryDeps):
+def get_executor_service(
+    executor_repo: ExecutorRepoDeps,
+    user_repo: UserRepoDeps,
+    project_repo: ProjectRepositoryDeps,
+):
     return ExecutorService(executor_repo, user_repo, project_repo)
+
+
+async def get_assignment_hours_response(
+    service: ExecutorService,
+    executor: Executor,
+    task_id: int,
+    user_id: int,
+    tenant_id: int,
+) -> AddHoursToExecutorResponse:
+    """Return assignment and task totals within the caller's tenant scope."""
+    hourly_rate = await service.get_user_hourly_rate(task_id, user_id, tenant_id)
+    all_hours = await service.get_all_hours(executor.task_id, tenant_id=tenant_id)
+    all_planned = await service.get_all_planned_hours(
+        executor.task_id, tenant_id=tenant_id
+    )
+    return AddHoursToExecutorResponse(
+        id=executor.id,
+        user_id=executor.user_id,
+        user_hours=executor.hours,
+        user_planned=executor.planned,
+        hourly_rate=hourly_rate,
+        all_hours=all_hours,
+        all_planned=all_planned,
+    )
 
 
 ExecutorServiceDeps = Annotated[ExecutorService, Depends(get_executor_service)]

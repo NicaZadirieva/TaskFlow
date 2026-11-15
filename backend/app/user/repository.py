@@ -24,7 +24,7 @@ class UserRepository:
         query = select(User).where(User.email == email)
         user = await self.db_session.execute(query)
         return user.scalar_one_or_none()
-    
+
     async def get_by_login(self, login: str, tenant_id: int):
         query = (
             select(User)
@@ -37,7 +37,7 @@ class UserRepository:
     async def get_by_id(self, id: int):
         user = await self.db_session.get(User, id)
         return user
-    
+
     async def get_default_hourly_rate(self, user_id: int, tenant_id: int):
         user = await self.get_by_id(user_id)
         if user is not None and user.tenant_id == tenant_id:

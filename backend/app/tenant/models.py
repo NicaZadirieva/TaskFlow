@@ -16,8 +16,7 @@ class Tenant(Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True
     )  # блокировка тенанта для клиента (например, за неуплату)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
     users: Mapped[list["User"]] = relationship(  # type: ignore  # noqa: F821
         back_populates="tenant", cascade="all, delete-orphan"

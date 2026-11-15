@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
 
@@ -12,7 +12,7 @@ from app.github_label.models import GithubLabel
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Status, Task
-from app.task.schemas.get_filtered_tasks import SortOrder, TaskDeadline, TaskFilters
+from app.task.schema import SortOrder, TaskDeadline, TaskFilters
 from app.user.models import TenantRole, User
 
 
@@ -42,7 +42,7 @@ class TaskRepository:
         Границы — календарные, полуинтервалы [start, end).
         Сравнение в naive UTC — совместимо с DateTime без timezone=True.
         """
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(UTC).replace(tzinfo=None)
 
         start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
         start_of_tomorrow = start_of_today + timedelta(days=1)
@@ -138,7 +138,7 @@ class TaskRepository:
         Если у исполнителя не задан hourly_rate, его часы попадают
         в *_hours, но вклад в *_budget = 0.
         """
-        zero = Decimal("0")
+        zero = Decimal(0)
         planned_hours = zero
         actual_hours = zero
         planned_budget = zero
@@ -175,7 +175,7 @@ class TaskRepository:
         if not task_ids:
             return {}
 
-        zero = literal(Decimal("0"), Numeric(12, 2))
+        zero = literal(Decimal(0), Numeric(12, 2))
 
         planned_amount = func.coalesce(Executor.planned, zero) * func.coalesce(
             cast(Executor.hourly_rate, Numeric(12, 2)), zero
@@ -228,7 +228,10 @@ class TaskRepository:
             selectinload(Task.executors).selectinload(Executor.user),
             with_loader_criteria(
                 Executor,
-                and_(Executor.tenant_id == tenant_id, Executor.user.has(User.tenant_id == tenant_id)),
+                and_(
+                    Executor.tenant_id == tenant_id,
+                    Executor.user.has(User.tenant_id == tenant_id),
+                ),
                 loader_only=True,
             ),
             with_loader_criteria(GithubLabel, GithubLabel.tenant_id == tenant_id),
@@ -242,11 +245,7 @@ class TaskRepository:
         filters: TaskFilters,
         user_ids: list[int] | None = None,
     ) -> int:
-        stmt = (
-            select(func.count(Task.id))
-            .select_from(Task)
-            .where(task_scope(user))
-        )
+        stmt = select(func.count(Task.id)).select_from(Task).where(task_scope(user))
         stmt = self._apply_filters(stmt, filters, user_ids)
         return (await self.db_session.execute(stmt)).scalar_one()
 
@@ -288,7 +287,9 @@ class TaskRepository:
                     ),
                     loader_only=True,
                 ),
-                with_loader_criteria(GithubLabel, GithubLabel.tenant_id == user.tenant_id),
+                with_loader_criteria(
+                    GithubLabel, GithubLabel.tenant_id == user.tenant_id
+                ),
             )
         )
         result = await self.db_session.execute(stmt)

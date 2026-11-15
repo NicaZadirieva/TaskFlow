@@ -1,8 +1,13 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field
+
+if TYPE_CHECKING:
+    from app.executor.models import Executor
+    from app.user.models import User
 
 
 # --------- CREATE -----------
@@ -165,7 +170,9 @@ class ExecutorOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     name: str = Field(validation_alias=AliasChoices("name", AliasPath("user", "name")))
-    login: str = Field(validation_alias=AliasChoices("login", AliasPath("user", "login")))
+    login: str = Field(
+        validation_alias=AliasChoices("login", AliasPath("user", "login"))
+    )
 
     id: int
     tenant_id: int
@@ -188,3 +195,41 @@ class ExecutorOut(BaseModel):
 
 class ExecutorListOut(BaseModel):
     items: list[ExecutorOut]
+
+
+def create_executor_response(
+    executor: "Executor", user: "User"
+) -> CreateExecutorResponse:
+    """Return assignment details with the assigned user's public identity fields."""
+    return CreateExecutorResponse(
+        id=executor.id,
+        user_id=executor.user_id,
+        user_name=user.name,
+        role_in_task=executor.role_in_task,
+        hours=executor.hours,
+        planned=executor.planned,
+        hourly_rate=executor.hourly_rate,
+        is_active=executor.is_active,
+        login=user.login,
+        email=user.email,
+        version=executor.version,
+    )
+
+
+def removed_executor_response(
+    executor: "Executor", user: "User"
+) -> RemoveUserFromTaskResponse:
+    """Return the removed assignment with the assigned user's public identity fields."""
+    return RemoveUserFromTaskResponse(
+        id=executor.id,
+        user_id=executor.user_id,
+        task_id=executor.task_id,
+        user_name=user.name,
+        role_in_task=executor.role_in_task,
+        hours=executor.hours,
+        planned=executor.planned,
+        is_active=executor.is_active,
+        login=user.login,
+        email=user.email,
+        version=executor.version,
+    )

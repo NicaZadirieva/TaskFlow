@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -26,47 +26,47 @@ from app.user.service import get_user_service
 
 # ---------- Хелперы: реальные данные вместо AsyncMock ----------
 def _task(**kw) -> SimpleNamespace:
-    base = dict(
-        id=3,
-        tenant_id=1,
-        project_id=2,
-        title="Task",
-        description="Desc",
-        status="OPEN",
-        priority="high",
-        due_date=None,
-        estimated_hours=Decimal("10.5"),
-        actual_hours=Decimal("5.0"),
-        created_by=1,
-        created_at=datetime(2023, 1, 1, tzinfo=timezone.utc),
-        tags=[],
-    )
+    base = {
+        "id": 3,
+        "tenant_id": 1,
+        "project_id": 2,
+        "title": "Task",
+        "description": "Desc",
+        "status": "OPEN",
+        "priority": "high",
+        "due_date": None,
+        "estimated_hours": Decimal("10.5"),
+        "actual_hours": Decimal("5.0"),
+        "created_by": 1,
+        "created_at": datetime(2023, 1, 1, tzinfo=UTC),
+        "tags": [],
+    }
     base.update(kw)
     return SimpleNamespace(**base)
 
 
 def _executor(**kw) -> SimpleNamespace:
-    base = dict(
-        id=1,
-        tenant_id=1,
-        user_id=2,
-        task_id=3,
-        role_in_task="executor",
-        assigned_at=datetime(2023, 1, 1, tzinfo=timezone.utc),
-        is_active=True,
-        hours=Decimal("10.0"),
-        planned=Decimal("5.0"),
-        hourly_rate=100,
-        assigned_by=1,
-        removed=False,
-        remove_reason=None,
-        reassigned_reason=None,
-        name="Test User",
-        login="test_user",
-        email="test@example.com",
-        version=1,
-        task=_task(),
-    )
+    base = {
+        "id": 1,
+        "tenant_id": 1,
+        "user_id": 2,
+        "task_id": 3,
+        "role_in_task": "executor",
+        "assigned_at": datetime(2023, 1, 1, tzinfo=UTC),
+        "is_active": True,
+        "hours": Decimal("10.0"),
+        "planned": Decimal("5.0"),
+        "hourly_rate": 100,
+        "assigned_by": 1,
+        "removed": False,
+        "remove_reason": None,
+        "reassigned_reason": None,
+        "name": "Test User",
+        "login": "test_user",
+        "email": "test@example.com",
+        "version": 1,
+        "task": _task(),
+    }
     base.update(kw)
     return SimpleNamespace(**base)
 
@@ -88,7 +88,9 @@ def client(mock_service, mock_current_user):
     app.include_router(router)
     app.dependency_overrides[get_executor_service] = lambda: mock_service
     app.dependency_overrides[get_current_user] = lambda: mock_current_user
-    app.dependency_overrides[get_session] = lambda: Mock(scalar=AsyncMock(return_value=1))
+    app.dependency_overrides[get_session] = lambda: Mock(
+        scalar=AsyncMock(return_value=1)
+    )
     app.dependency_overrides[get_user_service] = lambda: Mock(
         get_user=AsyncMock(return_value=_executor()),
     )
@@ -134,7 +136,7 @@ class TestSchemas:
         # Отрицательное значение должно вызвать ошибку
         with pytest.raises(ValueError):
             AddHoursToExecutorRequest(
-                id=1, task_id=10, user_id=2, today_hours_to_add=Decimal("-1")
+                id=1, task_id=10, user_id=2, today_hours_to_add=Decimal(-1)
             )
 
     def test_owner_change_assignee_hours_request(self):
@@ -147,9 +149,7 @@ class TestSchemas:
         assert req.user_id == 2
 
         # planned опционально
-        req2 = OwnerChangeAssigneeHoursRequest(
-            id=1, hours=8, task_id=10, user_id=2
-        )
+        req2 = OwnerChangeAssigneeHoursRequest(id=1, hours=8, task_id=10, user_id=2)
         assert req2.planned is None
 
     def test_remove_user_from_task_request(self):
@@ -290,7 +290,7 @@ class TestRoutes:
         }
 
         mock_service.add_hours_to_task.assert_awaited_once()
-        args, kwargs = mock_service.add_hours_to_task.call_args
+        args, _kwargs = mock_service.add_hours_to_task.call_args
         assert args[0] == mock_current_user.tenant_id
         assert isinstance(args[1], AddHoursToExecutorRequest)
         assert args[1].id == 1
@@ -352,7 +352,7 @@ class TestRoutes:
         }
 
         mock_service.change_hours_to_task.assert_awaited_once()
-        args, kwargs = mock_service.change_hours_to_task.call_args
+        args, _kwargs = mock_service.change_hours_to_task.call_args
         assert args[0] == mock_current_user.tenant_id
         assert isinstance(args[1], OwnerChangeAssigneeHoursRequest)
         assert args[1].hours == 8
@@ -428,10 +428,20 @@ class TestRoutes:
     # GET /v1/executor/executors
     def test_get_executors(self, client, mock_service, mock_current_user):
         mock_service.get_executors.return_value = [
-            _executor(id=1, user_id=1, role_in_task="executor",
-                      name="executor1", login="executor1"),
-            _executor(id=2, user_id=2, role_in_task="reviewer",
-                      name="executor2", login="executor2"),
+            _executor(
+                id=1,
+                user_id=1,
+                role_in_task="executor",
+                name="executor1",
+                login="executor1",
+            ),
+            _executor(
+                id=2,
+                user_id=2,
+                role_in_task="reviewer",
+                name="executor2",
+                login="executor2",
+            ),
         ]
 
         response = client.get("/v1/executor/executors?only_active=true")
@@ -458,7 +468,9 @@ class TestRoutes:
             mock_current_user, only_active=True
         )
 
-    def test_get_executors_only_active_false(self, client, mock_service, mock_current_user):
+    def test_get_executors_only_active_false(
+        self, client, mock_service, mock_current_user
+    ):
         mock_service.get_executors.return_value = []
         response = client.get("/v1/executor/executors?only_active=false")
         assert response.status_code == 200

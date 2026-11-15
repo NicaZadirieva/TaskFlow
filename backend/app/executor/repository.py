@@ -1,5 +1,10 @@
 from typing import Annotated
 
+from fastapi import Depends, HTTPException
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import selectinload, with_loader_criteria
+from sqlalchemy.orm.exc import StaleDataError
+
 from app.executor.models import Executor
 from app.executor.schema import AddHoursToExecutorRequest
 from app.github_label.models import GithubLabel
@@ -7,15 +12,20 @@ from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Task
 from app.user.models import User
-from fastapi import Depends, HTTPException
-from sqlalchemy import func, select, update
-from sqlalchemy.orm import selectinload, with_loader_criteria
-from sqlalchemy.orm.exc import StaleDataError
 
 
 class ExecutorRepository:
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
+
+    async def get_task_for_update(self, task_id: int, tenant_id: int) -> Task | None:
+        """Lock and return a task in the specified tenant, or None when absent."""
+        stmt = (
+            select(Task)
+            .where(Task.id == task_id, Task.tenant_id == tenant_id)
+            .with_for_update()
+        )
+        return await self.db_session.scalar(stmt)
 
     async def save(self, assigned: Executor) -> Executor:
         self.db_session.add(assigned)
@@ -65,11 +75,15 @@ class ExecutorRepository:
         *,
         for_update: bool = False,
     ) -> Executor | None:
-        stmt = select(Executor).join(Executor.user).where(
-            Executor.task_id == task_id,
-            Executor.user_id == user_id,
-            Executor.tenant_id == tenant_id,
-            User.tenant_id == tenant_id,
+        stmt = (
+            select(Executor)
+            .join(Executor.user)
+            .where(
+                Executor.task_id == task_id,
+                Executor.user_id == user_id,
+                Executor.tenant_id == tenant_id,
+                User.tenant_id == tenant_id,
+            )
         )
         if for_update:
             stmt = stmt.with_for_update(of=Executor)
@@ -136,7 +150,9 @@ class ExecutorRepository:
             .options(
                 selectinload(Executor.user),
                 selectinload(Executor.task).selectinload(Task.tags),
-                with_loader_criteria(GithubLabel, GithubLabel.tenant_id == user.tenant_id),
+                with_loader_criteria(
+                    GithubLabel, GithubLabel.tenant_id == user.tenant_id
+                ),
             )
             .order_by(Executor.task_id, Executor.id)
         )
@@ -153,6 +169,4 @@ def get_executor_repository(db_session: DbSessionDeps) -> ExecutorRepository:
     return ExecutorRepository(db_session)
 
 
-ExecutorRepoDeps = Annotated[
-    ExecutorRepository, Depends(get_executor_repository)
-]
+ExecutorRepoDeps = Annotated[ExecutorRepository, Depends(get_executor_repository)]

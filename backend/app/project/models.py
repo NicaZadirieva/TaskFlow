@@ -46,7 +46,9 @@ class ProjectRate(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    project_id: Mapped[int] = mapped_column(ForeignKey("project.id", ondelete="CASCADE"), nullable=False)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("project.id", ondelete="CASCADE"), nullable=False
+    )
     user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), nullable=False)
     role: Mapped[str] = mapped_column(String(15), nullable=False)
     hourly_rate: Mapped[int] = mapped_column(Integer, nullable=False)

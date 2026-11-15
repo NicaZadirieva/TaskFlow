@@ -32,15 +32,27 @@ class ProjectRepository:
             if rate is not None:
                 return rate
         return await self.db_session.scalar(
-            select(User.hourly_rate).where(User.id == user_id, User.tenant_id == tenant_id)
+            select(User.hourly_rate).where(
+                User.id == user_id, User.tenant_id == tenant_id
+            )
         )
 
     async def list_project_rates(self, project_id: int) -> list[ProjectRate]:
-        return list(await self.db_session.scalars(select(ProjectRate).where(ProjectRate.project_id == project_id).order_by(ProjectRate.id)))
+        return list(
+            await self.db_session.scalars(
+                select(ProjectRate)
+                .where(ProjectRate.project_id == project_id)
+                .order_by(ProjectRate.id)
+            )
+        )
 
     async def replace_project_rates(self, project_id: int, rates) -> None:
-        await self.db_session.execute(delete(ProjectRate).where(ProjectRate.project_id == project_id))
-        self.db_session.add_all([ProjectRate(project_id=project_id, **rate.model_dump()) for rate in rates])
+        await self.db_session.execute(
+            delete(ProjectRate).where(ProjectRate.project_id == project_id)
+        )
+        self.db_session.add_all(
+            [ProjectRate(project_id=project_id, **rate.model_dump()) for rate in rates]
+        )
         await self.db_session.commit()
 
     async def is_active_client_in_tenant(self, client_id: int, tenant_id: int) -> bool:

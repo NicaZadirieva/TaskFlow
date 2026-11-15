@@ -1,6 +1,11 @@
+from collections.abc import Iterable
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
+
+if TYPE_CHECKING:
+    from app.user.models import User
 
 
 class TenantRole(Enum):
@@ -61,3 +66,22 @@ class UpdateUserRequest(BaseModel):
     role: TenantRole
     is_active: bool
     hourly_rate: int | None = None
+
+
+def users_response(users: Iterable["User"]) -> GetUsersResponse:
+    """Return only public user fields for an already authorized tenant user list."""
+    return GetUsersResponse(
+        users=[
+            UserDto(
+                name=user.name,
+                email=user.email,
+                id=user.id,
+                tenant_id=user.tenant_id,
+                role=TenantRole(user.role.value),
+                is_active=user.is_active,
+                hourly_rate=user.hourly_rate,
+                login=user.login,
+            )
+            for user in users
+        ]
+    )

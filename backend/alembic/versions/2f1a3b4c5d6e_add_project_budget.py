@@ -1,6 +1,7 @@
 """Add project monetary budget."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "2f1a3b4c5d6e"
