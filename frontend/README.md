@@ -27,6 +27,19 @@ not recalculated. Without either rate, the assignment's hours have no monetary
 cost in budget calculations. The expandable guide also explains restrictions on
 changing rates for active assignees after a project has started.
 
+## Tests
+
+Run `npm ci`, then `npm test` to run the API regression tests and UI component
+tests. Use `npm run test:ui` for a single UI run or `npm run test:ui:watch` while
+editing. No backend, credentials, or browser installation is needed.
+
+UI tests use Vitest, jsdom, React Testing Library, and the real Ant Design
+components. Only API request boundaries and Next.js navigation are mocked.
+They cover CLIENT status labels and filter options (OPEN, IN_PROGRESS, DONE,
+BACKLOG), OWNER assignment validation, submitted task version and refreshed
+assignee, and priority indicators for critical, high, medium, and low tasks.
+These component tests do not verify backend authorization or tenant isolation.
+
 ## Local development
 
 First, run the development server:
