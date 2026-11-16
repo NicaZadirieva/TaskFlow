@@ -1,0 +1,201 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ConfigProvider } from 'antd';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import TasksInKanban from '@/components/ui/task/widgets/TasksInKanban';
+import StatusTaskFilter from '@/components/ui/task/entities/filters/StatusTaskFilter';
+import getTasks from '@/api/requests/task/get_tasks/client/req';
+import getUsers from '@/api/requests/user/get_users/client/get_users.req';
+import createExecutor from '@/api/requests/executor/create/client/create.req';
+import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
+import type { TaskOut } from '@/api/dto/task/get_tasks/TaskOut';
+import { TenantRole } from '@/api/types/user.types';
+import { TenantRole as UserRole } from '@/entities/user.interface';
+import type { Priority } from '@/entities/task.interface';
+
+const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock('next/navigation', () => ({
+	useRouter: () => navigation,
+	usePathname: () => '/tasks',
+	useSearchParams: () => new URLSearchParams()
+}));
+vi.mock('@/api/requests/task/get_tasks/client/req');
+vi.mock('@/api/requests/user/get_users/client/get_users.req');
+vi.mock('@/api/requests/executor/create/client/create.req');
+
+const specialist = {
+	id: 2,
+	name: 'Анна Тестовая',
+	login: 'anna',
+	email: 'anna@example.test',
+	role: UserRole.TEAM,
+	is_active: true,
+	hourly_rate: 1500
+};
+
+function task(overrides: Partial<TaskOut> = {}): TaskOut {
+	return {
+		id: 1,
+		version: 3,
+		tenant_id: 1,
+		title: 'Тестовая задача',
+		status: 'OPEN',
+		priority: 'medium',
+		created_at: '2026-11-16T09:00:00Z',
+		created_by: 1,
+		estimated_hours: '8',
+		estimated_budget: '12000',
+		executors_estimated_hours: '8',
+		executors_estimated_budget: '12000',
+		tags: [],
+		executors: [],
+		overdue_days: 0,
+		...overrides
+	};
+}
+
+function renderBoard(items: TaskOut[], role = TenantRole.CLIENT) {
+	const client = new QueryClient({
+		defaultOptions: {
+			queries: { retry: false, staleTime: Infinity },
+			mutations: { retry: false }
+		}
+	});
+	vi.mocked(getTasks).mockResolvedValue({
+		items,
+		total: items.length,
+		limit: 50,
+		offset: 0
+	});
+	return render(
+		<QueryClientProvider client={client}>
+			<ConfigProvider virtual={false}>
+				<StatusTaskFilter />
+				<TasksInKanban
+					currentUser={{ user_id: 1, tenant_id: 1, role }}
+					initialTasks={items.map(fromTaskOut)}
+					initialUsers={[specialist]}
+					search=""
+				/>
+			</ConfigProvider>
+		</QueryClientProvider>
+	);
+}
+
+beforeEach(() => {
+	vi.mocked(getUsers).mockResolvedValue({
+		users: [{ ...specialist, tenant_id: 1, role: TenantRole.TEAM }]
+	});
+});
+
+describe('CLIENT task statuses', () => {
+	it('shows the four current statuses and offers only those statuses in the filter', async () => {
+		const user = userEvent.setup();
+		const statuses = ['OPEN', 'IN_PROGRESS', 'DONE', 'BACKLOG'] as const;
+		renderBoard(
+			statuses.map((status, index) =>
+				task({ id: index + 1, title: `Задача ${status}`, status })
+			)
+		);
+		for (const label of ['OPEN', 'in progress', 'done', 'BACKLOG']) {
+			expect(screen.getByText(label, { exact: true })).toBeVisible();
+		}
+		expect(
+			screen.getAllByRole('button', { name: 'Изменить свои часы' })
+		).toHaveLength(4);
+		await user.click(screen.getByRole('combobox'));
+		const options = screen.getAllByRole('option');
+		expect(options.map((option) => option.textContent)).toEqual([...statuses]);
+		await user.click(
+			screen.getByText('IN_PROGRESS', { exact: true, selector: 'span' })
+		);
+		expect(navigation.push).toHaveBeenCalledWith(
+			expect.stringContaining('status=IN_PROGRESS'),
+			{ scroll: false }
+		);
+	});
+});
+
+describe('OWNER assignment', () => {
+	it('validates the user, submits the assignment and shows the refreshed assignee', async () => {
+		const user = userEvent.setup();
+		const initial = task();
+		renderBoard([initial], TenantRole.OWNER);
+		const executor = {
+			id: 10,
+			user_id: specialist.id,
+			name: specialist.name,
+			login: specialist.login,
+			email: specialist.email,
+			role_in_task: 'Backend',
+			hours: 2,
+			planned: 5,
+			hourly_rate: 1500,
+			is_active: true,
+			removed: false
+		};
+		vi.mocked(createExecutor).mockImplementation(async () => {
+			vi.mocked(getTasks).mockResolvedValue({
+				items: [{ ...initial, version: 4, executors: [executor] }],
+				total: 1,
+				limit: 50,
+				offset: 0
+			});
+			return { ...executor, user_name: specialist.name };
+		});
+		await user.click(screen.getByRole('button', { name: 'plus добавить' }));
+		const dialog = within(await screen.findByRole('dialog'));
+		await user.click(dialog.getByRole('button', { name: 'plus Добавить' }));
+		expect(await dialog.findByText('Выберите пользователя')).toBeVisible();
+		expect(createExecutor).not.toHaveBeenCalled();
+		await user.click(dialog.getByLabelText('Пользователь'));
+		await user.click(
+			screen.getByText(specialist.name, {
+				exact: true,
+				selector: '.ant-select-item-option-content'
+			})
+		);
+		for (const [label, value] of [
+			['Факт, ч', '2'],
+			['План, ч', '5']
+		]) {
+			await user.clear(dialog.getByLabelText(label));
+			await user.type(dialog.getByLabelText(label), value);
+		}
+		await user.click(dialog.getByRole('button', { name: 'plus Добавить' }));
+		await waitFor(() =>
+			expect(createExecutor).toHaveBeenCalledWith({
+				task_id: 1,
+				login: 'anna',
+				role_in_task: 'Backend',
+				hours: 2,
+				planned: 5,
+				hourly_rate: 1500,
+				version: 3
+			})
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+		);
+		expect(
+			await screen.findByText(specialist.name, { exact: true })
+		).toBeVisible();
+		expect(screen.getByText('Backend', { exact: true })).toBeVisible();
+		expect(getTasks).toHaveBeenCalled();
+	}, 20_000);
+});
+
+describe('task priority highlighting', () => {
+	it.each<[Priority, string, string]>([
+		['critical', 'error', 'high'],
+		['high', 'warning', 'high'],
+		['medium', 'processing', 'medium'],
+		['low', 'default', 'low']
+	])('renders %s tasks with the %s indicator', (priority, status, label) => {
+		const { container } = renderBoard([task({ priority })]);
+		const indicator = container.querySelector('.ant-badge-status-dot');
+		expect(indicator).toHaveClass(`ant-badge-status-${status}`);
+		expect(screen.getByText(label, { exact: true })).toBeVisible();
+	});
+});
