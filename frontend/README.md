@@ -35,10 +35,17 @@ editing. No backend, credentials, or browser installation is needed.
 
 UI tests use Vitest, jsdom, React Testing Library, and the real Ant Design
 components. Only API request boundaries and Next.js navigation are mocked.
-They cover CLIENT status labels and filter options (OPEN, IN_PROGRESS, DONE,
-BACKLOG), OWNER assignment validation, submitted task version and refreshed
+They cover role-specific status labels and filter options, CLIENT restriction
+notices and hidden BACKLOG tasks, OWNER assignment validation, submitted task version and refreshed
 assignee, and priority indicators for critical, high, medium, and low tasks.
 These component tests do not verify backend authorization or tenant isolation.
+
+CLIENT users see “Вы не можете создавать задачи” instead of the task creation
+form and on project task pages. Task lists show “Бэклог скрыт” and omit BACKLOG
+tasks for CLIENT, including project previews. The status filter omits BACKLOG
+for CLIENT; old URLs with that filter still show the explanation. The backend
+also excludes BACKLOG from CLIENT reads, returns 404 for direct task access,
+and rejects task creation with 403.
 
 ## Local development
 

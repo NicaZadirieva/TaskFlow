@@ -71,7 +71,7 @@ function renderBoard(items: TaskOut[], role = TenantRole.CLIENT) {
 	return render(
 		<QueryClientProvider client={client}>
 			<ConfigProvider virtual={false}>
-				<StatusTaskFilter />
+				<StatusTaskFilter role={role} />
 				<TasksInKanban
 					currentUser={{ user_id: 1, tenant_id: 1, role }}
 					initialTasks={items.map(fromTaskOut)}
@@ -89,32 +89,53 @@ beforeEach(() => {
 	});
 });
 
-describe('CLIENT task statuses', () => {
-	it('shows the four current statuses and offers only those statuses in the filter', async () => {
-		const user = userEvent.setup();
-		const statuses = ['OPEN', 'IN_PROGRESS', 'DONE', 'BACKLOG'] as const;
-		renderBoard(
-			statuses.map((status, index) =>
-				task({ id: index + 1, title: `Задача ${status}`, status })
-			)
-		);
-		for (const label of ['OPEN', 'in progress', 'done', 'BACKLOG']) {
-			expect(screen.getByText(label, { exact: true })).toBeVisible();
+describe('task visibility by role', () => {
+	it.each([TenantRole.CLIENT, TenantRole.OWNER, TenantRole.TEAM])(
+		'shows the permitted statuses and filter options for %s',
+		async (role) => {
+			const user = userEvent.setup();
+			const statuses = ['OPEN', 'IN_PROGRESS', 'DONE', 'BACKLOG'] as const;
+			renderBoard(
+				statuses.map((status, index) =>
+					task({ id: index + 1, title: `Задача ${status}`, status })
+				),
+				role
+			);
+			const isClient = role === TenantRole.CLIENT;
+			const labels = ['OPEN', 'in progress', 'done'];
+			if (!isClient) {
+				labels.push('BACKLOG');
+			}
+			for (const label of labels) {
+				expect(screen.getByText(label, { exact: true })).toBeVisible();
+			}
+			if (isClient) {
+				expect(screen.queryByText('Задача BACKLOG')).not.toBeInTheDocument();
+				expect(screen.getByText('Вы не можете создавать задачи')).toBeVisible();
+				expect(
+					screen.getByText('Бэклог скрыт.', { exact: false })
+				).toBeVisible();
+			} else {
+				expect(
+					screen.queryByText('Вы не можете создавать задачи')
+				).not.toBeInTheDocument();
+			}
+			await user.click(screen.getByRole('combobox'));
+			const options = screen.getAllByRole('option');
+			expect(options.map((option) => option.textContent)).toEqual(
+				isClient
+					? statuses.filter((status) => status !== 'BACKLOG')
+					: [...statuses]
+			);
+			await user.click(
+				screen.getByText('IN_PROGRESS', { exact: true, selector: 'span' })
+			);
+			expect(navigation.push).toHaveBeenCalledWith(
+				expect.stringContaining('status=IN_PROGRESS'),
+				{ scroll: false }
+			);
 		}
-		expect(
-			screen.getAllByRole('button', { name: 'Изменить свои часы' })
-		).toHaveLength(4);
-		await user.click(screen.getByRole('combobox'));
-		const options = screen.getAllByRole('option');
-		expect(options.map((option) => option.textContent)).toEqual([...statuses]);
-		await user.click(
-			screen.getByText('IN_PROGRESS', { exact: true, selector: 'span' })
-		);
-		expect(navigation.push).toHaveBeenCalledWith(
-			expect.stringContaining('status=IN_PROGRESS'),
-			{ scroll: false }
-		);
-	});
+	);
 });
 
 describe('OWNER assignment', () => {

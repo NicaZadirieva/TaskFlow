@@ -9,6 +9,7 @@ import TaskCreator from '@/components/ui/task/widgets/TaskCreator';
 import type { ProjectSummary } from '@/api/requests/project/get_project/types';
 import styles from '../../index.module.css';
 import ProjectTaskList from './ProjectTaskList';
+import ClientTaskNotice from '@/components/ui/task/entities/ClientTaskNotice';
 
 export function ProjectTasksView({
 	project,
@@ -38,10 +39,15 @@ export function ProjectTasksView({
 				Задачи проекта «{project.name}»
 			</Typography.Title>
 			{canCreate && (
-				<Button className={styles['create-task__btn']} type="primary" onClick={() => setCreating(true)}>
+				<Button
+					className={styles['create-task__btn']}
+					type="primary"
+					onClick={() => setCreating(true)}
+				>
 					Создать задачу
 				</Button>
 			)}
+			{!canCreate && <ClientTaskNotice />}
 			<Card>
 				<ProjectTaskList tasks={project.tasks} />
 			</Card>

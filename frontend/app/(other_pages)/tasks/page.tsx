@@ -52,7 +52,7 @@ export default async function ListAllTasksPage({
 			<Suspense fallback={null}>
 				<div className={styles.filters}>
 					<PriorityTaskFilter />
-					<StatusTaskFilter />
+					<StatusTaskFilter role={currentUser.role} />
 					{tags && <TagsFilter initialData={tags} />}
 					{assignees && <AssigneesFilter initialData={assignees} />}
 					<DeadlineFilter />

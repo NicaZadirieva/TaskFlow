@@ -8,6 +8,7 @@ import ProjectRatesEditor from '@/components/ui/project/widgets/ProjectRatesEdit
 import getAllGithubLabelsReq from '@/api/requests/github_label/server/get_all.req';
 import getProjectServerReq from '@/api/requests/project/get_project/server/req';
 import styles from '@/components/ui/project/index.module.css';
+import { visibleTasks } from '@/utils/visibleTasks';
 
 function isValidProjectId(id: string) {
 	return /^\d+$/.test(id);
@@ -41,7 +42,7 @@ export default async function ProjectTasksPage({
 	return (
 		<>
 			<ProjectTasksView
-				project={project}
+				project={{ ...project, tasks: visibleTasks(project.tasks, user.role) }}
 				canCreate={canCreate}
 				tagsOptions={tags.map(({ name }) => ({ value: name, label: name }))}
 			>
