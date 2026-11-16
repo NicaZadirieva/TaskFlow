@@ -66,7 +66,6 @@ export function ProjectsView({
 												{project.budget != null && ' ₽'}
 											</Typography.Text>
 											<Typography.Text className={styles.metadataRow}>
-												<ClockCircleOutlined className={styles.metadataIcon} />
 												<span>
 													Часы работ:{' '}
 													{project.budget_hours ?? 'Не указаны'}
@@ -74,7 +73,6 @@ export function ProjectsView({
 												</span>
 											</Typography.Text>
 											<Typography.Text className={styles.metadataRow}>
-												<CalendarOutlined className={styles.metadataIcon} />
 												<span>
 													Срок:{' '}
 													{project.deadline
