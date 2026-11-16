@@ -1,0 +1,57 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Button, Card, Skeleton, Statistic, Typography } from 'antd';
+import getTaskStatisticsReq from '@/api/requests/task/get_statistics/client/req';
+import styles from './TaskAnalytics.module.css';
+
+/** Displays live analytics for the current user's accessible tasks. */
+export default function TaskAnalytics() {
+	const statistics = useQuery({
+		queryKey: ['tasks', 'statistics'],
+		queryFn: getTaskStatisticsReq,
+		refetchOnMount: 'always',
+		refetchInterval: 60000
+	});
+	if (statistics.isPending) {
+		return <Skeleton active aria-label="Загрузка статистики" />;
+	}
+	if (statistics.isError) {
+		return (
+			<Alert
+				type="error"
+				title="Не удалось загрузить статистику"
+				action={<Button onClick={() => void statistics.refetch()}>Повторить</Button>}
+			/>
+		);
+	}
+	const data = statistics.data;
+	return (
+		<section aria-label="Аналитика задач" className={styles.grid}>
+			<Card title="Срочные задачи">
+				<Statistic title="Требуют внимания" value={data.urgent_tasks} />
+				<Typography.Paragraph type="secondary" className={styles.hint}>
+					Незавершённые задачи с высоким или критическим приоритетом.
+				</Typography.Paragraph>
+			</Card>
+			<Card title="Просроченные задачи">
+				<Statistic title="Не завершены в срок" value={data.overdue_tasks} />
+				<Typography.Paragraph type="secondary" className={styles.hint}>
+					Срок выполнения уже прошёл, а задачи ещё не завершены.
+				</Typography.Paragraph>
+			</Card>
+			<Card title="Бюджет и время">
+				<div className={styles.totals}>
+					<Statistic title="Плановый бюджет" value={Number(data.estimated_budget)} suffix="₽" precision={2} />
+					<Statistic title="Фактические затраты" value={Number(data.actual_budget)} suffix="₽" precision={2} />
+					<Statistic title="Запланировано времени" value={Number(data.estimated_hours)} suffix="ч" precision={2} />
+					<Statistic title="Потрачено времени" value={Number(data.actual_hours)} suffix="ч" precision={2} />
+				</div>
+				<Typography.Paragraph type="secondary" className={styles.hint}>
+					По всем задачам, включая завершённые. Фактические затраты рассчитаны
+					по часам и ставкам исполнителей.
+				</Typography.Paragraph>
+			</Card>
+		</section>
+	);
+}

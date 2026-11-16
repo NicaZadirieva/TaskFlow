@@ -3,7 +3,6 @@ from decimal import Decimal
 from enum import Enum
 from typing import Annotated, Any
 
-from app.task.models import Priority, Status
 from fastapi import Depends, Query
 from pydantic import (
     AliasPath,
@@ -13,6 +12,8 @@ from pydantic import (
     Field,
     computed_field,
 )
+
+from app.task.models import Priority, Status
 
 
 class AdminGetAllTasksResponse(BaseModel):
@@ -54,6 +55,15 @@ class AdminGetAllTasksResponse(BaseModel):
 
     note: dict[str, Any] | None = None
     task_images: list[str] | None = None
+
+
+class TaskStatisticsOut(BaseModel):
+    urgent_tasks: int
+    overdue_tasks: int
+    estimated_budget: Decimal
+    actual_budget: Decimal
+    estimated_hours: Decimal
+    actual_hours: Decimal
 
 
 class TagOut(BaseModel):

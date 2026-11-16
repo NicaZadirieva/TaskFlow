@@ -1,5 +1,7 @@
 from typing import Annotated
 
+from fastapi import APIRouter, HTTPException, Query
+
 from app.github_label.schema import GithubLabelOut
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.task.schema import (
@@ -11,14 +13,20 @@ from app.task.schema import (
     TaskFiltersDeps,
     TaskOut,
     TasksOut,
+    TaskStatisticsOut,
     UpdateTaskProjectRequest,
     UpdateTaskRequest,
     UserShortOut,
 )
 from app.task.service import TaskServiceDeps
-from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter(prefix="/v1/task", tags=["Tasks"])
+
+
+@router.get("/statistics", response_model=TaskStatisticsOut)
+async def get_task_statistics(user: ActiveUserDeps, service: TaskServiceDeps):
+    """Return counts and plan/actual totals for all accessible tasks."""
+    return await service.get_statistics(user)
 
 
 @router.put("/{task_id}")

@@ -2,6 +2,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
 
+from fastapi import Depends, HTTPException
+
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
 from app.github_label.repository import GithubLabelRepoDeps
@@ -14,16 +16,22 @@ from app.task.schema import (
     TaskFilters,
     TaskOut,
     TasksOut,
+    TaskStatisticsOut,
     UpdateTaskRequest,
     UserShortOut,
 )
 from app.user.models import TenantRole, User
-from fastapi import Depends, HTTPException
 
 from .repository import TaskRepoDeps
 
 
 class TaskService:
+    async def get_statistics(self, user: User) -> TaskStatisticsOut:
+        """Return statistics over tasks accessible to the active tenant user."""
+        return TaskStatisticsOut.model_validate(
+            await self.task_repo.get_statistics(user, datetime.now(UTC))
+        )
+
     def __init__(
         self,
         task_repo: TaskRepoDeps,

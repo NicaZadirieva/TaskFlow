@@ -53,6 +53,60 @@ def test_change_task_project_access_and_persistence(api):
     assert client.get("/v1/task/1").json()["project_id"] is None
 
 
+@pytest.mark.parametrize(("actor_id", "count"), [(1, 5), (2, 2), (4, 1), (6, 1)])
+def test_statistics_scope_and_no_executor_double_count(api, actor_id, count):
+    from datetime import UTC, datetime, timedelta
+
+    from app.task.models import Priority
+
+    client, actor, engine = api
+    with Session(engine) as session:
+        for task in session.scalars(select(Task)):
+            task.priority = Priority.CRITICAL
+            task.due_date = datetime.now(UTC) - timedelta(days=1)
+            task.estimated_hours = 10
+            task.estimated_budget = 100
+        for executor in session.scalars(select(Executor)):
+            executor.hourly_rate = 50
+        session.commit()
+    actor["id"] = actor_id
+    response = client.get("/v1/task/statistics")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["urgent_tasks"] == count
+    assert data["overdue_tasks"] == count
+    assert float(data["estimated_hours"]) == count * 10
+    assert float(data["estimated_budget"]) == count * 100
+    expected_hours = {1: 4, 2: 3, 4: 2, 6: 1}[actor_id]
+    assert float(data["actual_hours"]) == expected_hours
+    assert float(data["actual_budget"]) == expected_hours * 50
+
+
+def test_statistics_excludes_done_counts_and_handles_empty_scope(api):
+    from datetime import UTC, datetime, timedelta
+
+    from app.task.models import Priority
+
+    client, actor, engine = api
+    with Session(engine) as session:
+        task = session.get(Task, 1)
+        task.priority = Priority.HIGH
+        task.status = Status.DONE
+        task.due_date = datetime.now(UTC) - timedelta(days=1)
+        task.estimated_hours = 10
+        session.commit()
+    actor["id"] = 4
+    data = client.get("/v1/task/statistics").json()
+    assert data["urgent_tasks"] == data["overdue_tasks"] == 0
+    assert float(data["estimated_hours"]) == 10
+    actor["id"] = 5
+    with Session(engine) as session:
+        session.query(Executor).filter(Executor.user_id == 5).delete()
+        session.commit()
+    data = client.get("/v1/task/statistics").json()
+    assert all(float(value) == 0 for value in data.values())
+
+
 def test_update_task_fields_authorization_and_conflict(api):
     client, actor, _ = api
     actor["id"] = 1

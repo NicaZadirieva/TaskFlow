@@ -90,12 +90,13 @@ export const NAV_ITEMS: NavItem[] = [
 	{
 		id: 'statistics',
 		label: 'Статистика',
+		href: '/',
 		icon: <BarChartOutlined />,
 		children: [
 			{
 				id: 'statistics-dead-tasks',
-				label: 'Просроченные задачи',
-				href: '/statistics/deadtasks',
+				label: 'Аналитика задач',
+				href: '/',
 				icon: <UnorderedListOutlined />
 			}
 		]
