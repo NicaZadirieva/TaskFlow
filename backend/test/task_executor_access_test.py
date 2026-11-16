@@ -410,6 +410,75 @@ def test_create_task_requires_project_access(api, actor_id, project_id, status):
     assert response.status_code == status, response.json()
 
 
+@pytest.mark.parametrize("status", ["OPEN", "IN_PROGRESS", "DONE", "BACKLOG"])
+@pytest.mark.parametrize("assignment", ["none", "other", "removed", "inactive"])
+def test_team_sees_created_project_tasks_regardless_of_executors(
+    api, status, assignment
+):
+    client, actor, engine = api
+    client.app.include_router(project_router)
+    actor["id"] = 4
+    response = client.post(
+        "/v1/task/create",
+        json={"title": "Created by TEAM", "project_id": 1, "status": status},
+    )
+    assert response.status_code == 201, response.json()
+    task_id = response.json()["id"]
+    with Session(engine) as session:
+        assert session.get(Task, task_id).created_by == 4
+        assert session.get(Task, task_id).executors == []
+        if assignment != "none":
+            session.add(
+                Executor(
+                    user_id=5 if assignment == "other" else 4,
+                    task_id=task_id,
+                    tenant_id=1,
+                    role_in_task="executor",
+                    is_active=assignment != "inactive",
+                    removed=assignment == "removed",
+                )
+            )
+        session.commit()
+
+    assert client.get(f"/v1/task/{task_id}").status_code == 200
+    tasks = client.get("/v1/task/all").json()
+    assert {task["id"] for task in tasks["items"]} == {1, task_id}
+    assert tasks["total"] == 2
+    assert client.get("/v1/task/all?limit=1").json()["total"] == 2
+    project = client.get("/v1/project/1").json()
+    assert {task["id"] for task in project["tasks"]} == {1, task_id}
+    actor["id"] = 5
+    assert client.get(f"/v1/task/{task_id}").status_code == (
+        200 if assignment == "other" else 404
+    )
+
+
+def test_team_authorship_does_not_grant_project_assignment(api):
+    client, actor, engine = api
+    with Session(engine) as session:
+        session.get(Task, 3).created_by = 4
+        session.commit()
+    actor["id"] = 4
+    assert client.get("/v1/task/3").status_code == 200
+    response = client.post(
+        "/v1/task/create", json={"title": "Forbidden", "project_id": 2}
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("task_id", [4, 5, 7])
+def test_team_authorship_preserves_tenant_and_project_boundaries(api, task_id):
+    client, actor, engine = api
+    with Session(engine) as session:
+        session.get(Task, task_id).created_by = 4
+        session.commit()
+    actor["id"] = 4
+    assert client.get(f"/v1/task/{task_id}").status_code == 404
+    tasks = client.get("/v1/task/all").json()
+    assert {task["id"] for task in tasks["items"]} == {1}
+    assert tasks["total"] == 1
+
+
 @pytest.mark.parametrize(
     ("actor_id", "target", "status"),
     [

@@ -44,7 +44,13 @@ def task_scope(user: User):
         ),
     )
     if user.role == TenantRole.TEAM:
-        return and_(scope, active_assignment(user.id))
+        return and_(
+            scope,
+            or_(
+                active_assignment(user.id),
+                and_(Task.project_id.is_not(None), Task.created_by == user.id),
+            ),
+        )
     return scope
 
 
@@ -126,6 +132,7 @@ class TaskAccess:
                 .where(
                     Task.project_id == project_id,
                     task_scope(self.user),
+                    active_assignment(self.user.id),
                 )
                 .limit(1)
             )
