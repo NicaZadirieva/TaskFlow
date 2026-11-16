@@ -20,24 +20,15 @@ export default function ViewAssignees({ assignees }: { assignees: Executor[] }) 
 							fontSize: '12px'
 						}, 'header': {fontSize: '12px', marginBottom: 0}}}
 						key={assignee.id ?? assignee.user_id}
-						title={<>{assignee.user_name} {assignee.removed ? <Tooltip title={'Снят с задачи'}><Badge status='error'/></Tooltip> : <Tooltip title={'Назначен'}><Badge status='success'/></Tooltip>
+						title={<>{assignee.email} {assignee.removed ? <Tooltip title={'Снят с задачи'}><Badge status='error'/></Tooltip> : <Tooltip title={'Назначен'}><Badge status='success'/></Tooltip>
 						}</>}
 
 						className={styles.executor}
 						column={1}
 						size="small"
 						items={[
-							{ key: 'role', children: assignee.role_in_task },
-						
-							...(assignee.removed && assignee.remove_reason
-								? [
-									{
-										key: 'reason',
-										label: 'Причина снятия',
-										children: assignee.remove_reason
-									}
-								]
-								: [])
+							{ key:'user', children: assignee.user_name },
+							{ key: 'role', children: assignee.role_in_task }
 						]}
 					/>
 					<DividerWithMargins/>
