@@ -1,6 +1,7 @@
 'use client';
 
-import { Card, message } from 'antd';
+import TaskActivity from '../TaskActivity/TaskActivity';
+import { Card, Descriptions, message } from 'antd';
 
 import styles from './index.module.css';
 
@@ -171,6 +172,14 @@ export default function TaskEditor({
 	return (
 		<>
 			<TaskHeader {...editedTask} />
+			<Descriptions items={[
+				{ key: 'id', label: 'ID задачи', children: task.id },
+				{ key: 'project', label: 'ID проекта', children: task.project_id ?? 'Без проекта' },
+				{ key: 'author', label: 'ID автора', children: task.created_by },
+				{ key: 'created', label: 'Создана', children: task.created_at.toLocaleString('ru-RU') },
+				{ key: 'updated', label: 'Обновлена', children: task.updated_at?.toLocaleString('ru-RU') ?? '—' },
+				{ key: 'version', label: 'Версия', children: version }
+			]} />
 			<div className={styles.grid}>
 				<EditTaskForm
 					task={editedTask}
@@ -219,7 +228,7 @@ export default function TaskEditor({
 						/>
 						<TaskAssigneesWidget
 							assignees={editedTask.assignees}
-							undoRemove={(assignee) => undoRemove()}
+							undoRemove={() => undoRemove()}
 							showAssigneeAddModal={() => setAdding(true)}
 							showAssigneeRemoveModal={setRemoving}
 						/>
@@ -227,6 +236,7 @@ export default function TaskEditor({
 					{editedTask.note && <TaskNote note={editedTask.note} />}
 				</div>
 			</div>
+			<TaskActivity taskId={task.id} version={version} assignments={JSON.stringify(editedTask.assignees.map(({ user_id, removed }) => ({ user_id, removed })))} />
 			<AddAssigneeForm
 				projectId={task.project_id}
 				isOpen={adding}

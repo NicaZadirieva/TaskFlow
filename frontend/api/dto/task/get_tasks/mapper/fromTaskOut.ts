@@ -31,6 +31,7 @@ export function fromTaskOut(src: TaskOut) {
 		priority: src.priority as Priority,
 		created_by: src.created_by,
 		created_at: new Date(src.created_at),
+		updated_at: src.updated_at ? new Date(src.updated_at) : undefined,
 		task_images: src.task_images ?? undefined,
 
 		executorsHours: {

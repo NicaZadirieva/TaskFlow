@@ -1,7 +1,5 @@
 import logging
 
-from fastapi import APIRouter, HTTPException, Query
-
 from app.executor.schema import (
     AddHoursToExecutorRequest,
     AddHoursToExecutorResponse,
@@ -25,6 +23,7 @@ from app.executor.service import (
 )
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.user.service import UserServiceDeps
+from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter(prefix="/v1/executor", tags=["Executors"])
 logger = logging.getLogger(__name__)
@@ -121,6 +120,7 @@ async def remove_user_from_task(
     access.require_owner()
     await access.require_task(dto.task_id)
     executor = await service.remove_user_from_task(
+        actor_id=current_user.id,
         tenant_id=current_user.tenant_id,
         dto=dto,
     )
@@ -144,6 +144,7 @@ async def reassign_user_to_task(
     access.require_owner()
     await access.require_task(dto.task_id)
     executor = await service.reassign_user_to_task(
+        actor_id=current_user.id,
         tenant_id=current_user.tenant_id,
         dto=dto,
     )

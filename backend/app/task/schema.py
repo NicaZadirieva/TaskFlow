@@ -3,6 +3,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import Annotated, Any
 
+from app.task.models import Priority, Status
 from fastapi import Depends, Query
 from pydantic import (
     AliasPath,
@@ -12,8 +13,6 @@ from pydantic import (
     Field,
     computed_field,
 )
-
-from app.task.models import Priority, Status
 
 
 class AdminGetAllTasksResponse(BaseModel):
@@ -227,6 +226,7 @@ class TaskOut(BaseModel):
 
     due_date: datetime | None = None
     created_at: datetime
+    updated_at: datetime | None = None
     created_by: int
 
     estimated_budget: Decimal | None = Field(
@@ -356,3 +356,16 @@ async def get_task_filters(
 
 
 TaskFiltersDeps = Annotated[TaskFilters, Depends(get_task_filters)]
+
+
+class TaskCommentRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=10000)
+
+
+class TaskActivityOut(BaseModel):
+    id: int
+    actor_id: int
+    actor_name: str
+    kind: str
+    details: dict[str, Any]
+    created_at: datetime

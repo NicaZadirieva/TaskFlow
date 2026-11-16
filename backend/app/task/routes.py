@@ -1,13 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
-
 from app.github_label.schema import GithubLabelOut
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.task.schema import (
     CreateTaskRequest,
     CreateTaskResponse,
     CsvIntList,
+    TaskActivityOut,
+    TaskCommentRequest,
     TaskFiltersDeps,
     TaskOut,
     TasksOut,
@@ -16,6 +16,7 @@ from app.task.schema import (
     UserShortOut,
 )
 from app.task.service import TaskServiceDeps
+from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter(prefix="/v1/task", tags=["Tasks"])
 
@@ -133,3 +134,22 @@ async def get_task(
     service: TaskServiceDeps,
 ) -> TaskOut:
     return await service.get_task(task_id, user)
+
+
+@router.get("/{task_id}/activity", response_model=list[TaskActivityOut])
+async def list_task_activity(
+    task_id: int, user: ActiveUserDeps, service: TaskServiceDeps
+):
+    """Return history and comments for an accessible task."""
+    return await service.list_activity(task_id, user)
+
+
+@router.post("/{task_id}/comments", status_code=204)
+async def add_task_comment(
+    task_id: int,
+    dto: TaskCommentRequest,
+    user: ActiveUserDeps,
+    service: TaskServiceDeps,
+) -> None:
+    """Add a comment on an accessible task."""
+    await service.add_comment(task_id, user, dto.text)

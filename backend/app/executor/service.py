@@ -1,7 +1,5 @@
 from typing import Annotated, TypeGuard
 
-from fastapi import Depends, HTTPException
-
 from app.executor.models import Executor
 from app.executor.repository import ExecutorRepoDeps
 from app.executor.schema import (
@@ -13,8 +11,10 @@ from app.executor.schema import (
     RemoveUserFromTaskRequest,
 )
 from app.project.repository import ProjectRepositoryDeps
+from app.task.models import TaskActivity
 from app.user.models import TenantRole, User
 from app.user.repository import UserRepoDeps
+from fastapi import Depends, HTTPException
 
 
 def _is_active_assignee(user: User | None) -> TypeGuard[User]:
@@ -64,6 +64,24 @@ class ExecutorService:
         self.executor_repo = executor_repo
         self.user_repo = user_repo
         self.project_repo = project_repo
+
+    def record_assignment(
+        self, executor: Executor, actor_id: int, kind: str, reason: str | None = None
+    ) -> None:
+        """Stage an assignment event in the same transaction as the change."""
+        self.executor_repo.db_session.add(
+            TaskActivity(
+                task_id=executor.task_id,
+                tenant_id=executor.tenant_id,
+                actor_id=actor_id,
+                kind=kind,
+                details={
+                    "user_id": executor.user_id,
+                    "role": executor.role_in_task,
+                    "reason": reason,
+                },
+            )
+        )
 
     async def get_user_hourly_rate(self, task_id: int, user_id: int, tenant_id):
         existing = await self.executor_repo.get_by_task_and_user(
@@ -125,7 +143,7 @@ class ExecutorService:
             existing.removed = False
             existing.remove_reason = None
             existing.role_in_task = dto.role_in_task
-            # TODO: история existing.assigned_at = dto.assigned_at
+            self.record_assignment(existing, user_id, "reassigned")
             if existing.hours and dto.hours:
                 existing.hours = existing.hours + dto.hours
             elif dto.hours:
@@ -147,6 +165,7 @@ class ExecutorService:
             removed=False,
             assigned_by=user_id,  # кто назначил — текущий пользователь
         )
+        self.record_assignment(executor, user_id, "assigned")
         refreshed_executor = await self.executor_repo.save(executor)
         return refreshed_executor, existing_user
 
@@ -156,6 +175,7 @@ class ExecutorService:
         self,
         tenant_id: int,
         dto: RemoveUserFromTaskRequest,
+        actor_id: int,
     ) -> Executor:
         executor = await self.executor_repo.get_by_task_and_user(
             task_id=dto.task_id,
@@ -168,6 +188,7 @@ class ExecutorService:
 
         executor.removed = True
         executor.remove_reason = dto.remove_reason
+        self.record_assignment(executor, actor_id, "removed", dto.remove_reason)
         return await self.executor_repo.save(executor)
 
     # --------- Reassigned User (removed=False) ----------
@@ -175,6 +196,7 @@ class ExecutorService:
         self,
         tenant_id: int,
         dto: ReassignedUserTaskRequest,
+        actor_id: int,
     ) -> Executor:
         executor = await self.executor_repo.get_by_task_and_user(
             task_id=dto.task_id,
@@ -193,6 +215,7 @@ class ExecutorService:
 
         executor.removed = False
         executor.reassigned_reason = dto.reassigned_reason
+        self.record_assignment(executor, actor_id, "reassigned", dto.reassigned_reason)
         return await self.executor_repo.save(executor)
 
     async def get_executors(self, user: User, only_active=True):

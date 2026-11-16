@@ -263,3 +263,17 @@ Tenant (арендатор / организация)
 `GET /v1/project` lists projects visible to the authenticated user; `GET /v1/project/{id}` returns one visible project or 404. Owners see tenant projects, clients see projects assigned to them, and team members see projects with an active task assignment. Task summaries and completion percentages include only tasks visible to the current user; projects without visible tasks have 0% progress.
 
 Owners can create projects with `POST /v1/project/create`. The server assigns the current tenant and accepts an optional active client from that tenant, a description, a nonnegative hours budget, and a timezone-free deadline. Project creation is unavailable in frontend mock mode.
+
+### Страница задачи и история
+
+На `/task/{id}` доступны поля задачи, исполнители, комментарии, история статусов и назначений.
+`GET /v1/task/{id}/activity` возвращает события по времени, `POST /v1/task/{id}/comments`
+принимает `{ "text": "Комментарий" }` (1–10000 символов, пробельные комментарии запрещены).
+Комментарии доступны всем активным пользователям с доступом к задаче. Назначения и статусы
+меняет владелец. Все события ограничены текущим тенантом и правами на задачу; заказчику
+не выдаются переходы, содержащие BACKLOG. История назначений содержит роль, ID исполнителя,
+автора изменения, дату и причину снятия/возврата.
+
+Перед запуском обновлённого backend примените `alembic upgrade head` из `backend`.
+История накапливается с момента обновления; прежние переходы и назначения не восстанавливаются.
+В демонстрационном режиме история пуста, отправка комментариев недоступна.

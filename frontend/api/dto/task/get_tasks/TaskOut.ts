@@ -23,6 +23,7 @@ export interface TaskOut {
 
 	due_date?: ISODateTimeString | null;
 	created_at: ISODateTimeString;
+	updated_at?: ISODateTimeString | null;
 	created_by: number;
 
 	estimated_budget?: DecimalString | null;

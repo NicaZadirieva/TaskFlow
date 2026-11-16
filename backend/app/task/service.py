@@ -1,14 +1,13 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
-
-from fastapi import Depends, HTTPException
 
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
 from app.github_label.repository import GithubLabelRepoDeps
 from app.project.repository import ProjectRepositoryDeps
 from app.task.access import require_assignees_in_tenant, require_project_in_tenant
-from app.task.models import Task
+from app.task.models import Task, TaskActivity
 from app.task.schema import (
     CreateTaskExecutor,
     CreateTaskRequest,
@@ -18,7 +17,8 @@ from app.task.schema import (
     UpdateTaskRequest,
     UserShortOut,
 )
-from app.user.models import User
+from app.user.models import TenantRole, User
+from fastapi import Depends, HTTPException
 
 from .repository import TaskRepoDeps
 
@@ -40,12 +40,23 @@ class TaskService:
         self, task_id: int, user: User, dto: UpdateTaskRequest
     ) -> int:
         session = self.task_repo.db_session
-        task = await self.task_repo.get_by_id(task_id, user)
+        task = await self.task_repo.get_by_id(task_id, user, for_update=True)
         if task is None:
             raise HTTPException(404, "Task not found")
         if task.version != dto.version:
             raise HTTPException(409, "Task version is out of date")
         try:
+            if task.status != dto.status:
+                session.add(
+                    TaskActivity(
+                        task_id=task.id,
+                        tenant_id=user.tenant_id,
+                        actor_id=user.id,
+                        kind="status",
+                        details={"from": task.status.value, "to": dto.status.value},
+                    )
+                )
+            task.updated_at = datetime.now(UTC)
             for field, value in dto.model_dump(exclude={"version", "tags"}).items():
                 setattr(task, field, value)
             await self.github_label_repo.clear_task_tags(task_id)
@@ -106,6 +117,29 @@ class TaskService:
                 executors=[],
             )
             new_task = await self.task_repo.save(task, commit=False)
+            session.add(
+                TaskActivity(
+                    task_id=new_task.id,
+                    tenant_id=tenant_id,
+                    actor_id=user_id,
+                    kind="status",
+                    details={"from": None, "to": dto.status.value},
+                )
+            )
+            for assignment in dto.executors or []:
+                session.add(
+                    TaskActivity(
+                        task_id=new_task.id,
+                        tenant_id=tenant_id,
+                        actor_id=user_id,
+                        kind="assigned",
+                        details={
+                            "user_id": assignment.user_id,
+                            "role": assignment.role_in_task,
+                            "name": assignment.login,
+                        },
+                    )
+                )
             for tag in dto.tags or []:
                 await self.github_label_repo.attach_or_create(
                     new_task.id, tenant_id, tag.name, commit=False
@@ -148,6 +182,48 @@ class TaskService:
                 )
             )
         return executors
+
+    async def list_activity(self, task_id: int, user: User):
+        """Return task activity; raise 404 for inaccessible tasks."""
+        from app.task.schema import TaskActivityOut
+
+        if await self.task_repo.get_by_id(task_id, user) is None:
+            raise HTTPException(404, "Task not found")
+        rows = await self.task_repo.list_activity(task_id, user)
+        return [
+            TaskActivityOut(
+                id=event.id,
+                actor_id=event.actor_id,
+                actor_name=name,
+                kind=event.kind,
+                details=event.details,
+                created_at=event.created_at,
+            )
+            for event, name in rows
+            if not (
+                user.role == TenantRole.CLIENT
+                and event.kind == "status"
+                and "BACKLOG" in (event.details.get("from"), event.details.get("to"))
+            )
+        ]
+
+    async def add_comment(self, task_id: int, user: User, text: str) -> None:
+        """Persist a comment for a visible task, or raise 404/422."""
+        if not text.strip():
+            raise HTTPException(422, "Comment cannot be empty")
+        if await self.task_repo.get_by_id(task_id, user) is None:
+            raise HTTPException(404, "Task not found")
+        session = self.task_repo.db_session
+        session.add(
+            TaskActivity(
+                task_id=task_id,
+                tenant_id=user.tenant_id,
+                actor_id=user.id,
+                kind="comment",
+                details={"text": text.strip()},
+            )
+        )
+        await session.commit()
 
     # ---------- read ----------
 

@@ -405,6 +405,7 @@ class TestRoutes:
         assert data["login"] == "test_user"
 
         mock_service.remove_user_from_task.assert_awaited_once_with(
+            actor_id=mock_current_user.id,
             tenant_id=mock_current_user.tenant_id,
             dto=RemoveUserFromTaskRequest(**payload),
         )
@@ -421,6 +422,7 @@ class TestRoutes:
         assert data == {"id": 1, "user_id": 2, "task_id": 10}
 
         mock_service.reassign_user_to_task.assert_awaited_once_with(
+            actor_id=mock_current_user.id,
             tenant_id=mock_current_user.tenant_id,
             dto=ReassignedUserTaskRequest(**payload),
         )

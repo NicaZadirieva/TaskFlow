@@ -2,23 +2,38 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
 
+from app.executor.models import Executor
+from app.github_label.models import GithubLabel
+from app.shared.db import DbSessionDeps
+from app.task.access import task_scope
+from app.task.models import Status, Task, TaskActivity
+from app.task.schema import SortOrder, TaskDeadline, TaskFilters
+from app.user.models import TenantRole, User
 from fastapi import Depends
 from sqlalchemy import Select, and_, cast, exists, func, literal, or_, select
 from sqlalchemy.orm import selectinload, with_loader_criteria
 from sqlalchemy.types import Numeric
 
-from app.executor.models import Executor
-from app.github_label.models import GithubLabel
-from app.shared.db import DbSessionDeps
-from app.task.access import task_scope
-from app.task.models import Status, Task
-from app.task.schema import SortOrder, TaskDeadline, TaskFilters
-from app.user.models import TenantRole, User
-
 
 class TaskRepository:
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
+
+    async def list_activity(self, task_id: int, user: User):
+        """Return chronological events scoped to a visible task and tenant."""
+        stmt = (
+            select(TaskActivity, User.name)
+            .join(Task, Task.id == TaskActivity.task_id)
+            .join(User, User.id == TaskActivity.actor_id)
+            .where(
+                task_scope(user),
+                Task.id == task_id,
+                TaskActivity.tenant_id == user.tenant_id,
+                User.tenant_id == user.tenant_id,
+            )
+            .order_by(TaskActivity.created_at, TaskActivity.id)
+        )
+        return (await self.db_session.execute(stmt)).all()
 
     # ---------- write ----------
 
@@ -272,7 +287,9 @@ class TaskRepository:
             stmt = stmt.where(GithubLabel.tasks.any(task_scope(user)))
         return list(await self.db_session.scalars(stmt))
 
-    async def get_by_id(self, task_id: int, user: User) -> Task | None:
+    async def get_by_id(
+        self, task_id: int, user: User, *, for_update: bool = False
+    ) -> Task | None:
         stmt = (
             select(Task)
             .where(Task.id == task_id, task_scope(user))
@@ -292,6 +309,8 @@ class TaskRepository:
                 ),
             )
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         result = await self.db_session.execute(stmt)
         return result.scalar_one_or_none()
 
