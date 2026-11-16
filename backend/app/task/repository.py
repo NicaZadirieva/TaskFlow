@@ -2,22 +2,63 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
 
-from app.executor.models import Executor
-from app.github_label.models import GithubLabel
-from app.shared.db import DbSessionDeps
-from app.task.access import task_scope
-from app.task.models import Status, Task, TaskActivity
-from app.task.schema import SortOrder, TaskDeadline, TaskFilters
-from app.user.models import TenantRole, User
 from fastapi import Depends
 from sqlalchemy import Select, and_, cast, exists, func, literal, or_, select
 from sqlalchemy.orm import selectinload, with_loader_criteria
 from sqlalchemy.types import Numeric
 
+from app.executor.models import Executor
+from app.github_label.models import GithubLabel
+from app.shared.db import DbSessionDeps
+from app.task.access import task_scope
+from app.task.models import Priority, Status, Task, TaskActivity
+from app.task.schema import SortOrder, TaskDeadline, TaskFilters
+from app.user.models import TenantRole, User
+
 
 class TaskRepository:
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
+
+    async def get_statistics(self, user: User, now: datetime):
+        """Aggregate all visible tasks, retaining historical executor costs."""
+        actuals = (
+            select(
+                Executor.task_id,
+                func.sum(Executor.hours).label("hours"),
+                func.sum(Executor.hours * func.coalesce(Executor.hourly_rate, 0)).label(
+                    "budget"
+                ),
+            )
+            .where(Executor.tenant_id == user.tenant_id)
+            .group_by(Executor.task_id)
+            .subquery()
+        )
+        unfinished = Task.status != Status.DONE
+        stmt = (
+            select(
+                func.count(Task.id)
+                .filter(
+                    unfinished, Task.priority.in_([Priority.HIGH, Priority.CRITICAL])
+                )
+                .label("urgent_tasks"),
+                func.count(Task.id)
+                .filter(unfinished, Task.due_date < now)
+                .label("overdue_tasks"),
+                func.coalesce(func.sum(Task.estimated_budget), 0).label(
+                    "estimated_budget"
+                ),
+                func.coalesce(func.sum(actuals.c.budget), 0).label("actual_budget"),
+                func.coalesce(func.sum(Task.estimated_hours), 0).label(
+                    "estimated_hours"
+                ),
+                func.coalesce(func.sum(actuals.c.hours), 0).label("actual_hours"),
+            )
+            .select_from(Task)
+            .outerjoin(actuals, actuals.c.task_id == Task.id)
+            .where(task_scope(user))
+        )
+        return (await self.db_session.execute(stmt)).mappings().one()
 
     async def list_activity(self, task_id: int, user: User):
         """Return chronological events scoped to a visible task and tenant."""
