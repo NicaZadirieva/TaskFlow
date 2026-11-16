@@ -1,9 +1,8 @@
 import logging
 
-from fastapi import APIRouter, HTTPException
-
 from app.user.current_user import CurrentUserDeps
 from app.user.schema import (
+    ChangePasswordRequest,
     CreateUserRequest,
     GetCurrentUserResponse,
     GetUsersResponse,
@@ -14,6 +13,7 @@ from app.user.schema import (
     users_response,
 )
 from app.user.service import UserServiceDeps
+from fastapi import APIRouter, HTTPException
 
 router = APIRouter(prefix="/v1/user", tags=["User"])
 logger = logging.getLogger(__name__)
@@ -82,3 +82,14 @@ async def update_user(
     service: UserServiceDeps,
 ):
     await service.update(user_id, data, current_user)
+
+
+@router.patch("/{user_id}/password", status_code=204)
+async def change_password(
+    user_id: int,
+    data: ChangePasswordRequest,
+    current_user: CurrentUserDeps,
+    service: UserServiceDeps,
+):
+    """Change a tenant user's password as an active OWNER, returning no content."""
+    await service.change_password(user_id, data.new_password, current_user)

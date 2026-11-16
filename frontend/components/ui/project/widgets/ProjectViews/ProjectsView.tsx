@@ -65,18 +65,22 @@ export function ProjectsView({
 												Бюджет: {project.budget ?? 'Не указан'}
 												{project.budget != null && ' ₽'}
 											</Typography.Text>
-											<Typography.Text>
-												<ClockCircleOutlined /> Часы работ:{' '}
-												{project.budget_hours ?? 'Не указаны'}
-												{project.budget_hours != null && ' ч'}
+											<Typography.Text className={styles.metadataRow}>
+												<span>
+													Часы работ:{' '}
+													{project.budget_hours ?? 'Не указаны'}
+													{project.budget_hours != null && ' ч'}
+												</span>
 											</Typography.Text>
-											<Typography.Text>
-												<CalendarOutlined /> Срок:{' '}
-												{project.deadline
-													? new Date(project.deadline).toLocaleDateString(
+											<Typography.Text className={styles.metadataRow}>
+												<span>
+													Срок:{' '}
+													{project.deadline
+														? new Date(project.deadline).toLocaleDateString(
 															'ru-RU'
 														)
-													: 'Не указан'}
+														: 'Не указан'}
+												</span>
 											</Typography.Text>
 										</Space>
 										<div>

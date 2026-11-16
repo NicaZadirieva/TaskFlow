@@ -23,6 +23,15 @@
 .content {
 	width: 100%;
 }
+.metadataRow {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+}
+.metadataIcon {
+	flex: 0 0 1em;
+	height: 1lh;
+}
 .back {
 	padding-left: 0;
 }
