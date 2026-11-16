@@ -99,6 +99,9 @@
 }
 
 .assigneesScrollArea {
+	flex: 0 0 120px;
+	min-height: 120px;
+	min-width: 0;
 	height: 120px;
 	overflow-y: auto;
 	overflow-x: hidden;
