@@ -1,3 +1,4 @@
+import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server/get_current_user.req';
 import { AntdRegistry } from '@ant-design/nextjs-registry';
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
@@ -21,7 +22,8 @@ export const metadata: Metadata = {
 	description: 'Таск-трекер для фрилансеров'
 };
 
-export default function RootLayout({ children }: LayoutProps<'/'>) {
+export default async function RootLayout({ children }: LayoutProps<'/'>) {
+	const currentUser = await getCurrentUserServerReq();
 	return (
 		<html
 			lang="en"
@@ -30,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
 			<body className="grid min-h-full">
 				<Providers>
 					<AntdRegistry>
-						<SideMenu>{children}</SideMenu>
+						<SideMenu role={currentUser.role}>{children}</SideMenu>
 					</AntdRegistry>
 				</Providers>
 			</body>

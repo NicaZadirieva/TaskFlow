@@ -1,4 +1,5 @@
 'use client';
+import { TenantRole } from '@/api/types/user.types';
 import './responsive.css';
 import styles from './index.module.css';
 import cn from 'classnames';
@@ -16,7 +17,13 @@ const { Text } = Typography;
 const DRAWER_WIDTH = 240;
 const MOBILE_BREAKPOINT = 576; // совпадает с sm в antd
 
-export default function SideMenu({ children }: { children: React.ReactNode }) {
+export default function SideMenu({
+	children,
+	role
+}: {
+	children: React.ReactNode;
+	role: TenantRole;
+}) {
 	const pathname = usePathname();
 	const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -26,14 +33,25 @@ export default function SideMenu({ children }: { children: React.ReactNode }) {
 
 	const closeMobile = () => setMobileOpen(false);
 
+	const navItems = useMemo(
+		() =>
+			NAV_ITEMS.map((item) => ({
+				...item,
+				children: item.children?.filter(
+					(child) =>
+						child.id !== 'settings-password' || role === TenantRole.OWNER
+				)
+			})),
+		[role]
+	);
 	const menuItems: MenuProps['items'] = useMemo(
-		() => buildMenuItems(NAV_ITEMS),
-		[]
+		() => buildMenuItems(navItems),
+		[navItems]
 	);
 
 	const { selectedKeys, openKeys } = useMemo(
-		() => buildSelection(NAV_ITEMS, pathname),
-		[pathname]
+		() => buildSelection(navItems, pathname),
+		[navItems, pathname]
 	);
 
 	const [menuState, setMenuState] = useState({ pathname, keys: openKeys });

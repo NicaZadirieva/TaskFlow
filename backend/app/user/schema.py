@@ -2,7 +2,7 @@ from collections.abc import Iterable
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 if TYPE_CHECKING:
     from app.user.models import User
@@ -85,3 +85,16 @@ def users_response(users: Iterable["User"]) -> GetUsersResponse:
             for user in users
         ]
     )
+
+
+class ChangePasswordRequest(BaseModel):
+    new_password: str = Field(min_length=6)
+    model_config = {"extra": "forbid"}
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_bytes(cls, value: str) -> str:
+        """Reject passwords exceeding bcrypt's 72-byte limit before hashing."""
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must not exceed 72 UTF-8 bytes")
+        return value
