@@ -9,6 +9,9 @@ import { useQuery } from '@tanstack/react-query';
 import TaskInKanban from '../../entities/TaskInKanban';
 import GetCurrentUserResponse from '@/api/dto/user/get_current_user/GetCurrentUserResponse';
 import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
+import { TenantRole } from '@/api/types/user.types';
+import { visibleTasks } from '@/utils/visibleTasks';
+import ClientTaskNotice from '../../entities/ClientTaskNotice';
 
 export default function TasksInKanban({
 	currentUser,
@@ -41,15 +44,18 @@ export default function TasksInKanban({
 	});
 
 	return (
-		<div className={styles.columns}>
-			{tasks.map((t) => (
-				<TaskInKanban
-					key={t.id}
-					task={t}
-					users={users}
-					currentUser={currentUser}
-				/>
-			))}
-		</div>
+		<>
+			{currentUser.role === TenantRole.CLIENT && <ClientTaskNotice />}
+			<div className={styles.columns}>
+				{visibleTasks(tasks, currentUser.role).map((t) => (
+					<TaskInKanban
+						key={t.id}
+						task={t}
+						users={users}
+						currentUser={currentUser}
+					/>
+				))}
+			</div>
+		</>
 	);
 }

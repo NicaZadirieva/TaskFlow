@@ -20,6 +20,7 @@ from app.github_label.models import GithubLabel, task_github_label
 from app.github_label.repository import GithubLabelRepo
 from app.project.models import Project
 from app.project.repository import ProjectRepository
+from app.project.routes import router as project_router
 from app.shared.db import Base, get_session
 from app.task.models import Status, Task
 from app.task.repository import TaskRepository
@@ -322,6 +323,56 @@ def test_task_list_and_count_share_the_same_scope(api, actor_id, expected):
     assert response.status_code == 200, response.json()
     assert {item["id"] for item in response.json()["items"]} == expected
     assert client.get("/v1/task/all?limit=1").json()["total"] == len(expected)
+
+
+@pytest.mark.parametrize(("actor_id", "visible"), [(2, False), (1, True), (4, True)])
+def test_backlog_visibility_is_enforced_across_api_reads(api, actor_id, visible):
+    client, actor, engine = api
+    client.app.include_router(project_router)
+    with Session(engine) as session:
+        session.get(Task, 1).status = Status.BACKLOG
+        session.commit()
+    actor["id"] = actor_id
+
+    response = client.get("/v1/task/1")
+    assert response.status_code == (200 if visible else 404)
+    tasks = client.get("/v1/task/all").json()
+    assert (1 in {task["id"] for task in tasks["items"]}) == visible
+    expected_total = {1: 5, 2: 1, 4: 1}[actor_id]
+    assert client.get("/v1/task/all?limit=1").json()["total"] == expected_total
+    backlog = client.get("/v1/task/all?status=BACKLOG").json()
+    assert {task["id"] for task in backlog["items"]} == ({1} if visible else set())
+    assert backlog["total"] == int(visible)
+    my_tasks = client.get("/v1/task/my").json()
+    assert (1 in {task["id"] for task in my_tasks["items"]}) == (actor_id == 4)
+    tags = client.get("/v1/task/filters/tags").json()
+    assert ("tag1" in {tag["name"] for tag in tags}) == visible
+    assignees = client.get("/v1/task/filters/assignees").json()
+    assert (5 in {user["user_id"] for user in assignees}) == visible
+    executors = client.get("/v1/executor/executors?only_active=false").json()
+    assert (1 in {item["task_id"] for item in executors["items"]}) == visible
+    project = client.get("/v1/project/1").json()
+    assert (1 in {task["id"] for task in project["tasks"]}) == visible
+    projects = client.get("/v1/project").json()
+    project = next(project for project in projects if project["id"] == 1)
+    assert (1 in {task["id"] for task in project["tasks"]}) == visible
+
+
+@pytest.mark.parametrize("status", ["OPEN", "IN_PROGRESS", "DONE", "BACKLOG"])
+@pytest.mark.parametrize("project_id", [None, 1, 2, 3])
+def test_client_cannot_create_tasks_in_any_status_or_project(api, status, project_id):
+    client, actor, engine = api
+    actor["id"] = 2
+    with Session(engine) as session:
+        before = session.scalar(select(func.count()).select_from(Task))
+    response = client.post(
+        "/v1/task/create",
+        json={"title": "Forbidden", "project_id": project_id, "status": status},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Task creation is forbidden"
+    with Session(engine) as session:
+        assert session.scalar(select(func.count()).select_from(Task)) == before
 
 
 def test_team_cannot_expand_scope_with_assignee_filters(api):

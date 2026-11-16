@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.executor.models import Executor
 from app.project.models import Project
 from app.shared.db import DbSessionDeps
-from app.task.models import Task
+from app.task.models import Status, Task
 from app.user.current_user import CurrentUserDeps
 from app.user.models import TenantRole, User
 
@@ -32,6 +32,7 @@ def task_scope(user: User):
     if user.role == TenantRole.CLIENT:
         return and_(
             in_tenant,
+            Task.status != Status.BACKLOG,
             exists().where(project, Project.client_id == user.id).correlate(Task),
         )
 
