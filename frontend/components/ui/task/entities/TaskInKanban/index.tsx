@@ -19,6 +19,7 @@ import { User } from '@/entities/user.interface';
 import TaskAssignee from '../../../assignees/entities/TaskAssignee';
 import AddAssigneeForm from '../../../assignees/features/AddAssigneeForm';
 import AssigneeRemoval from '../../../assignees/features/RemoveAssigneeModal';
+import ViewAssignees from '../../../assignees/entities/ViewAssignees';
 import TimeCostsEditor from '../../../assignees/features/UpdateTimeCostModal';
 import {
 	DefaultTaskNote,
@@ -210,53 +211,63 @@ export default function TaskInKanban({
 				{task.note && <TaskNote note={task.note} />}
 				{!task.note && <DefaultTaskNote />}
 				<DividerWithMargins />
-				<div className={styles.assigneesHeading}>
-					<Text type="secondary" className={styles.assigneesTitle}>
-						Исполнители
-					</Text>
-					<Space size={6} align="center">
-						<Text strong className={styles.activeCount}>
-							{activeCount}
+				{currentUser.role === TenantRole.TEAM && task.assignees.length === 0 ? (
+					<Text aria-label="Количество исполнителей">Нет исполнителей</Text>
+				) : (
+					<div className={styles.assigneesHeading}>
+						<Text type="secondary" className={styles.assigneesTitle}>
+							Исполнители
 						</Text>
-						<Text
-							className={cn(styles.removedCount, {
-								[styles.hidden]: removedCount === 0
-							})}
-						>
-							−{removedCount || 0}
-						</Text>
-						{canManageAssignees && (
-							<Button
-								type="link"
-								size="small"
-								onClick={() => setAdding(true)}
-								className={styles.addAssigneeButton}
+						<Space size={6} align="center">
+							<Text strong className={styles.activeCount}>
+								{activeCount}
+							</Text>
+							<Text
+								className={cn(styles.removedCount, {
+									[styles.hidden]: removedCount === 0
+								})}
 							>
-								<PlusOutlined className={styles.addIcon} />
-								добавить
-							</Button>
+								−{removedCount || 0}
+							</Text>
+							{canManageAssignees && (
+								<Button
+									type="link"
+									size="small"
+									onClick={() => setAdding(true)}
+									className={styles.addAssigneeButton}
+								>
+									<PlusOutlined className={styles.addIcon} />
+									добавить
+								</Button>
+							)}
+						</Space>
+					</div>
+				)}
+				{task.assignees.length > 0 && (
+					<div className={cn(styles.scrollArea, styles.assigneesScrollArea)}>
+						{currentUser.role === TenantRole.TEAM ? (
+							<ViewAssignees assignees={task.assignees} />
+						) : (
+							<Space
+								orientation="vertical"
+								size={4}
+								className={styles.assigneeList}
+							>
+								{task.assignees.map((assignee) => {
+									return (
+										<TaskAssignee
+											key={assignee.id}
+											assignee={assignee}
+											canEdit={canManageAssignees}
+											onChoose={(assignee) => setRemoving(assignee)}
+											onUndo={(assignee) => undoRemove(assignee)}
+										/>
+									);
+								})}
+							</Space>
 						)}
-					</Space>
-				</div>
-				<div className={cn(styles.scrollArea, styles.assigneesScrollArea)}>
-					<Space
-						orientation="vertical"
-						size={4}
-						className={styles.assigneeList}
-					>
-						{task.assignees.map((assignee) => {
-							return (
-								<TaskAssignee
-									key={assignee.id}
-									assignee={assignee}
-									canEdit={canManageAssignees}
-									onChoose={(assignee) => setRemoving(assignee)}
-									onUndo={(assignee) => undoRemove(assignee)}
-								/>
-							);
-						})}
-					</Space>
-				</div>
+					</div>
+				)}
 			</Card>
 			<TimeCostsEditor
 				open={showTimeEditor}

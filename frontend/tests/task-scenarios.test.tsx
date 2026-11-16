@@ -222,14 +222,22 @@ describe('task priority highlighting', () => {
 });
 
 describe('TEAM assignments', () => {
-	it('shows active and removed assignees without assignment controls', () => {
+	it('shows only zero without an executor layout when no executors exist', () => {
+		const { container } = renderBoard([task()], TenantRole.TEAM);
+		expect(screen.getByLabelText('Количество исполнителей')).toHaveTextContent('0');
+		expect(screen.queryByText('Исполнители')).not.toBeInTheDocument();
+		expect(screen.queryByText('Нет исполнителей')).not.toBeInTheDocument();
+		expect(container.querySelector('.ant-descriptions')).toBeNull();
+	});
+
+	it('shows active and removed assignees inline without editing controls', () => {
 		renderBoard(
 			[
 				task({
-					executors: [false, true].map((removed, index) => ({
+					executors: [false, false, true].map((removed, index) => ({
 						id: index + 10,
-						user_id: index + 2,
-						name: removed ? 'Removed specialist' : specialist.name,
+						user_id: index + 1,
+						name: index === 0 ? 'Current user' : removed ? 'Removed specialist' : specialist.name,
 						login: `specialist${index}`,
 						email: `specialist${index}@example.test`,
 						role_in_task: 'Backend',
@@ -245,6 +253,7 @@ describe('TEAM assignments', () => {
 		);
 		expect(screen.getByText(specialist.name)).toBeVisible();
 		expect(screen.getByText('Removed specialist')).toBeVisible();
+		expect(screen.getByText('Current user')).toBeVisible();
 		expect(
 			screen.queryByRole('button', { name: 'plus добавить' })
 		).not.toBeInTheDocument();
@@ -254,5 +263,11 @@ describe('TEAM assignments', () => {
 		expect(
 			screen.queryByRole('button', { name: 'undo' })
 		).not.toBeInTheDocument();
+		expect(screen.getAllByText('Назначен')).toHaveLength(2);
+		expect(screen.getByText('Снят с задачи')).toBeVisible();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Смотреть исполнителей' })).not.toBeInTheDocument();
+		expect(createExecutor).not.toHaveBeenCalled();
+
 	});
 });
