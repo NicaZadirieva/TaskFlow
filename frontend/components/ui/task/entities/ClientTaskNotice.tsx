@@ -13,6 +13,7 @@ export default function ClientTaskNotice({
 			type="info"
 			showIcon
 			title="Вы не можете создавать задачи"
+			style={{marginBottom: 15}}
 			description={
 				backlog
 					? 'Бэклог скрыт. Задачи со статусом BACKLOG не отображаются в списках.'
