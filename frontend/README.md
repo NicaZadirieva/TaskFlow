@@ -83,3 +83,6 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
 Password changes are restricted to active OWNER users. The settings page and menu restrict access by role; `PATCH /v1/user/{user_id}/password` accepts `{ "new_password": "..." }` and enforces OWNER access and tenant isolation in the backend. Passwords require at least 6 characters and at most 72 UTF-8 bytes.
+
+TEAM users can view task assignees in lists and Kanban. Only OWNER can add,
+remove, or restore assignees; the API enforces the same restriction.

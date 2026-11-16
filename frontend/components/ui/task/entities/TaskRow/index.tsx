@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { AddAssigneeForm } from '@/components/ui/assignees';
 import { Executor } from '@/entities/executor.interface';
 import { Task } from '@/entities/task.interface';
+import { TenantRole } from '@/api/types/user.types';
 import cn from 'classnames';
 import TaskAssignee from '../../../assignees/entities/TaskAssignee';
 import AssigneeRemoval from '../../../assignees/features/RemoveAssigneeModal';
@@ -43,6 +44,7 @@ export default function TaskRow({
 	users: User[];
 	currentUser: GetCurrentUserResponse;
 }) {
+	const canManageAssignees = currentUser.role === TenantRole.OWNER;
 	const [showTimeEditor, setShowTimeEditor] = useState<boolean>(false);
 	const showTimeCostsEditor = () => setShowTimeEditor(true);
 	const hideTimeCostsEditor = () => setShowTimeEditor(false);
@@ -224,15 +226,17 @@ export default function TaskRow({
 							>
 								−{removedCount || 0}
 							</Text>
-							<Button
-								type="link"
-								size="small"
-								onClick={() => setAdding(true)}
-								className={styles.addAssigneeButton}
-							>
-								<PlusOutlined className={styles.addIcon} />
-								добавить
-							</Button>
+							{canManageAssignees && (
+								<Button
+									type="link"
+									size="small"
+									onClick={() => setAdding(true)}
+									className={styles.addAssigneeButton}
+								>
+									<PlusOutlined className={styles.addIcon} />
+									добавить
+								</Button>
+							)}
 						</Space>
 					</div>
 					<div className={cn(styles.scrollArea, styles.assigneesScrollArea)}>
@@ -246,6 +250,7 @@ export default function TaskRow({
 									<TaskAssignee
 										key={assignee.id}
 										assignee={assignee}
+										canEdit={canManageAssignees}
 										onChoose={(assignee) => setRemoving(assignee)}
 										onUndo={(assignee) => undoRemove(assignee)}
 									/>
@@ -271,14 +276,16 @@ export default function TaskRow({
 					imageUrls={task.task_images}
 				/>
 			)}
-			<AddAssigneeForm
-				projectId={task.project_id}
-				isOpen={adding}
-				onClose={() => setAdding(false)}
-				save={addAssignee}
-			/>
+			{canManageAssignees && (
+				<AddAssigneeForm
+					projectId={task.project_id}
+					isOpen={adding}
+					onClose={() => setAdding(false)}
+					save={addAssignee}
+				/>
+			)}
 
-			{removing && (
+			{canManageAssignees && removing && (
 				<AssigneeRemoval
 					assignee={removing}
 					onClose={() => setRemoving(null)}

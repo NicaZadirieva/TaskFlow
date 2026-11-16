@@ -220,3 +220,39 @@ describe('task priority highlighting', () => {
 		expect(screen.getByText(label, { exact: true })).toBeVisible();
 	});
 });
+
+describe('TEAM assignments', () => {
+	it('shows active and removed assignees without assignment controls', () => {
+		renderBoard(
+			[
+				task({
+					executors: [false, true].map((removed, index) => ({
+						id: index + 10,
+						user_id: index + 2,
+						name: removed ? 'Removed specialist' : specialist.name,
+						login: `specialist${index}`,
+						email: `specialist${index}@example.test`,
+						role_in_task: 'Backend',
+						hours: 2,
+						planned: 5,
+						hourly_rate: 1500,
+						is_active: true,
+						removed
+					}))
+				})
+			],
+			TenantRole.TEAM
+		);
+		expect(screen.getByText(specialist.name)).toBeVisible();
+		expect(screen.getByText('Removed specialist')).toBeVisible();
+		expect(
+			screen.queryByRole('button', { name: 'plus добавить' })
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole('button', { name: 'delete' })
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole('button', { name: 'undo' })
+		).not.toBeInTheDocument();
+	});
+});

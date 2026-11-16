@@ -10,9 +10,11 @@ import styles from './index.module.css';
 export default function TaskAssignee({
 	assignee,
 	onChoose,
-	onUndo
+	onUndo,
+	canEdit = true
 }: {
 	assignee: Executor;
+	canEdit?: boolean;
 	onChoose: (assignee: Executor) => void;
 	onUndo: (assignee: Executor) => void;
 }) {
@@ -58,31 +60,33 @@ export default function TaskAssignee({
 				/ {assignee.planned} ч
 			</span>
 
-			<Space
-				size={2}
-				className={cn(styles['assignee-actions'], styles.actions)}
-			>
-				{removed ? (
-					<Tooltip title="Восстановить">
-						<Button
-							type="text"
-							size="small"
-							icon={<UndoOutlined />}
-							onClick={() => onUndo(assignee)}
-						/>
-					</Tooltip>
-				) : (
-					<Tooltip title="Удалить">
-						<Button
-							type="text"
-							size="small"
-							danger
-							icon={<DeleteOutlined />}
-							onClick={() => onChoose(assignee)}
-						/>
-					</Tooltip>
-				)}
-			</Space>
+			{canEdit && (
+				<Space
+					size={2}
+					className={cn(styles['assignee-actions'], styles.actions)}
+				>
+					{removed ? (
+						<Tooltip title="Восстановить">
+							<Button
+								type="text"
+								size="small"
+								icon={<UndoOutlined />}
+								onClick={() => onUndo(assignee)}
+							/>
+						</Tooltip>
+					) : (
+						<Tooltip title="Удалить">
+							<Button
+								type="text"
+								size="small"
+								danger
+								icon={<DeleteOutlined />}
+								onClick={() => onChoose(assignee)}
+							/>
+						</Tooltip>
+					)}
+				</Space>
+			)}
 		</div>
 	);
 }
