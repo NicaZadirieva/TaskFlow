@@ -119,20 +119,12 @@ export default function TaskCreator({
 			} else {
 				router.push('/tasks');
 			}
-		},
-
-		onError: (err) => {
-			console.error(err);
-			message.error('Не удалось создать задачу');
 		}
 	});
 
 	const saveTask = useCallback(
 		(patch: TaskWithoutCreatedBy | NewTask) =>
-			saveTaskMutation
-				.mutateAsync(patch)
-				.then(() => undefined)
-				.catch(() => undefined),
+			saveTaskMutation.mutateAsync(patch).then(() => undefined),
 		[saveTaskMutation]
 	);
 

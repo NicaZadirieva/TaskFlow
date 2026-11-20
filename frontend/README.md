@@ -13,6 +13,14 @@ hosts. Server requests use the backend URL directly and must forward cookies
 from the incoming request explicitly. Backend 401 and 403 responses pass through
 the API proxy without redirects to the login page.
 
+## Task save errors
+
+Task creation and editing keep form values after a failed save and show a persistent
+Russian message with a Retry button («Повторить»). Retry validates and submits the
+current values; duplicate submissions are blocked while saving. Authentication,
+permission, missing task, version conflict, and validation errors have specific
+messages. For a version conflict, refresh the page before saving again.
+
 ## Project hourly payment settings
 
 Project owners can configure hourly payment below the project task list. Budget

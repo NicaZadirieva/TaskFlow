@@ -35,8 +35,7 @@ export default function TaskEditor({
 	const [saving, setSaving] = useState(false);
 	const saveTask = async (updated: Task) => {
 		if (version == null) {
-			message.error('Не удалось определить версию задачи');
-			return;
+			throw new Error('Не удалось определить версию задачи');
 		}
 		setSaving(true);
 		try {
@@ -44,10 +43,6 @@ export default function TaskEditor({
 			setVersion(nextVersion);
 			message.success('Задача сохранена');
 			router.refresh();
-		} catch (error) {
-			message.error(
-				error instanceof Error ? error.message : 'Не удалось сохранить задачу'
-			);
 		} finally {
 			setSaving(false);
 		}
@@ -172,14 +167,28 @@ export default function TaskEditor({
 	return (
 		<>
 			<TaskHeader {...editedTask} />
-			<Descriptions items={[
-				{ key: 'id', label: 'ID задачи', children: task.id },
-				{ key: 'project', label: 'ID проекта', children: task.project_id ?? 'Без проекта' },
-				{ key: 'author', label: 'ID автора', children: task.created_by },
-				{ key: 'created', label: 'Создана', children: task.created_at.toLocaleString('ru-RU') },
-				{ key: 'updated', label: 'Обновлена', children: task.updated_at?.toLocaleString('ru-RU') ?? '—' },
-				{ key: 'version', label: 'Версия', children: version }
-			]} />
+			<Descriptions
+				items={[
+					{ key: 'id', label: 'ID задачи', children: task.id },
+					{
+						key: 'project',
+						label: 'ID проекта',
+						children: task.project_id ?? 'Без проекта'
+					},
+					{ key: 'author', label: 'ID автора', children: task.created_by },
+					{
+						key: 'created',
+						label: 'Создана',
+						children: task.created_at.toLocaleString('ru-RU')
+					},
+					{
+						key: 'updated',
+						label: 'Обновлена',
+						children: task.updated_at?.toLocaleString('ru-RU') ?? '—'
+					},
+					{ key: 'version', label: 'Версия', children: version }
+				]}
+			/>
 			<div className={styles.grid}>
 				<EditTaskForm
 					task={editedTask}
@@ -236,7 +245,16 @@ export default function TaskEditor({
 					{editedTask.note && <TaskNote note={editedTask.note} />}
 				</div>
 			</div>
-			<TaskActivity taskId={task.id} version={version} assignments={JSON.stringify(editedTask.assignees.map(({ user_id, removed }) => ({ user_id, removed })))} />
+			<TaskActivity
+				taskId={task.id}
+				version={version}
+				assignments={JSON.stringify(
+					editedTask.assignees.map(({ user_id, removed }) => ({
+						user_id,
+						removed
+					}))
+				)}
+			/>
 			<AddAssigneeForm
 				projectId={task.project_id}
 				isOpen={adding}
