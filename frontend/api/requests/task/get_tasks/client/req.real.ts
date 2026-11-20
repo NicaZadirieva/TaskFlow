@@ -2,11 +2,12 @@ import type TasksOut from '@/api/dto/task/get_tasks/TasksOut';
 import RequestError from '@/api/utils/error';
 import getBackendUrl from '@/utils/getBackendUrl';
 import parseErrorMessage from '@/utils/parseErrorMessage';
+import { toTaskApiSearch } from '../toTaskApiSearch';
 
 export async function getTasksClientReal(
 	search?: URLSearchParams
 ): Promise<TasksOut> {
-	const qs = search?.toString();
+	const qs = toTaskApiSearch(search).toString();
 	const url = `${getBackendUrl()}/task/all${qs ? `?${qs}` : ''}`;
 
 	let res: Response;

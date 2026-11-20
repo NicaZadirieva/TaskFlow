@@ -29,6 +29,15 @@ changing rates for active assignees after a project has started.
 
 ## Tests
 
+The `/tasks` page supports “Доска / Список”. The `view=list` URL parameter
+selects the list; the default is the board. Switching views preserves filters,
+sorting and pagination. Filters cover priority, status, tags, assignees and
+deadlines; sorting supports creation date, due date and priority in both
+directions. “Сбросить фильтры” restores defaults while keeping the selected view.
+Both views hide BACKLOG tasks for CLIENT users. Page query names are mapped to
+the backend's `tag_ids`, `user_ids`, `sort_by` and `sort_order` parameters by
+the shared task request serializer.
+
 Run `npm ci`, then `npm test` to run the API regression tests and UI component
 tests. Use `npm run test:ui` for a single UI run or `npm run test:ui:watch` while
 editing. No backend, credentials, or browser installation is needed.

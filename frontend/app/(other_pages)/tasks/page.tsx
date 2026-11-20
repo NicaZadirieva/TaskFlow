@@ -5,7 +5,8 @@ import {
 	DeadlineFilter,
 	PriorityTaskFilter,
 	StatusTaskFilter,
-	TasksInKanban
+	TasksInKanban,
+	TasksInRow
 } from '@/components/ui/task';
 import AssigneesFilter from '@/components/ui/task/entities/filters/AssigneesFilter';
 import TagsFilter from '@/components/ui/task/entities/filters/TagsFilter';
@@ -18,6 +19,7 @@ import { toURLSearchParams } from '@/lib/toUrlSearchParams';
 import styles from './page.module.css';
 import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server/get_current_user.req';
 import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
+import TaskListControls from '@/components/ui/task/features/TaskListControls/TaskListControls';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -46,10 +48,12 @@ export default async function ListAllTasksPage({
 	}
 	const mappedTasks = tasks.items.map(fromTaskOut);
 	const currentUser = await getCurrentUserServerReq();
+	const TasksView = sp.get('view') === 'list' ? TasksInRow : TasksInKanban;
 
 	return (
 		<div className={styles.page}>
 			<Suspense fallback={null}>
+				<TaskListControls />
 				<div className={styles.filters}>
 					<PriorityTaskFilter />
 					<StatusTaskFilter role={currentUser.role} />
@@ -59,11 +63,11 @@ export default async function ListAllTasksPage({
 				</div>
 			</Suspense>
 
-			<TasksInKanban
+			<TasksView
 				currentUser={currentUser}
 				initialTasks={mappedTasks}
 				initialUsers={userData.users}
-				search={sp.toString()}
+				search={filtersToSearchParams(filters).toString()}
 			/>
 		</div>
 	);

@@ -9,6 +9,10 @@ import getTasksClientReq from '@/api/requests/task/get_tasks/client/req';
 import getClientUsersReq from '@/api/requests/user/get_users/client/get_users.req';
 import GetCurrentUserResponse from '@/api/dto/user/get_current_user/GetCurrentUserResponse';
 import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
+import { visibleTasks } from '@/utils/visibleTasks';
+import { TenantRole } from '@/api/types/user.types';
+import ClientTaskNotice from '../../entities/ClientTaskNotice';
+import { Empty } from 'antd';
 
 export default function TasksInRow({
 	currentUser,
@@ -40,8 +44,12 @@ export default function TasksInRow({
 	});
 	return (
 		<>
+			{currentUser.role === TenantRole.CLIENT && <ClientTaskNotice />}
+			{visibleTasks(tasks, currentUser.role).length === 0 && (
+				<Empty description="Задачи не найдены. Попробуйте изменить фильтры." />
+			)}
 			<div className={styles.taskList}>
-				{tasks.map((t) => (
+				{visibleTasks(tasks, currentUser.role).map((t) => (
 					<TaskRow
 						key={t.id}
 						task={t}

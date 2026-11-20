@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { ConfigProvider } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TasksInKanban from '@/components/ui/task/widgets/TasksInKanban';
+import TasksInRow from '@/components/ui/task/widgets/TasksInRow';
 import StatusTaskFilter from '@/components/ui/task/entities/filters/StatusTaskFilter';
 import getTasks from '@/api/requests/task/get_tasks/client/req';
 import getUsers from '@/api/requests/user/get_users/client/get_users.req';
@@ -55,7 +56,8 @@ function task(overrides: Partial<TaskOut> = {}): TaskOut {
 	};
 }
 
-function renderBoard(items: TaskOut[], role = TenantRole.CLIENT) {
+function renderBoard(items: TaskOut[], role = TenantRole.CLIENT, list = false) {
+	const TasksView = list ? TasksInRow : TasksInKanban;
 	const client = new QueryClient({
 		defaultOptions: {
 			queries: { retry: false, staleTime: Infinity },
@@ -72,7 +74,7 @@ function renderBoard(items: TaskOut[], role = TenantRole.CLIENT) {
 		<QueryClientProvider client={client}>
 			<ConfigProvider virtual={false}>
 				<StatusTaskFilter role={role} />
-				<TasksInKanban
+				<TasksView
 					currentUser={{ user_id: 1, tenant_id: 1, role }}
 					initialTasks={items.map(fromTaskOut)}
 					initialUsers={[specialist]}
@@ -90,6 +92,21 @@ beforeEach(() => {
 });
 
 describe('task visibility by role', () => {
+	it.each([TenantRole.CLIENT, TenantRole.OWNER, TenantRole.TEAM])(
+		'preserves role visibility in list view for %s',
+		(role) => {
+			renderBoard([
+				task({ title: 'Открытая задача', status: 'OPEN' }),
+				task({ id: 2, title: 'Задача бэклога', status: 'BACKLOG' })
+			], role, true);
+			expect(screen.getByText('Открытая задача')).toBeVisible();
+			if (role === TenantRole.CLIENT) {
+				expect(screen.queryByText('Задача бэклога')).not.toBeInTheDocument();
+			} else {
+				expect(screen.getByText('Задача бэклога')).toBeVisible();
+			}
+		}
+	);
 	it.each([TenantRole.CLIENT, TenantRole.OWNER, TenantRole.TEAM])(
 		'shows the permitted statuses and filter options for %s',
 		async (role) => {
