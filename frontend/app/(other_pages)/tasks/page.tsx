@@ -53,7 +53,7 @@ export default async function ListAllTasksPage({
 	return (
 		<div className={styles.page}>
 			<Suspense fallback={null}>
-				<TaskListControls />
+				<TaskListControls total={tasks.total} />
 				<div className={styles.filters}>
 					<PriorityTaskFilter />
 					<StatusTaskFilter role={currentUser.role} />

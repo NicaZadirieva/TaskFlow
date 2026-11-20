@@ -26,6 +26,7 @@ export function useTaskFilters() {
 
 			// сброс пагинации, если меняем что-то кроме offset/limit
 			const touchedFilter =
+				patch.q !== undefined ||
 				patch.tag_ids !== undefined ||
 				patch.user_ids !== undefined ||
 				patch.priority !== undefined ||

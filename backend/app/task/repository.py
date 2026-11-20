@@ -148,6 +148,15 @@ class TaskRepository:
         f: TaskFilters,
         user_ids: list[int] | None = None,
     ) -> Select:
+        if f.q.strip():
+            query = f.q.strip()
+            stmt = stmt.where(
+                or_(
+                    Task.title.icontains(query, autoescape=True),
+                    Task.description.icontains(query, autoescape=True),
+                )
+            )
+
         if f.priority:
             stmt = stmt.where(Task.priority.in_(f.priority))
 
@@ -177,7 +186,7 @@ class TaskRepository:
     def _apply_sort_and_pagination(stmt: Select, f: TaskFilters) -> Select:
         sort_col = getattr(Task, f.sort_by.value)
         order = sort_col.desc() if f.sort_order == SortOrder.desc else sort_col.asc()
-        return stmt.order_by(order).limit(f.limit).offset(f.offset)
+        return stmt.order_by(order, Task.id.asc()).limit(f.limit).offset(f.offset)
 
     # ---------- executors aggregation ----------
 

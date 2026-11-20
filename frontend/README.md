@@ -99,3 +99,14 @@ remove, or restore assignees; the API enforces the same restriction.
 
 For TEAM, unassigned tasks display only 0 without an executor layout. The
 read-only list includes every returned assignment, including the current user.
+
+## Task search and pagination
+
+The task search field matches a case-insensitive substring in the title or
+description. Press Enter or the search button to apply it; clearing the field
+removes the search. Search is saved as `q` in the URL and combines with all
+existing filters and sorting. A new search resets the offset to zero.
+Pagination uses `limit` and `offset`, preserves the query and selected view,
+and counts only matching accessible tasks. Changing the page size starts at
+the first page. Both `/v1/task/all` and `/v1/task/my` accept `q`; `%` and `_`
+are treated as literal characters.

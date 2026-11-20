@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import TaskListControls from '@/components/ui/task/features/TaskListControls/TaskListControls';
+import { parseFilters, filtersToSearchParams } from '@/lib/taskFiltersUrl';
 import { toTaskApiSearch } from '@/api/requests/task/get_tasks/toTaskApiSearch';
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), search: '' }));
@@ -52,4 +53,43 @@ it('maps repeated filters and sorting to the backend contract', () => {
 	expect(params.get('status')).toBe('OPEN');
 	expect(params.has('view')).toBe(false);
 	expect(params.has('sortBy')).toBe(false);
+});
+
+it('searches from the first page while preserving filters and view', async () => {
+	navigation.search += '&view=list';
+	render(<TaskListControls total={250} />);
+	await userEvent.type(screen.getByRole('searchbox', { name: 'Поиск задач' }), '  релиз{Enter}');
+	const params = new URL(navigation.push.mock.calls[0][0], 'http://localhost').searchParams;
+	expect(params.get('q')).toBe('релиз');
+	expect(params.has('offset')).toBe(false);
+	expect(params.get('priority')).toBe('high');
+	expect(params.get('view')).toBe('list');
+});
+
+it('keeps search and filters when changing pages', async () => {
+	navigation.search = 'q=release&priority=high&limit=10&view=list';
+	render(<TaskListControls total={25} />);
+	await userEvent.click(screen.getByTitle('2'));
+	const params = new URL(navigation.push.mock.calls[0][0], 'http://localhost').searchParams;
+	expect(params.get('offset')).toBe('10');
+	expect(params.get('limit')).toBe('10');
+	expect(params.get('q')).toBe('release');
+	expect(params.get('view')).toBe('list');
+});
+
+it('clears search and resets pagination without losing filters', async () => {
+	navigation.search = 'q=release&priority=high&offset=100';
+	render(<TaskListControls total={250} />);
+	await userEvent.click(screen.getByRole('button', { name: 'close-circle' }));
+	const params = new URL(navigation.push.mock.calls[0][0], 'http://localhost').searchParams;
+	expect(params.has('q')).toBe(false);
+	expect(params.has('offset')).toBe(false);
+	expect(params.get('priority')).toBe('high');
+});
+
+it('round trips search and bounds page size to the API limits', () => {
+	const filters = parseFilters(new URLSearchParams('q=  релиз  &limit=0'));
+	expect(filters.limit).toBe(100);
+	expect(filtersToSearchParams(filters).get('q')).toBe('релиз');
+	expect(parseFilters(new URLSearchParams('limit=900')).limit).toBe(500);
 });

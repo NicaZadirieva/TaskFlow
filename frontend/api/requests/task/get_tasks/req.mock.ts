@@ -270,13 +270,21 @@ const TASKS: TaskOut[] = [
 // ---------- экспорт ----------
 
 export default async function getTasksReqMock(
-	_search?: URLSearchParams
+	search?: URLSearchParams
 ): Promise<TasksOut> {
+	const query = search?.get('q')?.trim().toLocaleLowerCase() ?? '';
+	const matches = TASKS.filter((task) =>
+		[task.title, task.description].some((value) =>
+			value?.toLocaleLowerCase().includes(query)
+		)
+	);
+	const limit = Math.min(500, Math.max(1, Number(search?.get('limit')) || 100));
+	const offset = Math.max(0, Number(search?.get('offset')) || 0);
 	return {
-		items: TASKS,
-		total: TASKS.length,
-		limit: 100,
-		offset: 0,
+		items: matches.slice(offset, offset + limit),
+		total: matches.length,
+		limit,
+		offset,
 		all_tags: TAGS,
 		all_executors: ALL_EXECUTORS
 	};

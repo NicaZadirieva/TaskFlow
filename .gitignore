@@ -264,3 +264,9 @@ Thumbs.db
 
 # Storybook build
 *.storybook.log
+
+# Keep task filter source modules in version control.
+!frontend/lib/
+frontend/lib/*
+!frontend/lib/taskFilters.ts
+!frontend/lib/taskFiltersUrl.ts

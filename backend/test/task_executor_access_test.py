@@ -792,3 +792,53 @@ def test_failed_estimation_rejects_forbidden_access(api, actor_id, task_id, stat
     assert client.post(f"/v1/task/{task_id}/estimation-failed").status_code == status
     with Session(engine) as session:
         assert session.get(Task, task_id).estimation_failed is False
+
+
+@pytest.mark.parametrize("endpoint", ["all", "my"])
+def test_task_search_pagination_and_scope(api, endpoint):
+    client, actor, engine = api
+    with Session(engine) as session:
+        for task in session.scalars(select(Task)):
+            task.title = "Other"
+            task.description = None
+        session.get(Task, 1).title = "Release checklist"
+        session.get(Task, 2).description = "Prepare RELEASE notes"
+        session.get(Task, 4).title = "Release in another tenant"
+        for task_id in [1, 2]:
+            session.add(
+                Executor(
+                    user_id=1,
+                    task_id=task_id,
+                    tenant_id=1,
+                    role_in_task="executor",
+                    is_active=True,
+                    removed=False,
+                )
+            )
+        session.commit()
+    response = client.get(f"/v1/task/{endpoint}", params={"q": " release ", "limit": 1})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 2
+    assert len(data["items"]) == 1
+    first_id = data["items"][0]["id"]
+    second = client.get(
+        f"/v1/task/{endpoint}", params={"q": "release", "limit": 1, "offset": 1}
+    ).json()
+    assert second["total"] == 2
+    assert {first_id, second["items"][0]["id"]} == {1, 2}
+    actor["id"] = 4
+    scoped = client.get(f"/v1/task/{endpoint}", params={"q": "release"}).json()
+    assert scoped["total"] == 1
+    assert scoped["items"][0]["id"] == 1
+
+
+@pytest.mark.parametrize("query", ["%", "_", "/"])
+def test_task_search_treats_wildcards_literally(api, query):
+    client, _, engine = api
+    with Session(engine) as session:
+        session.get(Task, 1).title = f"Literal {query} character"
+        session.commit()
+    data = client.get("/v1/task/all", params={"q": query}).json()
+    assert data["total"] == 1
+    assert data["items"][0]["id"] == 1

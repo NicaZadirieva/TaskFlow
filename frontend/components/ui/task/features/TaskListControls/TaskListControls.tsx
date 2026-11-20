@@ -1,18 +1,39 @@
 'use client';
 
-import { Button, Segmented, Select, Space } from 'antd';
+import { Button, Input, Pagination, Segmented, Select, Space } from 'antd';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTaskFilters } from '@/hooks/useTaskFilters';
 import { DEFAULT_FILTERS, TaskSortBy, TaskSortOrder } from '@/lib/taskFilters';
 
-/** Controls the task presentation and URL-backed sorting without losing filters. */
-export default function TaskListControls() {
+/** Controls URL-backed search, pagination, sorting and task presentation. */
+export default function TaskListControls({ total = 0 }: { total?: number }) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 	const { filters, setFilters } = useTaskFilters();
 	return (
 		<Space wrap>
+			<Input.Search
+				key={filters.q}
+				aria-label="Поиск задач"
+				placeholder="Название или описание"
+				defaultValue={filters.q}
+				allowClear
+				onSearch={(q) => setFilters({ q: q.trim() })}
+			/>
+			<Pagination
+				current={Math.floor(filters.offset / filters.limit) + 1}
+				pageSize={filters.limit}
+				total={total}
+				showSizeChanger
+				pageSizeOptions={[10, 20, 50, 100]}
+				onChange={(page, limit) =>
+					setFilters({
+						limit,
+						offset: limit === filters.limit ? (page - 1) * limit : 0
+					})
+				}
+			/>
 			<Segmented
 				aria-label="Вид задач"
 				value={searchParams.get('view') === 'list' ? 'list' : 'board'}
