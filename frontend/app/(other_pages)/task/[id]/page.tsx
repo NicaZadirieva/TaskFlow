@@ -3,6 +3,7 @@ import { TaskEditor } from '@/components/ui/task';
 import { notFound } from 'next/navigation';
 import RequestError from '@/api/utils/error';
 
+import FailedEstimation from '@/components/ui/task/features/FailedEstimation/FailedEstimation';
 import TaskPageParams from './TaskPageParams';
 import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
 import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server/get_current_user.req';
@@ -60,6 +61,7 @@ export default async function TaskPage({ params }: TaskPageParams) {
 					options={projects.map(({ id, name }) => ({ value: id, label: name }))}
 				/>
 			)}
+			<FailedEstimation key={mapped.id} taskId={mapped.id} failed={mapped.estimation_failed} role={user.role} />
 			<TaskEditor
 				key={`${mapped.id}-${mapped.version}`}
 				task={mapped}

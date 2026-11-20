@@ -764,3 +764,31 @@ def test_task_detail_inactive_user(api):
         session.get(User, 1).is_active = False
         session.commit()
     assert client.get("/v1/task/1").status_code == 403
+
+
+@pytest.mark.parametrize("actor_id", [1, 4])
+def test_failed_estimation_persists_and_is_idempotent(api, actor_id):
+    client, actor, _ = api
+    actor["id"] = actor_id
+    before = client.get("/v1/task/1").json()
+    assert before["estimation_failed"] is False
+    for _ in range(2):
+        assert client.post("/v1/task/1/estimation-failed").status_code == 204
+    after = client.get("/v1/task/1").json()
+    assert after["estimation_failed"] is True
+    assert after["version"] == before["version"] + 1
+    history = client.get("/v1/task/1/activity").json()
+    events = [event for event in history if event["kind"] == "estimation_failed"]
+    assert len(events) == 1
+    assert events[0]["actor_id"] == actor_id
+
+
+@pytest.mark.parametrize(
+    "actor_id,task_id,status", [(2, 1, 403), (1, 4, 404), (4, 4, 404), (6, 1, 404)]
+)
+def test_failed_estimation_rejects_forbidden_access(api, actor_id, task_id, status):
+    client, actor, engine = api
+    actor["id"] = actor_id
+    assert client.post(f"/v1/task/{task_id}/estimation-failed").status_code == status
+    with Session(engine) as session:
+        assert session.get(Task, task_id).estimation_failed is False

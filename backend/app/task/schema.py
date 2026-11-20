@@ -221,6 +221,7 @@ class ExecutorShortOut(BaseModel):
 
 
 class TaskOut(BaseModel):
+    estimation_failed: bool = False
     model_config = ConfigDict(from_attributes=True)
 
     id: int

@@ -4,12 +4,13 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from fastapi import HTTPException
+from sqlalchemy.dialects import postgresql
+
 from app.task.models import TaskActivity
 from app.task.repository import TaskRepository
 from app.task.service import TaskService
 from app.user.models import TenantRole
-from fastapi import HTTPException
-from sqlalchemy.dialects import postgresql
 
 
 def service(role=TenantRole.OWNER):
@@ -109,3 +110,58 @@ def test_assignment_event_is_staged_with_actor_role_and_reason(kind, reason):
     )
     assert event.details == {"user_id": 9, "role": "QA", "reason": reason}
     repo.db_session.commit.assert_not_called()
+
+
+@pytest.mark.parametrize("role", [TenantRole.OWNER, TenantRole.TEAM])
+def test_failed_estimation_records_event_once(role):
+    svc, repo, user = service(role)
+    task = SimpleNamespace(id=1, estimation_failed=False)
+    repo.get_by_id.return_value = task
+    repo.save = AsyncMock()
+    asyncio.run(svc.mark_estimation_failed(1, user))
+    assert task.estimation_failed is True
+    event = repo.db_session.add.call_args.args[0]
+    assert (event.task_id, event.tenant_id, event.actor_id, event.kind) == (
+        1,
+        3,
+        7,
+        "estimation_failed",
+    )
+    assert event.details == {}
+    repo.get_by_id.assert_awaited_with(1, user, for_update=True)
+    repo.save.assert_awaited_once_with(task, commit=False)
+    repo.db_session.commit.assert_awaited_once()
+    asyncio.run(svc.mark_estimation_failed(1, user))
+    repo.db_session.add.assert_called_once()
+    repo.db_session.commit.assert_awaited_once()
+
+
+def test_client_cannot_mark_failed_estimation():
+    svc, repo, user = service(TenantRole.CLIENT)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(svc.mark_estimation_failed(1, user))
+    assert error.value.status_code == 403
+    repo.get_by_id.assert_not_awaited()
+    repo.db_session.add.assert_not_called()
+
+
+def test_failed_estimation_requires_accessible_task():
+    svc, repo, user = service(TenantRole.TEAM)
+    repo.get_by_id.return_value = None
+    repo.db_session.rollback = AsyncMock()
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(svc.mark_estimation_failed(1, user))
+    assert error.value.status_code == 404
+    repo.db_session.add.assert_not_called()
+    repo.db_session.commit.assert_not_awaited()
+
+
+def test_failed_estimation_rolls_back_on_error():
+    svc, repo, user = service()
+    repo.get_by_id.return_value = SimpleNamespace(id=1, estimation_failed=False)
+    repo.save = AsyncMock(side_effect=RuntimeError("storage failure"))
+    repo.db_session.rollback = AsyncMock()
+    with pytest.raises(RuntimeError):
+        asyncio.run(svc.mark_estimation_failed(1, user))
+    repo.db_session.rollback.assert_awaited_once()
+    repo.db_session.commit.assert_not_awaited()

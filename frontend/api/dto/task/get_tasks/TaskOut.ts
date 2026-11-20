@@ -11,6 +11,7 @@ type ISODateTimeString = string;
 
 export interface TaskOut {
 	id: number;
+	estimation_failed?: boolean;
 	version?: number;
 	tenant_id: number;
 	project_id?: number | null;

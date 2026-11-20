@@ -8,6 +8,7 @@ export type Priority = 'low' | 'high' | 'medium' | 'critical';
 
 export interface Task {
 	id: number;
+	estimation_failed?: boolean;
 	project_id?: number;
 	title: string;
 	status: Status;

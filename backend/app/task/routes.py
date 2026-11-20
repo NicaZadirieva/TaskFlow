@@ -161,3 +161,11 @@ async def add_task_comment(
 ) -> None:
     """Add a comment on an accessible task."""
     await service.add_comment(task_id, user, dto.text)
+
+
+@router.post("/{task_id}/estimation-failed", status_code=204)
+async def mark_estimation_failed(
+    task_id: int, user: ActiveUserDeps, service: TaskServiceDeps
+) -> None:
+    """Flag an incorrect estimate for an accessible task (OWNER/TEAM only)."""
+    await service.mark_estimation_failed(task_id, user)
