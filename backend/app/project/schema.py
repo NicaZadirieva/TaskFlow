@@ -20,6 +20,7 @@ class ProjectOut(BaseModel):
     deadline: datetime | None
     tasks: list[ProjectTaskOut]
     progress: int
+    preliminary_estimate: Decimal
 
 
 class CreateProjectRequest(BaseModel):

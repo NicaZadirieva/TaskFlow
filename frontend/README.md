@@ -110,3 +110,14 @@ Pagination uses `limit` and `offset`, preserves the query and selected view,
 and counts only matching accessible tasks. Changing the page size starts at
 the first page. Both `/v1/task/all` and `/v1/task/my` accept `q`; `%` and `_`
 are treated as literal characters.
+
+## Preliminary project estimate
+
+`GET /v1/project` and `GET /v1/project/{id}` return `preliminary_estimate`
+as a decimal string. The backend sums each accessible task's executor planned
+hours multiplied by its saved hourly rate, including historical assignments.
+Missing hours or rates contribute zero; tasks without assignments contribute
+zero. Manually entered task budgets and actual hours do not affect this estimate.
+Tenant and role visibility apply before aggregation, so TEAM and CLIENT totals
+can differ from OWNER totals. Project cards and details display this value as
+«Предварительная оценка»; it is not a final invoice.

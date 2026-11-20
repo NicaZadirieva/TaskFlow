@@ -8,6 +8,7 @@ const projects: ProjectSummary[] = [
 		budget_hours: 120,
 		deadline: null,
 		progress: 50,
+		preliminary_estimate: '160000.00',
 		tasks: [
 			{ id: 1, title: 'Добавить экспорт отчёта в CSV', status: 'DONE' },
 			{ id: 2, title: 'Рефакторинг модуля авторизации', status: 'IN_PROGRESS' }

@@ -48,6 +48,17 @@ export function ProjectTasksView({
 				</Button>
 			)}
 			{!canCreate && <ClientTaskNotice />}
+			<Card title="Предварительная оценка">
+				<Typography.Paragraph>
+					{Number(project.preliminary_estimate).toLocaleString('ru-RU')} ₽
+				</Typography.Paragraph>
+				<Typography.Text type="secondary">
+					Сумма плановых часов × ставка исполнителя по доступным задачам,
+					включая историю назначений. Назначения без ставки или плановых
+					часов не увеличивают сумму. Это предварительная оценка, не итоговый
+					счёт.
+				</Typography.Text>
+			</Card>
 			<Card>
 				<ProjectTaskList tasks={project.tasks} />
 			</Card>

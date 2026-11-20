@@ -62,6 +62,10 @@ export function ProjectsView({
 									>
 										<Space orientation="vertical" size={4}>
 											<Typography.Text>
+												Предварительная оценка:{' '}
+												{Number(project.preliminary_estimate).toLocaleString('ru-RU')} ₽
+											</Typography.Text>
+											<Typography.Text>
 												Бюджет: {project.budget ?? 'Не указан'}
 												{project.budget != null && ' ₽'}
 											</Typography.Text>
