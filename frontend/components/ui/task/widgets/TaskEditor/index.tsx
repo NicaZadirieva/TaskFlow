@@ -268,6 +268,7 @@ export default function TaskEditor({
 				</div>
 			</div>
 			<TaskActivity
+				className={styles['task-activity__card']}
 				taskId={task.id}
 				onHoursCorrected={(userId, delta) =>
 					updateEditedTask((current) => ({

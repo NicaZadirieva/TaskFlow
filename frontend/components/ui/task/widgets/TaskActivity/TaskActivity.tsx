@@ -22,6 +22,7 @@ import type { TaskActivity as Activity } from '@/api/types/task-activity.types';
 import getTaskActivity from '@/api/requests/task/get_activity/client/req';
 import addTaskComment from '@/api/requests/task/add_comment/client/req';
 import styles from './index.module.css';
+import cn from 'classnames';
 
 const statuses: Record<string, string> = {
 	BACKLOG: 'Бэклог',
@@ -64,11 +65,13 @@ export default function TaskActivity({
 	taskId,
 	version,
 	assignments,
-	onHoursCorrected
+	onHoursCorrected,
+	className
 }: {
 	taskId: number;
 	version?: number;
 	assignments?: string;
+	className?: string;
 	onHoursCorrected?: (userId: number, delta: number) => void;
 }) {
 	const [historyFilter, setHistoryFilter] = useState('all');
@@ -171,7 +174,7 @@ export default function TaskActivity({
 		}
 	];
 	return (
-		<Card title="Обсуждение и история" className={styles.card}>
+		<Card title="Обсуждение и история" className={cn(styles.card, className)}>
 			<Modal
 				open={editing !== null}
 				title="Поправить часы"
