@@ -12,6 +12,7 @@ import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
 import { TenantRole } from '@/api/types/user.types';
 import { visibleTasks } from '@/utils/visibleTasks';
 import ClientTaskNotice from '../../entities/ClientTaskNotice';
+import { Empty } from 'antd';
 
 export default function TasksInKanban({
 	currentUser,
@@ -46,6 +47,9 @@ export default function TasksInKanban({
 	return (
 		<>
 			{currentUser.role === TenantRole.CLIENT && <ClientTaskNotice />}
+			{visibleTasks(tasks, currentUser.role).length === 0 && (
+				<Empty description="Задачи не найдены. Попробуйте изменить фильтры." />
+			)}
 			<div className={styles.columns}>
 				{visibleTasks(tasks, currentUser.role).map((t) => (
 					<TaskInKanban

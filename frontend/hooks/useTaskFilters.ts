@@ -26,7 +26,9 @@ export function useTaskFilters() {
 
 			// сброс пагинации, если меняем что-то кроме offset/limit
 			const touchedFilter =
+				patch.q !== undefined ||
 				patch.tag_ids !== undefined ||
+				patch.user_ids !== undefined ||
 				patch.priority !== undefined ||
 				patch.status !== undefined ||
 				patch.deadline !== undefined ||
@@ -37,11 +39,15 @@ export function useTaskFilters() {
 				next.offset = 0;
 			}
 
-			const qs = filtersToSearchParams(next).toString();
+			const params = filtersToSearchParams(next);
+			if (searchParams?.get('view') === 'list') {
+				params.set('view', 'list');
+			}
+			const qs = params.toString();
 			const url = qs ? `${pathname}?${qs}` : pathname;
 			router[opts.replace ? 'replace' : 'push'](url, { scroll: false });
 		},
-		[filters, pathname, router]
+		[filters, pathname, router, searchParams]
 	);
 
 	return { filters, setFilters };

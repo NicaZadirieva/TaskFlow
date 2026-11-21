@@ -215,6 +215,34 @@ class TaskService:
             )
         ]
 
+    async def mark_estimation_failed(self, task_id: int, user: User) -> None:
+        """Record an incorrect estimate once; reject forbidden or inaccessible tasks."""
+        if user.role not in (TenantRole.OWNER, TenantRole.TEAM):
+            raise HTTPException(403, "Owner or team access required")
+        session = self.task_repo.db_session
+        try:
+            task = await self.task_repo.get_by_id(task_id, user, for_update=True)
+            if task is None:
+                raise HTTPException(404, "Task not found")
+            if task.estimation_failed:
+                return
+            task.estimation_failed = True
+            task.updated_at = datetime.now(UTC)
+            session.add(
+                TaskActivity(
+                    task_id=task.id,
+                    tenant_id=user.tenant_id,
+                    actor_id=user.id,
+                    kind="estimation_failed",
+                    details={},
+                )
+            )
+            await self.task_repo.save(task, commit=False)
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
     async def add_comment(self, task_id: int, user: User, text: str) -> None:
         """Persist a comment for a visible task, or raise 404/422."""
         if not text.strip():

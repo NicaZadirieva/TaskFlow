@@ -1,10 +1,12 @@
 'use client';
 
 import { Task } from '@/entities/task.interface';
+import RequestError from '@/api/utils/error';
 import { getFormErrorMessage } from '@/utils/getFormErrorMessage';
 import { NewTask, TaskWithoutCreatedBy } from '@/utils/types';
 import { UploadOutlined } from '@ant-design/icons';
 import {
+	Alert,
 	Button,
 	Card,
 	DatePicker,
@@ -19,7 +21,13 @@ import {
 	Upload
 } from 'antd';
 import dayjs from 'dayjs';
-import { useCallback, useEffect, useEffectEvent } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState
+} from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import EditTaskFormProps from './EditTaskForm.props';
 import EditTaskFormData from './EditTaskFormData.interface';
@@ -56,6 +64,9 @@ export default function EditTaskForm({
 	onCancel,
 	saving
 }: EditTaskFormProps) {
+	const [saveError, setSaveError] = useState('');
+	const [submitting, setSubmitting] = useState(false);
+	const pending = useRef(false);
 	const { handleSubmit, control, getValues } = useForm<EditTaskFormData>({
 		defaultValues: {
 			project_id: task?.project_id ?? null,
@@ -103,8 +114,32 @@ export default function EditTaskForm({
 	}, [values]);
 
 	const onSubmit = async (data: EditTaskFormData) => {
-		updateTask(toTask(data));
-		await saveTask?.(toTask(data));
+		if (!saveTask || pending.current || saving) {
+			return;
+		}
+		pending.current = true;
+		setSubmitting(true);
+		setSaveError('');
+		try {
+			updateTask(toTask(data));
+			await saveTask(toTask(data));
+		} catch (error) {
+			const status =
+				error instanceof RequestError ? Number(error.statusCode) : 0;
+			const messages: Record<number, string> = {
+				401: 'Сессия истекла — войдите в аккаунт снова',
+				403: 'У вас нет прав на сохранение задачи',
+				404: 'Задача не найдена — обновите страницу',
+				409: 'Задача была изменена — обновите страницу перед сохранением',
+				422: 'Проверьте данные задачи и сохраните снова'
+			};
+			setSaveError(
+				messages[status] ?? 'Не удалось сохранить задачу — попробуйте позже'
+			);
+		} finally {
+			pending.current = false;
+			setSubmitting(false);
+		}
 	};
 
 	return (
@@ -127,7 +162,7 @@ export default function EditTaskForm({
 			<Form
 				layout="vertical"
 				disabled={!saveTask}
-				onFinish={handleSubmit(onSubmit)}
+				onFinish={() => handleSubmit(onSubmit)()}
 			>
 				{/* --- Основное --- */}
 				<section className={styles.section}>
@@ -452,13 +487,28 @@ export default function EditTaskForm({
 
 				<Divider className={styles.divider} />
 
+				{saveError && (
+					<Alert
+						type="error"
+						showIcon
+						title={saveError}
+						action={
+							<Button
+								htmlType="submit"
+								disabled={!saveTask || submitting || saving}
+							>
+								Повторить
+							</Button>
+						}
+					/>
+				)}
 				<Space className={styles.actions}>
 					<Button
 						size="large"
 						type="primary"
 						htmlType="submit"
 						disabled={!saveTask}
-						loading={saving}
+						loading={saving || submitting}
 					>
 						Сохранить
 					</Button>

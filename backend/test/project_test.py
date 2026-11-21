@@ -2,6 +2,41 @@ from app.project.routes import router
 from test.task_executor_access_test import api  # noqa: F401
 
 
+def test_preliminary_estimate_uses_saved_rates_and_visible_tasks(api):  # noqa: F811
+    from decimal import Decimal
+
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from app.executor.models import Executor
+    from app.task.models import Status, Task
+
+    client, actor, engine = api
+    with Session(engine) as session:
+        for executor in session.scalars(select(Executor)):
+            executor.planned = Decimal("1.25")
+            executor.hourly_rate = 100
+            executor.hours = Decimal(99)
+        session.get(Task, 1).estimated_budget = Decimal(999999)
+        session.get(Task, 2).status = Status.BACKLOG
+        session.commit()
+    actor["id"] = 1
+    assert Decimal(client.get("/v1/project/1").json()["preliminary_estimate"]) == 375
+    assert Decimal(client.get("/v1/project/4").json()["preliminary_estimate"]) == 0
+    actor["id"] = 2
+    assert Decimal(client.get("/v1/project/1").json()["preliminary_estimate"]) == 250
+    actor["id"] = 4
+    assert Decimal(client.get("/v1/project/1").json()["preliminary_estimate"]) == 250
+    actor["id"] = 6
+    assert Decimal(client.get("/v1/project/3").json()["preliminary_estimate"]) == 125
+    actor["id"] = 1
+    with Session(engine) as session:
+        for executor in session.scalars(select(Executor)):
+            executor.hourly_rate = None
+        session.commit()
+    assert Decimal(client.get("/v1/project/1").json()["preliminary_estimate"]) == 0
+
+
 def test_project_visibility_and_details(api):  # noqa: F811
     client, actor, _ = api
     client.app.include_router(router)

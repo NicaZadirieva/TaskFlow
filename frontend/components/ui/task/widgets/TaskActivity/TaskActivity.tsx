@@ -11,6 +11,9 @@ const statuses: Record<string, string> = { BACKLOG: 'Бэклог', OPEN: 'От�
 const actions: Record<string, string> = { assigned: 'Назначен исполнитель', removed: 'Снят исполнитель', reassigned: 'Возвращён исполнитель' };
 
 function eventText(event: Activity): string {
+	if (event.kind === 'estimation_failed') {
+		return 'Оценка неверна';
+	}
 	if (event.kind === 'comment') {
 		return event.details.text ?? '';
 	}
@@ -74,7 +77,8 @@ export default function TaskActivity({
 	const sections = [
 		{ key: 'comments', label: 'Комментарии', filter: (event: Activity) => event.kind === 'comment' },
 		{ key: 'statuses', label: 'История статусов', filter: (event: Activity) => event.kind === 'status' },
-		{ key: 'assignments', label: 'История исполнителей', filter: (event: Activity) => ['assigned', 'removed', 'reassigned'].includes(event.kind) }
+		{ key: 'assignments', label: 'История исполнителей', filter: (event: Activity) => ['assigned', 'removed', 'reassigned'].includes(event.kind) },
+		{ key: 'estimates', label: 'История оценок', filter: (event: Activity) => event.kind === 'estimation_failed' },
 	];
 	return <Card title="Обсуждение и история" className={styles.card}>
 		{error && <Alert type="error" title={error} action={<Button onClick={() => setReload((value) => value + 1)}>Повторить</Button>} />}

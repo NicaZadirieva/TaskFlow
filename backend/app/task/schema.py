@@ -175,6 +175,7 @@ class SortOrder(str, Enum):
 
 
 class TaskFilters(BaseModel):
+    q: str = ""
     limit: int = 100
     offset: int = 0
     sort_by: TaskSortBy = TaskSortBy.created_at
@@ -221,6 +222,7 @@ class ExecutorShortOut(BaseModel):
 
 
 class TaskOut(BaseModel):
+    estimation_failed: bool = False
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -331,6 +333,7 @@ CsvDeadline = Annotated[list[TaskDeadline], BeforeValidator(_split_csv)]
 
 
 async def get_task_filters(
+    q: Annotated[str, Query(description="Поиск по названию и описанию")] = "",
     limit: Annotated[
         int,
         Query(ge=1, le=500, description="Лимит записей"),
@@ -354,6 +357,7 @@ async def get_task_filters(
     deadline: Annotated[CsvDeadline | None, Query(explode=False)] = None,
 ) -> TaskFilters:
     return TaskFilters(
+        q=q.strip(),
         limit=limit,
         offset=offset,
         sort_by=sort_by,

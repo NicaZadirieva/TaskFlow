@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
@@ -12,12 +13,16 @@ from app.project.schema import (
 )
 from app.task.access import require_assignees_in_tenant
 from app.task.models import Status
+from app.task.repository import TaskRepositoryDeps
 from app.user.models import TenantRole, User
 
 
 class ProjectService:
-    def __init__(self, repository: ProjectRepositoryDeps):
+    def __init__(
+        self, repository: ProjectRepositoryDeps, task_repository: TaskRepositoryDeps
+    ):
         self.repository = repository
+        self.task_repository = task_repository
 
     async def get_project_rates(self, user: User, project_id: int):
         if user.role != TenantRole.OWNER:
@@ -88,11 +93,19 @@ class ProjectService:
     async def list_accessible_projects(
         self, user: User, project_id: int | None = None
     ) -> list[ProjectOut]:
+        """Return visible projects and estimates from saved assignment rates.
+
+        Only tasks allowed by the user's tenant and role contribute to totals.
+        Historical assignments are retained; missing rates or hours contribute zero.
+        """
         projects = await self.repository.list_accessible_projects(user, project_id)
         tasks = await self.repository.list_accessible_project_tasks(
             user, [project.id for project in projects]
         )
         result = []
+        totals = await self.task_repository.get_executor_totals_by_task_ids(
+            [task.id for task in tasks], user.tenant_id
+        )
         for project in projects:
             project_tasks = [task for task in tasks if task.project_id == project.id]
             done = sum(task.status == Status.DONE for task in project_tasks)
@@ -102,6 +115,15 @@ class ProjectService:
                     name=project.name,
                     budget_hours=project.budget_hours,
                     budget=project.budget,
+                    preliminary_estimate=sum(
+                        (
+                            totals.get(task.id, {}).get(
+                                "executors_estimated_budget", Decimal(0)
+                            )
+                            for task in project_tasks
+                        ),
+                        Decimal(0),
+                    ),
                     deadline=project.deadline,
                     tasks=[
                         ProjectTaskOut(id=t.id, title=t.title, status=t.status)
@@ -121,8 +143,10 @@ class ProjectService:
         return projects[0]
 
 
-def get_project_service(repository: ProjectRepositoryDeps) -> ProjectService:
-    return ProjectService(repository)
+def get_project_service(
+    repository: ProjectRepositoryDeps, task_repository: TaskRepositoryDeps
+) -> ProjectService:
+    return ProjectService(repository, task_repository)
 
 
 ProjectServiceDeps = Annotated[ProjectService, Depends(get_project_service)]

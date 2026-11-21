@@ -1,5 +1,6 @@
 'use client';
 
+import FailedEstimation from '../../features/FailedEstimation/FailedEstimation';
 import cn from 'classnames';
 import {
 	FileTextOutlined,
@@ -109,6 +110,7 @@ export default function TaskInKanban({
 						<PriorityBadge priority={task.priority} />
 					</div>
 					<StatusTag status={task.status} />
+					<FailedEstimation taskId={task.id} failed={task.estimation_failed} role={currentUser.role} />
 				</div>
 				<Space orientation="vertical" className={styles.content}>
 					<Space

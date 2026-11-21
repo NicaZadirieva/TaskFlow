@@ -14,6 +14,7 @@ import { AddAssigneeForm } from '@/components/ui/assignees';
 import { Executor } from '@/entities/executor.interface';
 import { Task } from '@/entities/task.interface';
 import { TenantRole } from '@/api/types/user.types';
+import FailedEstimation from '../../features/FailedEstimation/FailedEstimation';
 import cn from 'classnames';
 import TaskAssignee from '../../../assignees/entities/TaskAssignee';
 import AssigneeRemoval from '../../../assignees/features/RemoveAssigneeModal';
@@ -123,6 +124,7 @@ export default function TaskRow({
 							<PriorityBadge priority={task.priority} />
 						</div>
 						<StatusTag status={task.status} />
+					<FailedEstimation taskId={task.id} failed={task.estimation_failed} role={currentUser.role} />
 					</div>
 					<Space orientation="vertical" className={styles.content}>
 						<Space

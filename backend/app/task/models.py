@@ -3,12 +3,22 @@ from decimal import Decimal
 from enum import Enum as PyEnum
 from typing import Optional
 
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.executor.models import Executor
 from app.github_label.models import task_github_label
 from app.shared.db import Base
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, Numeric, String, func
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
 class Status(PyEnum):
@@ -33,6 +43,10 @@ class Task(Base):
     )
     project_id: Mapped[int | None] = mapped_column(
         ForeignKey("project.id"), nullable=True, index=True
+    )
+
+    estimation_failed: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
     )
 
     title: Mapped[str] = mapped_column(String(200), nullable=False)
