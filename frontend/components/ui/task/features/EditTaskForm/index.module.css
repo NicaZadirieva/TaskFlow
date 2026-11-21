@@ -1,6 +1,6 @@
 .card {
 	border-radius: 16px;
-	box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+	box-shadow: none;
 }
 
 .header {
@@ -99,5 +99,23 @@
 }
 
 .cardBody {
-	padding: 32px;
+	padding: 24px;
+}
+
+.details {
+	border-bottom: 1px solid #f0f0f0;
+	margin-bottom: 16px;
+}
+.details > summary {
+	cursor: pointer;
+	padding: 12px 0;
+	font-weight: 500;
+}
+.details[open] > summary {
+	margin-bottom: 12px;
+}
+@media (max-width: 720px) {
+	.cardBody {
+		padding: 16px;
+	}
 }

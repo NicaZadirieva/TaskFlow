@@ -167,28 +167,31 @@ export default function TaskEditor({
 	return (
 		<>
 			<TaskHeader {...editedTask} />
-			<Descriptions
-				items={[
-					{ key: 'id', label: 'ID задачи', children: task.id },
-					{
-						key: 'project',
-						label: 'ID проекта',
-						children: task.project_id ?? 'Без проекта'
-					},
-					{ key: 'author', label: 'ID автора', children: task.created_by },
-					{
-						key: 'created',
-						label: 'Создана',
-						children: task.created_at.toLocaleString('ru-RU')
-					},
-					{
-						key: 'updated',
-						label: 'Обновлена',
-						children: task.updated_at?.toLocaleString('ru-RU') ?? '—'
-					},
-					{ key: 'version', label: 'Версия', children: version }
-				]}
-			/>
+			<details className={styles.details}>
+				<summary>Сведения о задаче</summary>
+				<Descriptions
+					items={[
+						{ key: 'id', label: 'ID задачи', children: task.id },
+						{
+							key: 'project',
+							label: 'ID проекта',
+							children: task.project_id ?? 'Без проекта'
+						},
+						{ key: 'author', label: 'ID автора', children: task.created_by },
+						{
+							key: 'created',
+							label: 'Создана',
+							children: task.created_at.toLocaleString('ru-RU')
+						},
+						{
+							key: 'updated',
+							label: 'Обновлена',
+							children: task.updated_at?.toLocaleString('ru-RU') ?? '—'
+						},
+						{ key: 'version', label: 'Версия', children: version }
+					]}
+				/>
+			</details>
 			<div className={styles.grid}>
 				<EditTaskForm
 					task={editedTask}

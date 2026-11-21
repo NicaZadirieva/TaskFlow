@@ -164,10 +164,7 @@ export default function EditTaskForm({
 				disabled={!saveTask}
 				onFinish={() => handleSubmit(onSubmit)()}
 			>
-				{/* --- Основное --- */}
 				<section className={styles.section}>
-					<Text className={styles.sectionTitle}>Основное</Text>
-
 					{projectOptions && (
 						<Controller
 							name="project_id"
@@ -219,8 +216,7 @@ export default function EditTaskForm({
 							>
 								<TextArea
 									{...field}
-									rows={4}
-									showCount
+									autoSize={{ minRows: 3, maxRows: 8 }}
 									maxLength={500}
 									placeholder="Опишите детали задачи..."
 								/>
@@ -295,195 +291,195 @@ export default function EditTaskForm({
 
 				<Divider className={styles.divider} />
 
-				{/* --- Часы и бюджет --- */}
-				<section className={styles.section}>
-					<Text className={styles.sectionTitle}>Эталонные часы и бюджет</Text>
+				<details className={styles.details}>
+					<summary>Часы и бюджет</summary>
+					<section className={styles.section}>
+						<div className={styles.grid2}>
+							<div className={styles.group}>
+								<Text type="secondary" className={styles.groupLabel}>
+									Часы
+								</Text>
+								<div className={styles.row}>
+									<Controller
+										name="hours.planned"
+										control={control}
+										render={({ field }) => (
+											<Form.Item label="План" className={styles.col}>
+												<InputNumber
+													{...field}
+													min={0}
+													step={0.5}
+													size="large"
+													className={styles.fullWidth}
+													placeholder="0"
+												/>
+											</Form.Item>
+										)}
+									/>
+									<Controller
+										name="hours.fact"
+										control={control}
+										render={({ field }) => (
+											<Form.Item label="Факт" className={styles.col}>
+												<InputNumber
+													{...field}
+													min={0}
+													step={0.5}
+													size="large"
+													className={styles.fullWidth}
+													placeholder="0"
+												/>
+											</Form.Item>
+										)}
+									/>
+								</div>
+							</div>
 
-					<div className={styles.grid2}>
-						<div className={styles.group}>
-							<Text type="secondary" className={styles.groupLabel}>
-								Часы
-							</Text>
-							<div className={styles.row}>
-								<Controller
-									name="hours.planned"
-									control={control}
-									render={({ field }) => (
-										<Form.Item label="План" className={styles.col}>
-											<InputNumber
-												{...field}
-												min={0}
-												step={0.5}
-												size="large"
-												className={styles.fullWidth}
-												placeholder="0"
-											/>
-										</Form.Item>
-									)}
-								/>
-								<Controller
-									name="hours.fact"
-									control={control}
-									render={({ field }) => (
-										<Form.Item label="Факт" className={styles.col}>
-											<InputNumber
-												{...field}
-												min={0}
-												step={0.5}
-												size="large"
-												className={styles.fullWidth}
-												placeholder="0"
-											/>
-										</Form.Item>
-									)}
-								/>
+							<div className={styles.group}>
+								<Text type="secondary" className={styles.groupLabel}>
+									Бюджет
+								</Text>
+								<div className={styles.row}>
+									<Controller
+										name="budget.planned"
+										control={control}
+										render={({ field }) => (
+											<Form.Item label="План" className={styles.col}>
+												<InputNumber
+													{...field}
+													min={0}
+													size="large"
+													className={styles.fullWidth}
+													placeholder="0"
+												/>
+											</Form.Item>
+										)}
+									/>
+									<Controller
+										name="budget.fact"
+										control={control}
+										render={({ field }) => (
+											<Form.Item label="Факт" className={styles.col}>
+												<InputNumber
+													{...field}
+													min={0}
+													size="large"
+													className={styles.fullWidth}
+													placeholder="0"
+												/>
+											</Form.Item>
+										)}
+									/>
+								</div>
 							</div>
 						</div>
-
-						<div className={styles.group}>
-							<Text type="secondary" className={styles.groupLabel}>
-								Бюджет
-							</Text>
-							<div className={styles.row}>
-								<Controller
-									name="budget.planned"
-									control={control}
-									render={({ field }) => (
-										<Form.Item label="План" className={styles.col}>
-											<InputNumber
-												{...field}
-												min={0}
-												size="large"
-												className={styles.fullWidth}
-												placeholder="0"
-											/>
-										</Form.Item>
-									)}
-								/>
-								<Controller
-									name="budget.fact"
-									control={control}
-									render={({ field }) => (
-										<Form.Item label="Факт" className={styles.col}>
-											<InputNumber
-												{...field}
-												min={0}
-												size="large"
-												className={styles.fullWidth}
-												placeholder="0"
-											/>
-										</Form.Item>
-									)}
-								/>
-							</div>
-						</div>
-					</div>
-				</section>
+					</section>
+				</details>
 
 				<Divider className={styles.divider} />
 
-				{/* --- Дополнительно --- */}
-				<section className={styles.section}>
-					<Text className={styles.sectionTitle}>Дополнительно</Text>
-
-					<Controller
-						name="tags"
-						control={control}
-						render={({ field }) => (
-							<Form.Item label="Теги">
-								<Select
-									{...field}
-									mode="tags"
-									options={tagsOptions}
-									size="large"
-									placeholder="Добавьте теги и нажмите Enter"
-									tokenSeparators={[',']}
-								/>
-							</Form.Item>
-						)}
-					/>
-
-					<Controller
-						name="task_images"
-						control={control}
-						render={({ field }) => (
-							<Form.Item label="Изображения">
-								<Upload
-									listType="picture-card"
-									beforeUpload={() => false}
-									fileList={(field.value ?? []).map((url, i) => ({
-										uid: String(i),
-										name: `image-${i}`,
-										status: 'done' as const,
-										url
-									}))}
-									onChange={({ fileList }) =>
-										field.onChange(
-											fileList.map(
-												(f) => f.url ?? (f.originFileObj ? '' : f.name)
-											)
-										)
-									}
-									multiple
-								>
-									<Button icon={<UploadOutlined />} type="text">
-										Загрузить
-									</Button>
-								</Upload>
-							</Form.Item>
-						)}
-					/>
-
-					<Controller
-						name="note"
-						control={control}
-						render={({ field }) => (
-							<Form.Item label="Заметка">
-								<div className={styles.noteRow}>
-									<Segmented
-										value={field.value?.kind ?? 'info'}
-										onChange={(kind) =>
-											field.onChange({
-												kind,
-												label: field.value?.label ?? '',
-												text: field.value?.text ?? ''
-											})
-										}
-										options={[
-											{ label: 'Инфо', value: 'info' },
-											{ label: 'Важно', value: 'danger' }
-										]}
+				<details className={styles.details}>
+					<summary>Теги, изображения и заметка</summary>
+					<section className={styles.section}>
+						<Controller
+							name="tags"
+							control={control}
+							render={({ field }) => (
+								<Form.Item label="Теги">
+									<Select
+										{...field}
+										mode="tags"
+										options={tagsOptions}
+										size="large"
+										placeholder="Добавьте теги и нажмите Enter"
+										tokenSeparators={[',']}
 									/>
-									<Input
-										value={field.value?.label}
+								</Form.Item>
+							)}
+						/>
+
+						<Controller
+							name="task_images"
+							control={control}
+							render={({ field }) => (
+								<Form.Item label="Изображения">
+									<Upload
+										listType="picture-card"
+										beforeUpload={() => false}
+										fileList={(field.value ?? []).map((url, i) => ({
+											uid: String(i),
+											name: `image-${i}`,
+											status: 'done' as const,
+											url
+										}))}
+										onChange={({ fileList }) =>
+											field.onChange(
+												fileList.map(
+													(f) => f.url ?? (f.originFileObj ? '' : f.name)
+												)
+											)
+										}
+										multiple
+									>
+										<Button icon={<UploadOutlined />} type="text">
+											Загрузить
+										</Button>
+									</Upload>
+								</Form.Item>
+							)}
+						/>
+
+						<Controller
+							name="note"
+							control={control}
+							render={({ field }) => (
+								<Form.Item label="Заметка">
+									<div className={styles.noteRow}>
+										<Segmented
+											value={field.value?.kind ?? 'info'}
+											onChange={(kind) =>
+												field.onChange({
+													kind,
+													label: field.value?.label ?? '',
+													text: field.value?.text ?? ''
+												})
+											}
+											options={[
+												{ label: 'Инфо', value: 'info' },
+												{ label: 'Важно', value: 'danger' }
+											]}
+										/>
+										<Input
+											value={field.value?.label}
+											onChange={(e) =>
+												field.onChange({
+													kind: field.value?.kind ?? 'info',
+													label: e.target.value,
+													text: field.value?.text ?? ''
+												})
+											}
+											size="large"
+											placeholder="Заголовок заметки"
+										/>
+									</div>
+									<TextArea
+										value={field.value?.text}
 										onChange={(e) =>
 											field.onChange({
 												kind: field.value?.kind ?? 'info',
-												label: e.target.value,
-												text: field.value?.text ?? ''
+												label: field.value?.label ?? '',
+												text: e.target.value
 											})
 										}
-										size="large"
-										placeholder="Заголовок заметки"
+										rows={2}
+										className={styles.noteText}
+										placeholder="Текст заметки..."
 									/>
-								</div>
-								<TextArea
-									value={field.value?.text}
-									onChange={(e) =>
-										field.onChange({
-											kind: field.value?.kind ?? 'info',
-											label: field.value?.label ?? '',
-											text: e.target.value
-										})
-									}
-									rows={2}
-									className={styles.noteText}
-									placeholder="Текст заметки..."
-								/>
-							</Form.Item>
-						)}
-					/>
-				</section>
+								</Form.Item>
+							)}
+						/>
+					</section>
+				</details>
 
 				<Divider className={styles.divider} />
 
