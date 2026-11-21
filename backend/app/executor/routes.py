@@ -1,5 +1,7 @@
 import logging
 
+from fastapi import APIRouter, HTTPException, Query
+
 from app.executor.schema import (
     AddHoursToExecutorRequest,
     AddHoursToExecutorResponse,
@@ -23,7 +25,6 @@ from app.executor.service import (
 )
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.user.service import UserServiceDeps
-from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter(prefix="/v1/executor", tags=["Executors"])
 logger = logging.getLogger(__name__)
@@ -47,7 +48,9 @@ async def add_hours_to_executor(
     if not can_add_assignee_hours(current_user, dto.user_id):
         raise HTTPException(403, "Cannot add hours for this assignee")
     await access.require_task(dto.task_id)
-    executor = await service.add_hours_to_task(current_user.tenant_id, dto)
+    executor = await service.add_hours_to_task(
+        current_user.tenant_id, dto, actor_id=current_user.id
+    )
     return await get_assignment_hours_response(
         service, executor, dto.task_id, dto.user_id, current_user.tenant_id
     )

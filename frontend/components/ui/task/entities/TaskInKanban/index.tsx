@@ -273,6 +273,7 @@ export default function TaskInKanban({
 			</Card>
 			<TimeCostsEditor
 				open={showTimeEditor}
+				taskId={task.id}
 				assignee={currentAssignee}
 				taskTitle={task.title}
 				onClose={() => {

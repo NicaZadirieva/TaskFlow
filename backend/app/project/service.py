@@ -13,13 +13,13 @@ from app.project.schema import (
 )
 from app.task.access import require_assignees_in_tenant
 from app.task.models import Status
-from app.task.repository import TaskRepositoryDeps
+from app.task.repository import TaskRepoDeps
 from app.user.models import TenantRole, User
 
 
 class ProjectService:
     def __init__(
-        self, repository: ProjectRepositoryDeps, task_repository: TaskRepositoryDeps
+        self, repository: ProjectRepositoryDeps, task_repository: TaskRepoDeps
     ):
         self.repository = repository
         self.task_repository = task_repository
@@ -144,7 +144,7 @@ class ProjectService:
 
 
 def get_project_service(
-    repository: ProjectRepositoryDeps, task_repository: TaskRepositoryDeps
+    repository: ProjectRepositoryDeps, task_repository: TaskRepoDeps
 ) -> ProjectService:
     return ProjectService(repository, task_repository)
 

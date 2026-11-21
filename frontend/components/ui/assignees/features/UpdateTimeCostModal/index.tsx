@@ -1,6 +1,8 @@
 'use client';
 
 import { Executor } from '@/entities/executor.interface';
+import addHours from '@/api/requests/executor/add_hours/client/req';
+import { useQueryClient } from '@tanstack/react-query';
 import {
 	Alert,
 	Form,
@@ -17,6 +19,7 @@ const { Text } = Typography;
 
 interface Props {
 	open: boolean;
+	taskId: number;
 	assignee: Executor | null;
 	taskTitle?: string;
 	onClose: () => void;
@@ -29,11 +32,13 @@ interface TimeEntry {
 
 export default function UpdateTimeCostModal({
 	open,
+	taskId,
 	assignee,
 	taskTitle,
 	onClose
 }: Props) {
 	const [form] = Form.useForm<TimeEntry>();
+	const queryClient = useQueryClient();
 	const hours = Form.useWatch('hours', form) ?? 0;
 	const minutes = Form.useWatch('minutes', form) ?? 0;
 	const [saving, setSaving] = useState(false);
@@ -45,19 +50,31 @@ export default function UpdateTimeCostModal({
 	}, [open, assignee, form]);
 
 	const handleSave = async () => {
-		// Executor totals are stored as decimal hours.
 		const totalHours = hours + minutes / 60;
 
-		if (totalHours <= 0) {
-			return; // ничего не логируем, если 0
+		if (
+			saving || !assignee?.id || assignee.removed ||
+			!Number.isFinite(totalHours) || totalHours <= 0 ||
+			hours < 0 || hours > 23 || minutes < 0 || minutes > 59
+		) {
+			return;
 		}
 
 		setSaving(true);
 		try {
-			message.success(`Часы обновлены: ${hours} ч`);
+			await addHours({
+				id: assignee.id,
+				task_id: taskId,
+				user_id: assignee.user_id,
+				today_hours_to_add: totalHours,
+				comment: form.getFieldValue('comment')?.trim() || undefined
+			});
+			void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+			void queryClient.invalidateQueries({ queryKey: ['task', taskId] });
+			message.success(`Добавлено: ${hours} ч ${minutes} мин`);
+			onClose();
 		} catch {
 			message.error('Не удалось сохранить часы');
-			throw new Error('save failed');
 		} finally {
 			setSaving(false);
 		}
@@ -66,21 +83,28 @@ export default function UpdateTimeCostModal({
 	return (
 		<Modal
 			open={open}
-			title={`Сколько потратили сегодня на ${taskTitle ? ` — ${taskTitle}` : ''}?`}
-			onCancel={onClose}
+			title={`Сколько времени потратили сегодня${taskTitle ? ` — ${taskTitle}` : ''}?`}
+			onCancel={() => {
+				if (!saving) {
+					onClose();
+				}
+			}}
 			onOk={handleSave}
-			okText="Save"
+			okText="Сохранить"
+			cancelText="Отмена"
+			cancelButtonProps={{ disabled: saving }}
 			confirmLoading={saving}
-			okButtonProps={{ disabled: hours === 0 && minutes === 0 }}
+			okButtonProps={{ disabled: !assignee?.id || assignee.removed || (hours === 0 && minutes === 0) }}
 		>
 			<Form
 				form={form}
 				initialValues={{ hours: 0, minutes: 0, comment: '' }}
+				disabled={saving}
 				className={styles.content}
 			>
 				{assignee && (
 					<Text type="secondary" className={styles.assignee}>
-						Executor: {assignee.user_name ?? assignee.id}
+						Исполнитель: {assignee.user_name ?? assignee.id}
 					</Text>
 				)}
 
@@ -110,7 +134,7 @@ export default function UpdateTimeCostModal({
 				</div>
 
 				<Form.Item name="comment" noStyle>
-					<Input.TextArea rows={3} placeholder="Комментарий (необязательно)" />
+					<Input.TextArea rows={3} maxLength={5000} aria-label="Комментарий" placeholder="Комментарий (необязательно)" />
 				</Form.Item>
 
 				<Alert
