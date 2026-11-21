@@ -33,7 +33,7 @@ export default function TaskAnalytics() {
 		<section aria-label="Аналитика задач" className={styles.grid}>
 			<Card
 				title={
-					<Link href="/tasks?priority=high&priority=critical&status=OPEN&status=IN_PROGRESS&status=BACKLOG">
+					<Link href={`/tasks?view=list&ids=${data.urgent_task_ids.join(',') || '0'}`}>
 						Срочные задачи
 					</Link>
 				}
@@ -44,7 +44,7 @@ export default function TaskAnalytics() {
 				</Typography.Paragraph>
 			</Card>
 			<Card
-				title={<Link href="/tasks?deadline=overdue">Просроченные задачи</Link>}
+				title={<Link href={`/tasks?view=list&ids=${data.overdue_task_ids.join(',') || '0'}`}>Просроченные задачи</Link>}
 			>
 				<Statistic title="Не завершены в срок" value={data.overdue_tasks} />
 				<Typography.Paragraph type="secondary" className={styles.hint}>

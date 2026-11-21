@@ -79,6 +79,22 @@ def test_statistics_scope_and_no_executor_double_count(api, actor_id, count):
     data = response.json()
     assert data["urgent_tasks"] == count
     assert data["overdue_tasks"] == count
+    assert len(data["urgent_task_ids"]) == len(data["overdue_task_ids"]) == count
+    response = client.get(
+        "/v1/task/all",
+        params={
+            "ids": ",".join(map(str, data["urgent_task_ids"] + [4])),
+            "priority": "low",
+            "status": "DONE",
+            "q": "does not exist",
+            "user_ids": "999999",
+        },
+    )
+    assert response.status_code == 200
+    assert {item["id"] for item in response.json()["items"]} == set(
+        data["urgent_task_ids"]
+    )
+    assert client.get("/v1/task/all?ids=0").json()["items"] == []
     assert float(data["estimated_hours"]) == count * 10
     assert float(data["estimated_budget"]) == count * 100
     expected_hours = {1: 4, 2: 3, 4: 2, 6: 1}[actor_id]
@@ -108,7 +124,10 @@ def test_statistics_excludes_done_counts_and_handles_empty_scope(api):
         session.query(Executor).filter(Executor.user_id == 5).delete()
         session.commit()
     data = client.get("/v1/task/statistics").json()
-    assert all(float(value) == 0 for value in data.values())
+    assert data["urgent_task_ids"] == data["overdue_task_ids"] == []
+    assert all(
+        float(value) == 0 for key, value in data.items() if not key.endswith("_ids")
+    )
 
 
 def test_update_task_fields_authorization_and_conflict(api):

@@ -15,15 +15,17 @@ export default function TaskListControls({ total = 0 }: { total?: number }) {
 	return (
 		<div className={styles.controls}>
 			<div className={styles.navigation}>
-				<Input.Search
-					className={styles.search}
-					key={filters.q}
-					aria-label="Поиск задач"
-					placeholder="Название или описание"
-					defaultValue={filters.q}
-					allowClear
-					onSearch={(q) => setFilters({ q: q.trim() })}
-				/>
+				{filters.ids === undefined && (
+					<Input.Search
+						className={styles.search}
+						key={filters.q}
+						aria-label="Поиск задач"
+						placeholder="Название или описание"
+						defaultValue={filters.q}
+						allowClear
+						onSearch={(q) => setFilters({ q: q.trim() })}
+					/>
+				)}
 				<Pagination
 					current={Math.floor(filters.offset / filters.limit) + 1}
 					pageSize={filters.limit}
@@ -78,8 +80,8 @@ export default function TaskListControls({ total = 0 }: { total?: number }) {
 					]}
 					onChange={(sort_order) => setFilters({ sort_order })}
 				/>
-				<Button onClick={() => setFilters(DEFAULT_FILTERS)}>
-					Сбросить фильтры
+				<Button onClick={() => setFilters({ ...DEFAULT_FILTERS, ids: undefined })}>
+					{filters.ids === undefined ? 'Сбросить фильтры' : 'Все задачи'}
 				</Button>
 			</div>
 		</div>

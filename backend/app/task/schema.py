@@ -58,6 +58,8 @@ class AdminGetAllTasksResponse(BaseModel):
 
 
 class TaskStatisticsOut(BaseModel):
+    urgent_task_ids: list[int]
+    overdue_task_ids: list[int]
     urgent_tasks: int
     overdue_tasks: int
     estimated_budget: Decimal
@@ -206,6 +208,7 @@ class SortOrder(str, Enum):
 
 
 class TaskFilters(BaseModel):
+    ids: list[int] | None = None
     q: str = ""
     limit: int = 100
     offset: int = 0
@@ -382,12 +385,14 @@ async def get_task_filters(
         Query(description="Порядок сортировки"),
     ] = SortOrder.desc,
     # --- OR-фильтры ---
+    ids: Annotated[CsvIntList | None, Query(explode=False)] = None,
     tag_ids: Annotated[CsvIntList | None, Query(explode=False)] = None,
     priority: Annotated[CsvPriority | None, Query(explode=False)] = None,
     status: Annotated[CsvStatus | None, Query(explode=False)] = None,
     deadline: Annotated[CsvDeadline | None, Query(explode=False)] = None,
 ) -> TaskFilters:
     return TaskFilters(
+        ids=ids,
         q=q.strip(),
         limit=limit,
         offset=offset,

@@ -57,6 +57,12 @@ export function parseFilters(params: URLSearchParams): TaskFilters {
 	);
 	const users = Array.from(new Set(params.getAll('user'))).map(Number);
 	return {
+		...(params.has('ids')
+			? {
+				ids: params.get('ids')!.split(',').map(Number)
+					.filter((id) => Number.isSafeInteger(id) && id > 0)
+			}
+			: {}),
 		q: params.get('q')?.trim() ?? DEFAULT_FILTERS.q,
 		status: status.length > 0 ? status : DEFAULT_FILTERS.status,
 		priority: priority.length > 0 ? priority : DEFAULT_FILTERS.priority,
@@ -85,6 +91,15 @@ export function parseFilters(params: URLSearchParams): TaskFilters {
 /** Serializes task filters for shareable page URLs, omitting default values. */
 export function filtersToSearchParams(filters: TaskFilters): URLSearchParams {
 	const params = new URLSearchParams();
+
+	if (filters.ids !== undefined) {
+		params.set('ids', filters.ids.join(',') || '0');
+		params.set('limit', String(filters.limit));
+		params.set('offset', String(filters.offset));
+		params.set('sortBy', filters.sort_by);
+		params.set('sortOrder', filters.sort_order);
+		return params;
+	}
 
 	if (filters.q.trim()) {
 		params.set('q', filters.q.trim());
