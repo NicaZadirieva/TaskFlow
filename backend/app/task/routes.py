@@ -65,9 +65,13 @@ async def fit_task_estimate(
 
 
 @router.get("/statistics", response_model=TaskStatisticsOut)
-async def get_task_statistics(user: ActiveUserDeps, service: TaskServiceDeps):
-    """Return counts and plan/actual totals for all accessible tasks."""
-    return await service.get_statistics(user)
+async def get_task_statistics(
+    user: ActiveUserDeps,
+    service: TaskServiceDeps,
+    project_id: Annotated[int | None, Query(gt=0)] = None,
+):
+    """Return counts and totals for accessible tasks in the requested project."""
+    return await service.get_statistics(user, project_id)
 
 
 @router.put("/{task_id}")

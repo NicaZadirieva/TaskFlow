@@ -957,3 +957,30 @@ def test_export_rejects_invalid_format_and_inactive_user(api):
         session.get(User, 1).is_active = False
         session.commit()
     assert client.get("/v1/task/export").status_code == 403
+
+
+@pytest.mark.parametrize("actor_id", [1, 2, 4, 6])
+def test_statistics_filters_project_within_user_scope(api, actor_id):
+    from app.task.models import Priority
+
+    client, actor, engine = api
+    with Session(engine) as session:
+        for task in session.scalars(select(Task)):
+            task.priority = Priority.CRITICAL
+            task.estimated_budget = 100
+            task.estimated_hours = 10
+        session.commit()
+    actor["id"] = actor_id
+    all_ids = client.get("/v1/task/statistics").json()["urgent_task_ids"]
+    with Session(engine) as session:
+        expected = [task.id for task in session.scalars(select(Task))
+                    if task.id in all_ids and task.project_id == 1]
+    data = client.get("/v1/task/statistics?project_id=1").json()
+    assert sorted(data["urgent_task_ids"]) == sorted(expected)
+    assert data["urgent_tasks"] == len(expected)
+    assert float(data["estimated_budget"]) == len(expected) * 100
+    assert float(data["estimated_hours"]) == len(expected) * 10
+    empty = client.get("/v1/task/statistics?project_id=999999").json()
+    assert empty["urgent_task_ids"] == []
+    assert float(empty["actual_budget"]) == 0
+    assert client.get("/v1/task/statistics?project_id=0").status_code == 422

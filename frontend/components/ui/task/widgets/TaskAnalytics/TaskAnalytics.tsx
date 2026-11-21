@@ -6,11 +6,11 @@ import Link from 'next/link';
 import getTaskStatisticsReq from '@/api/requests/task/get_statistics/client/req';
 import styles from './TaskAnalytics.module.css';
 
-/** Displays live analytics for the current user's accessible tasks. */
-export default function TaskAnalytics() {
+/** Displays live analytics for the selected project's accessible tasks. */
+export default function TaskAnalytics({ projectId }: { projectId: number }) {
 	const statistics = useQuery({
-		queryKey: ['tasks', 'statistics'],
-		queryFn: getTaskStatisticsReq,
+		queryKey: ['tasks', 'statistics', projectId],
+		queryFn: () => getTaskStatisticsReq(projectId),
 		refetchOnMount: 'always',
 		refetchInterval: 60000
 	});
@@ -83,7 +83,7 @@ export default function TaskAnalytics() {
 					/>
 				</div>
 				<Typography.Paragraph type="secondary" className={styles.hint}>
-					По всем задачам, включая завершённые. Фактические затраты рассчитаны
+					По задачам выбранного проекта, включая завершённые. Фактические затраты рассчитаны
 					по часам и ставкам исполнителей.
 				</Typography.Paragraph>
 			</Card>

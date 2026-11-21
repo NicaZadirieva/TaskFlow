@@ -27,7 +27,7 @@ it('retries a failed request and shows empty statistics as zeros', async () => {
 	const user = userEvent.setup();
 	render(
 		<QueryClientProvider client={client}>
-			<TaskAnalytics />
+			<TaskAnalytics projectId={7} />
 		</QueryClientProvider>
 	);
 	expect(
@@ -37,6 +37,7 @@ it('retries a failed request and shows empty statistics as zeros', async () => {
 	expect(
 		await screen.findByRole('region', { name: 'Аналитика задач' })
 	).toBeVisible();
+	expect(getTaskStatisticsReq).toHaveBeenLastCalledWith(7);
 	expect(screen.getByText('Срочные задачи')).toBeVisible();
 	expect(screen.getByText('Просроченные задачи')).toBeVisible();
 	expect(screen.getByText('Бюджет и время')).toBeVisible();
@@ -61,7 +62,7 @@ it('links to exact task IDs and groups budget and hours with spaces', async () =
 	});
 	render(
 		<QueryClientProvider client={client}>
-			<TaskAnalytics />
+			<TaskAnalytics projectId={7} />
 		</QueryClientProvider>
 	);
 	const urgentLink = await screen.findByRole('link', {

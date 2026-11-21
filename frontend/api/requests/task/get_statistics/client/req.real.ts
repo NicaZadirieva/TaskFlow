@@ -4,8 +4,8 @@ import parseErrorMessage from '@/utils/parseErrorMessage';
 import type { TaskStatistics } from '../types';
 
 /** Loads statistics for accessible tasks; rejects on an API or network error. */
-export async function getTaskStatisticsReal(): Promise<TaskStatistics> {
-	const response = await fetch(`${getBackendUrl()}/task/statistics`, {
+export async function getTaskStatisticsReal(projectId: number): Promise<TaskStatistics> {
+	const response = await fetch(`${getBackendUrl()}/task/statistics?project_id=${projectId}`, {
 		credentials: 'include',
 		cache: 'no-store',
 		headers: { Accept: 'application/json' }

@@ -224,10 +224,10 @@ class TaskService:
             return output.getvalue().encode("utf-8-sig")
         return _xlsx_workbook(rows)
 
-    async def get_statistics(self, user: User) -> TaskStatisticsOut:
-        """Return statistics over tasks accessible to the active tenant user."""
+    async def get_statistics(self, user: User, project_id: int | None = None) -> TaskStatisticsOut:
+        """Return project-filtered statistics within the active tenant user’s task access."""
         return TaskStatisticsOut.model_validate(
-            await self.task_repo.get_statistics(user, datetime.now(UTC))
+            await self.task_repo.get_statistics(user, datetime.now(UTC), project_id)
         )
 
     def __init__(

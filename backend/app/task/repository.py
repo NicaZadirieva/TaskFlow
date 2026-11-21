@@ -20,8 +20,8 @@ class TaskRepository:
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
 
-    async def get_statistics(self, user: User, now: datetime):
-        """Aggregate all visible tasks, retaining historical executor costs."""
+    async def get_statistics(self, user: User, now: datetime, project_id: int | None = None):
+        """Aggregate visible tasks in the selected project, retaining historical costs."""
         actuals = (
             select(
                 Executor.task_id,
@@ -34,6 +34,9 @@ class TaskRepository:
             .group_by(Executor.task_id)
             .subquery()
         )
+        scope = task_scope(user)
+        if project_id is not None:
+            scope = and_(scope, Task.project_id == project_id)
         unfinished = Task.status != Status.DONE
         stmt = (
             select(
@@ -56,7 +59,7 @@ class TaskRepository:
             )
             .select_from(Task)
             .outerjoin(actuals, actuals.c.task_id == Task.id)
-            .where(task_scope(user))
+            .where(scope)
         )
         result = dict((await self.db_session.execute(stmt)).mappings().one())
         selections = await self.db_session.execute(
@@ -65,7 +68,7 @@ class TaskRepository:
                 Task.priority.in_([Priority.HIGH, Priority.CRITICAL]).label("urgent"),
                 (Task.due_date < now).label("overdue"),
             )
-            .where(task_scope(user), unfinished)
+            .where(scope, unfinished)
             .order_by(Task.id)
         )
         rows = selections.all()
