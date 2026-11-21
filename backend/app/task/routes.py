@@ -8,6 +8,8 @@ from app.task.schema import (
     CreateTaskRequest,
     CreateTaskResponse,
     CsvIntList,
+    FitEstimateRequest,
+    FitEstimateResponse,
     TaskActivityOut,
     TaskCommentRequest,
     TaskFiltersDeps,
@@ -21,6 +23,18 @@ from app.task.schema import (
 from app.task.service import TaskServiceDeps
 
 router = APIRouter(prefix="/v1/task", tags=["Tasks"])
+
+
+@router.post("/fit-estimate", response_model=FitEstimateResponse)
+async def fit_task_estimate(
+    dto: FitEstimateRequest,
+    user: ActiveUserDeps,
+    service: TaskServiceDeps,
+    access: TaskAccessDeps,
+) -> FitEstimateResponse:
+    """Preview additional assignees without changing existing hours or assignments."""
+    access.require_owner()
+    return await service.fit_estimate(user, dto)
 
 
 @router.get("/statistics", response_model=TaskStatisticsOut)

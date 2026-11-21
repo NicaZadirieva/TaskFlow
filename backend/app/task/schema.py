@@ -134,6 +134,36 @@ class CreateTaskResponse(BaseModel):
     tenant_id: int
 
 
+class EstimateDraftExecutor(BaseModel):
+    user_id: int = Field(gt=0)
+    role_in_task: str = Field(min_length=1, max_length=15)
+    planned: Decimal = Field(ge=0, max_digits=6, decimal_places=2)
+
+
+class FitEstimateRequest(BaseModel):
+    project_id: int | None = Field(default=None, gt=0)
+    task_id: int | None = Field(default=None, gt=0)
+    version: int | None = Field(default=None, ge=1)
+    estimated_hours: Decimal = Field(ge=0, max_digits=5, decimal_places=2)
+    estimated_budget: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    draft_executors: list[EstimateDraftExecutor] = Field(default_factory=list)
+
+
+class EstimateExecutorOut(CreateTaskExecutor):
+    hourly_rate: int
+    name: str
+    email: str
+
+
+class FitEstimateResponse(BaseModel):
+    additions: list[EstimateExecutorOut]
+    planned_hours: Decimal
+    planned_budget: Decimal
+    hours_delta: Decimal
+    budget_delta: Decimal
+    exact: bool
+
+
 class UpdateTaskRequest(BaseModel):
     version: int = Field(ge=1)
     title: str = Field(min_length=1, max_length=200)
@@ -148,6 +178,7 @@ class UpdateTaskRequest(BaseModel):
     note: dict[str, Any] | None
     task_images: list[str] | None
     tags: list[TagOut]
+    new_executors: list[CreateTaskExecutor] = Field(default_factory=list)
 
 
 class TaskDeadline(str, Enum):

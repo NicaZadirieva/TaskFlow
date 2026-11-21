@@ -19,6 +19,7 @@ import { TaskNote } from '../../../shared';
 import ShowMetrics from '../../entities/ShowMetrics';
 import TaskHeader from '../../entities/TaskHeader';
 import EditTaskForm from '../../features/EditTaskForm';
+import FitEstimate from '../../features/FitEstimate/FitEstimate';
 import { User } from '@/entities/user.interface';
 
 export default function TaskEditor({
@@ -244,6 +245,24 @@ export default function TaskEditor({
 							showAssigneeAddModal={() => setAdding(true)}
 							showAssigneeRemoveModal={setRemoving}
 						/>
+						{canEdit && (
+							<FitEstimate
+								taskId={task.id}
+								version={version}
+								projectId={task.project_id}
+								hours={editedTask.hours.planned}
+								budget={editedTask.budget.planned}
+								assignees={editedTask.assignees}
+								disabled={saving}
+								onApply={(additions) => {
+									updateEditedTask((current) => ({
+										...current,
+										assignees: [...current.assignees, ...additions]
+									}));
+									setLastRemoved(null);
+								}}
+							/>
+						)}
 					</Card>
 					{editedTask.note && <TaskNote note={editedTask.note} />}
 				</div>

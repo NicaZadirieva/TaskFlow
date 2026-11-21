@@ -14,11 +14,13 @@ import ClientTaskNotice from '@/components/ui/task/entities/ClientTaskNotice';
 export function ProjectTasksView({
 	project,
 	canCreate,
+	canAssign = false,
 	tagsOptions,
 	children
 }: {
 	project: ProjectSummary;
 	canCreate: boolean;
+	canAssign?: boolean;
 	tagsOptions: { value: string; label: string }[];
 	children?: ReactNode;
 }) {
@@ -72,6 +74,7 @@ export function ProjectTasksView({
 				destroyOnHidden
 			>
 				<TaskCreator
+					canAssign={canAssign}
 					fixedProjectId={project.id}
 					projectOptions={[]}
 					tagsOptions={tagsOptions}
