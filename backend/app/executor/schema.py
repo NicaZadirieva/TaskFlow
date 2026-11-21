@@ -56,6 +56,14 @@ class AddHoursToExecutorResponse(BaseModel):
     all_planned: Decimal | None = None
 
 
+class HoursEntryRequest(BaseModel):
+    task_id: int
+
+
+class CorrectHoursEntryRequest(HoursEntryRequest):
+    hours: Decimal = Field(ge=0, max_digits=6, decimal_places=2)
+
+
 # -------- Change Assignee Hours ---------
 class OwnerChangeAssigneeHoursRequest(BaseModel):
     id: int

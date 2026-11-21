@@ -1,3 +1,4 @@
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
@@ -43,6 +44,7 @@ class ExecutorRepository:
         dto: AddHoursToExecutorRequest,
         actor_id: int | None = None,
     ) -> Executor:
+        hours = dto.today_hours_to_add.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         stmt = (
             update(Executor)
             .where(
@@ -55,7 +57,7 @@ class ExecutorRepository:
                 Executor.user.has(User.tenant_id == tenant_id),
             )
             .values(
-                hours=func.coalesce(Executor.hours, 0) + dto.today_hours_to_add,
+                hours=func.coalesce(Executor.hours, 0) + hours,
                 version=Executor.version + 1,
             )
             .returning(Executor)
@@ -66,6 +68,21 @@ class ExecutorRepository:
         if assigned is None:
             await self.db_session.rollback()
             raise HTTPException(404, "Active assignment not found")
+        if actor_id is not None:
+            self.db_session.add(
+                TaskActivity(
+                    task_id=dto.task_id,
+                    tenant_id=tenant_id,
+                    actor_id=actor_id,
+                    kind="hours_added",
+                    details={
+                        "assignment_id": assigned.id,
+                        "user_id": dto.user_id,
+                        "hours": str(hours),
+                        "edit_allowed": False,
+                    },
+                )
+            )
         if dto.comment and dto.comment.strip():
             self.db_session.add(
                 TaskActivity(
@@ -79,6 +96,20 @@ class ExecutorRepository:
         await self.db_session.commit()
         await self.db_session.refresh(assigned)
         return assigned
+
+    async def get_hours_entry(
+        self, event_id: int, task_id: int, tenant_id: int, *, for_update: bool = False
+    ) -> TaskActivity | None:
+        """Return a tenant-scoped hours entry, optionally locking it for mutation."""
+        stmt = select(TaskActivity).where(
+            TaskActivity.id == event_id,
+            TaskActivity.task_id == task_id,
+            TaskActivity.tenant_id == tenant_id,
+            TaskActivity.kind == "hours_added",
+        )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return await self.db_session.scalar(stmt)
 
     async def get_by_task_and_user(
         self,

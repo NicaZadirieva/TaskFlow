@@ -44,6 +44,7 @@ export default async function ProjectTasksPage({
 			<ProjectTasksView
 				project={{ ...project, tasks: visibleTasks(project.tasks, user.role) }}
 				canCreate={canCreate}
+				canAssign={user.role === TenantRole.OWNER}
 				tagsOptions={tags.map(({ name }) => ({ value: name, label: name }))}
 			>
 				{user.role === TenantRole.OWNER && (

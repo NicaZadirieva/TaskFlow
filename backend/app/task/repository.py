@@ -91,6 +91,19 @@ class TaskRepository:
 
     # ---------- helpers ----------
 
+    async def get_estimate_candidates(self, tenant_id: int) -> list[User]:
+        """Return active internal users eligible for assignment in this tenant."""
+        stmt = (
+            select(User)
+            .where(
+                User.tenant_id == tenant_id,
+                User.is_active.is_(True),
+                User.role.in_([TenantRole.OWNER, TenantRole.TEAM]),
+            )
+            .order_by(User.id)
+        )
+        return list(await self.db_session.scalars(stmt))
+
     @staticmethod
     def _deadline_conditions(deadlines: list[TaskDeadline]) -> list:
         """OR-условия по Task.due_date / Task.status.

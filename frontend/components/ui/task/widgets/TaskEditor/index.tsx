@@ -19,6 +19,7 @@ import { TaskNote } from '../../../shared';
 import ShowMetrics from '../../entities/ShowMetrics';
 import TaskHeader from '../../entities/TaskHeader';
 import EditTaskForm from '../../features/EditTaskForm';
+import FitEstimate from '../../features/FitEstimate/FitEstimate';
 import { User } from '@/entities/user.interface';
 
 export default function TaskEditor({
@@ -167,28 +168,31 @@ export default function TaskEditor({
 	return (
 		<>
 			<TaskHeader {...editedTask} />
-			<Descriptions
-				items={[
-					{ key: 'id', label: 'ID задачи', children: task.id },
-					{
-						key: 'project',
-						label: 'ID проекта',
-						children: task.project_id ?? 'Без проекта'
-					},
-					{ key: 'author', label: 'ID автора', children: task.created_by },
-					{
-						key: 'created',
-						label: 'Создана',
-						children: task.created_at.toLocaleString('ru-RU')
-					},
-					{
-						key: 'updated',
-						label: 'Обновлена',
-						children: task.updated_at?.toLocaleString('ru-RU') ?? '—'
-					},
-					{ key: 'version', label: 'Версия', children: version }
-				]}
-			/>
+			<details className={styles.details}>
+				<summary>Сведения о задаче</summary>
+				<Descriptions
+					items={[
+						{ key: 'id', label: 'ID задачи', children: task.id },
+						{
+							key: 'project',
+							label: 'ID проекта',
+							children: task.project_id ?? 'Без проекта'
+						},
+						{ key: 'author', label: 'ID автора', children: task.created_by },
+						{
+							key: 'created',
+							label: 'Создана',
+							children: task.created_at.toLocaleString('ru-RU')
+						},
+						{
+							key: 'updated',
+							label: 'Обновлена',
+							children: task.updated_at?.toLocaleString('ru-RU') ?? '—'
+						},
+						{ key: 'version', label: 'Версия', children: version }
+					]}
+				/>
+			</details>
 			<div className={styles.grid}>
 				<EditTaskForm
 					task={editedTask}
@@ -241,12 +245,41 @@ export default function TaskEditor({
 							showAssigneeAddModal={() => setAdding(true)}
 							showAssigneeRemoveModal={setRemoving}
 						/>
+						{canEdit && (
+							<FitEstimate
+								taskId={task.id}
+								version={version}
+								projectId={task.project_id}
+								hours={editedTask.hours.planned}
+								budget={editedTask.budget.planned}
+								assignees={editedTask.assignees}
+								disabled={saving}
+								onApply={(additions) => {
+									updateEditedTask((current) => ({
+										...current,
+										assignees: [...current.assignees, ...additions]
+									}));
+									setLastRemoved(null);
+								}}
+							/>
+						)}
 					</Card>
 					{editedTask.note && <TaskNote note={editedTask.note} />}
 				</div>
 			</div>
 			<TaskActivity
+				className={styles['task-activity__card']}
 				taskId={task.id}
+				onHoursCorrected={(userId, delta) =>
+					updateEditedTask((current) => ({
+						...current,
+						assignees: current.assignees.map((assignee) =>
+							assignee.user_id === userId
+								? { ...assignee, hours: (assignee.hours ?? 0) + delta }
+								: assignee
+						)
+					}))
+				}
 				version={version}
 				assignments={JSON.stringify(
 					editedTask.assignees.map(({ user_id, removed }) => ({

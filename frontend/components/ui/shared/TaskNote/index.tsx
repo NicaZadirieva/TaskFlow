@@ -1,3 +1,5 @@
+'use client';
+
 import cn from 'classnames';
 import { WarningOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import styles from './index.module.css';

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Annotated, TypeGuard
 
 from fastapi import Depends, HTTPException
@@ -65,6 +66,78 @@ class ExecutorService:
         self.executor_repo = executor_repo
         self.user_repo = user_repo
         self.project_repo = project_repo
+
+    async def permit_hours_edit(self, task_id: int, event_id: int, user: User) -> None:
+        """Grant one correction of a scoped entry; only owners may grant it."""
+        if user.role != TenantRole.OWNER:
+            raise HTTPException(403, "Owner access required")
+        event = await self.executor_repo.get_hours_entry(
+            event_id, task_id, user.tenant_id, for_update=True
+        )
+        if event is None:
+            raise HTTPException(404, "Hours entry not found")
+        event.details = {**event.details, "edit_allowed": True, "approved_by": user.id}
+        await self.executor_repo.db_session.commit()
+
+    async def correct_hours_entry(
+        self, task_id: int, event_id: int, hours: Decimal, user: User
+    ) -> None:
+        """Correct the assignee's entry once and atomically adjust totals and audit."""
+        if user.role not in (TenantRole.TEAM, TenantRole.OWNER):
+            raise HTTPException(403, "Assignee access required")
+        repo = self.executor_repo
+        session = repo.db_session
+        try:
+            entry = await repo.get_hours_entry(event_id, task_id, user.tenant_id)
+            if entry is None:
+                raise HTTPException(404, "Hours entry not found")
+            if entry.details.get("user_id") != user.id:
+                raise HTTPException(403, "Cannot correct another assignee's hours")
+            assignment = await repo.get_by_task_and_user(
+                task_id, user.id, user.tenant_id, for_update=True
+            )
+            entry = await repo.get_hours_entry(
+                event_id, task_id, user.tenant_id, for_update=True
+            )
+            if (
+                assignment is None
+                or assignment.removed
+                or not assignment.is_active
+                or entry is None
+                or entry.details.get("assignment_id") != assignment.id
+            ):
+                raise HTTPException(404, "Active assignment not found")
+            if not entry.details.get("edit_allowed"):
+                raise HTTPException(403, "Owner approval required")
+            previous = Decimal(entry.details["hours"])
+            total = (assignment.hours or Decimal(0)) + hours - previous
+            if total < 0 or total > Decimal("9999.99"):
+                raise HTTPException(409, "Correction conflicts with assignment total")
+            assignment.hours = total
+            entry.details = {
+                **entry.details,
+                "hours": str(hours),
+                "edit_allowed": False,
+            }
+            session.add(
+                TaskActivity(
+                    task_id=task_id,
+                    tenant_id=user.tenant_id,
+                    actor_id=user.id,
+                    kind="hours_corrected",
+                    details={
+                        "entry_id": entry.id,
+                        "user_id": user.id,
+                        "from": str(previous),
+                        "to": str(hours),
+                        "approved_by": entry.details.get("approved_by"),
+                    },
+                )
+            )
+            await repo.save(assignment)
+        except Exception:
+            await session.rollback()
+            raise
 
     def record_assignment(
         self, executor: Executor, actor_id: int, kind: str, reason: str | None = None

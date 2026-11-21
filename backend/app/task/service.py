@@ -1,5 +1,7 @@
+from collections.abc import Iterable
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
+from itertools import combinations
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
@@ -7,12 +9,16 @@ from fastapi import Depends, HTTPException
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
 from app.github_label.repository import GithubLabelRepoDeps
+from app.project.models import ProjectRate
 from app.project.repository import ProjectRepositoryDeps
 from app.task.access import require_assignees_in_tenant, require_project_in_tenant
 from app.task.models import Task, TaskActivity
 from app.task.schema import (
     CreateTaskExecutor,
     CreateTaskRequest,
+    EstimateExecutorOut,
+    FitEstimateRequest,
+    FitEstimateResponse,
     TaskFilters,
     TaskOut,
     TasksOut,
@@ -23,6 +29,89 @@ from app.task.schema import (
 from app.user.models import TenantRole, User
 
 from .repository import TaskRepoDeps
+
+
+def _planned_budget(assignments: Iterable[Executor | CreateTaskExecutor]) -> Decimal:
+    return sum(
+        (
+            (item.planned or Decimal(0)) * (item.hourly_rate or 0)
+            for item in assignments
+        ),
+        Decimal(0),
+    )
+
+
+def _pair_allocations(
+    first: EstimateExecutorOut,
+    second: EstimateExecutorOut,
+    hours: Decimal,
+    budget: Decimal,
+) -> list[list[EstimateExecutorOut]]:
+    if first.user_id == second.user_id or first.hourly_rate == second.hourly_rate:
+        return []
+    split = (budget - hours * second.hourly_rate) / (
+        first.hourly_rate - second.hourly_rate
+    )
+    # Check both adjacent hundredths to expose rounding gaps rather than silently
+    # modifying a submitted estimate to make the totals appear to match.
+    lower = split.quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
+    choices = []
+    for first_hours in (lower, lower + Decimal("0.01")):
+        if 0 < first_hours < hours:
+            choices.append(
+                [
+                    first.model_copy(update={"planned": first_hours}),
+                    second.model_copy(update={"planned": hours - first_hours}),
+                ]
+            )
+    return choices
+
+
+def _best_additions(
+    candidates: list[EstimateExecutorOut], hours: Decimal, budget: Decimal
+) -> list[EstimateExecutorOut]:
+    if hours <= 0 or not candidates:
+        return []
+
+    def score(choice: list[EstimateExecutorOut]) -> tuple:
+        return (
+            abs(_planned_budget(choice) - budget),
+            len(choice),
+            tuple((item.user_id, item.role_in_task) for item in choice),
+        )
+
+    best = min(
+        ([candidate.model_copy(update={"planned": hours})] for candidate in candidates),
+        key=score,
+    )
+    for first, second in combinations(candidates, 2):
+        best = min([best, *_pair_allocations(first, second, hours, budget)], key=score)
+    return best
+
+
+def _candidate_estimates(
+    candidate: User, rates: list[ProjectRate]
+) -> list[EstimateExecutorOut]:
+    roles = [
+        (rate.role, rate.hourly_rate) for rate in rates if rate.user_id == candidate.id
+    ]
+    if not roles and candidate.hourly_rate is not None:
+        roles = [("executor", candidate.hourly_rate)]
+    return [
+        EstimateExecutorOut(
+            user_id=candidate.id,
+            login=candidate.login,
+            name=candidate.name,
+            email=candidate.email,
+            role_in_task=role,
+            hourly_rate=rate,
+            hours=Decimal(0),
+            planned=Decimal(0),
+            is_active=True,
+        )
+        for role, rate in roles
+        if rate >= 0
+    ]
 
 
 class TaskService:
@@ -65,8 +154,11 @@ class TaskService:
                     )
                 )
             task.updated_at = datetime.now(UTC)
-            for field, value in dto.model_dump(exclude={"version", "tags"}).items():
+            for field, value in dto.model_dump(
+                exclude={"version", "tags", "new_executors"}
+            ).items():
                 setattr(task, field, value)
+            await self._append_executors(task, user, dto.new_executors)
             await self.github_label_repo.clear_task_tags(task_id)
             for name in dict.fromkeys(tag.name for tag in dto.tags):
                 await self.github_label_repo.attach_or_create(
@@ -191,6 +283,107 @@ class TaskService:
             )
         return executors
 
+    async def _append_executors(
+        self, task: Task, user: User, assignments: list[CreateTaskExecutor]
+    ) -> None:
+        if not assignments:
+            return
+        ids = {assignment.user_id for assignment in assignments}
+        if len(ids) != len(assignments):
+            raise HTTPException(422, "Duplicate assignee")
+        if ids & {assignment.user_id for assignment in task.executors}:
+            raise HTTPException(409, "Assignee already exists; refresh the task")
+        session = self.task_repo.db_session
+        await require_assignees_in_tenant(session, ids, user.tenant_id)
+        session.add_all(await self._create_executors(task, user.id, assignments))
+        for assignment in assignments:
+            session.add(
+                TaskActivity(
+                    task_id=task.id,
+                    tenant_id=user.tenant_id,
+                    actor_id=user.id,
+                    kind="assigned",
+                    details={
+                        "user_id": assignment.user_id,
+                        "role": assignment.role_in_task,
+                    },
+                )
+            )
+
+    async def fit_estimate(
+        self, user: User, dto: FitEstimateRequest
+    ) -> FitEstimateResponse:
+        """Preview up to two new assignees, preserving every saved and draft estimate.
+
+        Match remaining hours exactly and minimize budget deviation among single
+        assignees and pairs at 0.01-hour precision. Reject inaccessible or stale
+        task snapshots; this method never writes assignments.
+        """
+        if user.role != TenantRole.OWNER:
+            raise HTTPException(403, "Owner access required")
+        project_id = dto.project_id
+        saved: list[Executor] = []
+        if dto.task_id is not None:
+            task = await self.task_repo.get_by_id(dto.task_id, user)
+            if task is None:
+                raise HTTPException(404, "Task not found")
+            if dto.version != task.version:
+                raise HTTPException(409, "Task version is out of date")
+            project_id = task.project_id
+            saved = task.executors
+        if project_id is not None:
+            await require_project_in_tenant(
+                self.task_repo.db_session, project_id, user.tenant_id
+            )
+
+        excluded = {assignment.user_id for assignment in saved}
+        draft_ids = {assignment.user_id for assignment in dto.draft_executors}
+        if len(draft_ids) != len(dto.draft_executors):
+            raise HTTPException(422, "Duplicate assignee")
+        if excluded & draft_ids:
+            raise HTTPException(409, "Assignee already exists; refresh the task")
+        if draft_ids:
+            await require_assignees_in_tenant(
+                self.task_repo.db_session, draft_ids, user.tenant_id
+            )
+        excluded |= draft_ids
+        hours = sum(
+            (assignment.planned or Decimal(0) for assignment in saved), Decimal(0)
+        )
+        budget = _planned_budget(saved)
+        for assignment in dto.draft_executors:
+            rate = await self.project_repo.get_hourly_rate(
+                user.tenant_id, project_id, assignment.user_id, assignment.role_in_task
+            )
+            hours += assignment.planned
+            budget += assignment.planned * (rate or 0)
+
+        remaining = dto.estimated_hours - hours
+        candidates = []
+        rates = (
+            await self.project_repo.list_project_rates(project_id)
+            if project_id is not None
+            else []
+        )
+        for candidate in await self.task_repo.get_estimate_candidates(user.tenant_id):
+            if candidate.id in excluded:
+                continue
+            candidates.extend(_candidate_estimates(candidate, rates))
+
+        additions = _best_additions(
+            candidates, remaining, dto.estimated_budget - budget
+        )
+        hours += sum((item.planned for item in additions), Decimal(0))
+        budget += _planned_budget(additions)
+        return FitEstimateResponse(
+            additions=additions,
+            planned_hours=hours,
+            planned_budget=budget,
+            hours_delta=hours - dto.estimated_hours,
+            budget_delta=budget - dto.estimated_budget,
+            exact=hours == dto.estimated_hours and budget == dto.estimated_budget,
+        )
+
     async def list_activity(self, task_id: int, user: User):
         """Return task activity; raise 404 for inaccessible tasks."""
         from app.task.schema import TaskActivityOut
@@ -206,6 +399,17 @@ class TaskService:
                 kind=event.kind,
                 details=event.details,
                 created_at=event.created_at,
+                can_allow_hours_edit=(
+                    event.kind == "hours_added"
+                    and user.role == TenantRole.OWNER
+                    and not event.details.get("edit_allowed", False)
+                ),
+                can_edit_hours=(
+                    event.kind == "hours_added"
+                    and user.role in (TenantRole.OWNER, TenantRole.TEAM)
+                    and event.details.get("user_id") == user.id
+                    and event.details.get("edit_allowed", False)
+                ),
             )
             for event, name in rows
             if not (

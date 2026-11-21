@@ -5,10 +5,12 @@ from fastapi import APIRouter, HTTPException, Query
 from app.executor.schema import (
     AddHoursToExecutorRequest,
     AddHoursToExecutorResponse,
+    CorrectHoursEntryRequest,
     CreateExecutorRequest,
     CreateExecutorResponse,
     ExecutorListOut,
     ExecutorOut,
+    HoursEntryRequest,
     OwnerChangeAssigneeHoursRequest,
     OwnerChangeAssigneeHoursResponse,
     ReassignedUserTaskRequest,
@@ -28,6 +30,33 @@ from app.user.service import UserServiceDeps
 
 router = APIRouter(prefix="/v1/executor", tags=["Executors"])
 logger = logging.getLogger(__name__)
+
+
+@router.put("/hours/{event_id}/permission", status_code=204)
+async def permit_hours_edit(
+    event_id: int,
+    dto: HoursEntryRequest,
+    service: ExecutorServiceDeps,
+    current_user: ActiveUserDeps,
+    access: TaskAccessDeps,
+):
+    """Allow the assignee to correct one hours entry after owner approval."""
+    access.require_owner()
+    await access.require_task(dto.task_id)
+    await service.permit_hours_edit(dto.task_id, event_id, current_user)
+
+
+@router.put("/hours/{event_id}/correction", status_code=204)
+async def correct_hours_entry(
+    event_id: int,
+    dto: CorrectHoursEntryRequest,
+    service: ExecutorServiceDeps,
+    current_user: ActiveUserDeps,
+    access: TaskAccessDeps,
+):
+    """Correct the caller's approved hours entry within an accessible task."""
+    await access.require_task(dto.task_id)
+    await service.correct_hours_entry(dto.task_id, event_id, dto.hours, current_user)
 
 
 # ---------- ADD HOURS -------

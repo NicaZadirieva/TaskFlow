@@ -12,6 +12,7 @@ import getServerUsersReq from '@/api/requests/user/get_users/server/get_users.re
 import { TenantRole } from '@/api/types/user.types';
 import TaskProjectEditor from '@/components/ui/task/features/TaskProjectEditor';
 import getProjectsServerReq from '@/api/requests/project/get_projects/server/req';
+import { DividerWithMargins } from '@/components/ui/shared';
 
 function isValidTaskId(taskId: number) {
 	return Number.isSafeInteger(taskId) && taskId > 0;
@@ -62,6 +63,7 @@ export default async function TaskPage({ params }: TaskPageParams) {
 				/>
 			)}
 			<FailedEstimation key={mapped.id} taskId={mapped.id} failed={mapped.estimation_failed} role={user.role} />
+			<DividerWithMargins />
 			<TaskEditor
 				key={`${mapped.id}-${mapped.version}`}
 				task={mapped}

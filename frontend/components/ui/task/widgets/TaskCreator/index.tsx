@@ -27,6 +27,7 @@ import { TaskNote } from '../../../shared';
 import ShowMetrics from '../../entities/ShowMetrics';
 import TaskHeader from '../../entities/TaskHeader';
 import EditTaskForm from '../../features/EditTaskForm';
+import FitEstimate from '../../features/FitEstimate/FitEstimate';
 
 const createEmptyTask = (): TaskWithoutAssignees => ({
 	title: '',
@@ -50,6 +51,7 @@ export default function TaskCreator({
 	initialUsers,
 	projectOptions,
 	fixedProjectId,
+	canAssign = false,
 	onCreated,
 	onCancel
 }: {
@@ -57,6 +59,7 @@ export default function TaskCreator({
 	initialUsers?: User[];
 	projectOptions: { value: number; label: string }[];
 	fixedProjectId?: number;
+	canAssign?: boolean;
 	onCreated?: () => void;
 	onCancel?: () => void;
 }) {
@@ -271,6 +274,19 @@ export default function TaskCreator({
 							showAssigneeAddModal={() => setAdding(true)}
 							showAssigneeRemoveModal={setRemoving}
 						/>
+						{canAssign && (
+							<FitEstimate
+								projectId={task.project_id}
+								hours={task.hours.planned}
+								budget={task.budget.planned}
+								assignees={assignees}
+								disabled={saveTaskMutation.isPending}
+								onApply={(additions) => {
+									setAssignees((current) => [...current, ...additions]);
+									setLastRemoved(null);
+								}}
+							/>
+						)}
 					</Card>
 
 					{task.note && <TaskNote note={task.note} />}

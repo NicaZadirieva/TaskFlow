@@ -124,6 +124,38 @@ and counts only matching accessible tasks. Changing the page size starts at
 the first page. Both `/v1/task/all` and `/v1/task/my` accept `q`; `%` and `_`
 are treated as literal characters.
 
+## Automatic task estimate fitting
+
+Owners can use «Подобрать исполнителей под план» in both task creation and
+editing, including the creation dialog inside a project. Set the reference
+planned hours and budget, preview the suggested assignments, then apply and
+save the task. Changing the form targets or assignments invalidates the preview.
+
+`POST /v1/task/fit-estimate` is a read-only preview. It accepts `project_id`,
+optional `task_id` and `version`, `estimated_hours`, `estimated_budget`, and
+`draft_executors` (`user_id`, `role_in_task`, `planned`). Saved assignments are
+loaded on the backend, including historical assignments; their hours, plans,
+and saved rates are never replaced. Draft assignments also keep their hours.
+
+Candidates are active OWNER/TEAM users in the same tenant, matching the manual
+assignment permissions. The project has no separate membership roster. Project
+role rates take precedence; users without project rates use their default rate
+and the `executor` role. Users without a rate and already assigned users are
+excluded. No other tenant's users or projects can participate.
+
+The preview considers single new assignees and pairs of distinct users, fills
+remaining hours at 0.01-hour precision, and minimizes the budget difference
+within those choices. It returns `additions`, totals, signed deviations and
+`exact`. It reports a non-exact result when fixed hours exceed the target,
+there are no eligible candidates, or the budget cannot be matched. An exact
+match using three or more new assignees is not searched.
+
+New-task assignments use the existing creation payload. Task updates accept
+`new_executors`, append them atomically and record assignment history, while
+preserving existing assignments. Repeated or historical user IDs fail with 409;
+stale task versions also fail with 409. Rates are resolved again on save using
+the existing server-side rate rules.
+
 ## Preliminary project estimate
 
 `GET /v1/project` and `GET /v1/project/{id}` return `preliminary_estimate`

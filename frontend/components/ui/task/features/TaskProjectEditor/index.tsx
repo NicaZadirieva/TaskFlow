@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, Card, Form, Select, message } from 'antd';
+import { Button, Flex, Select, message } from 'antd';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import styles from './index.module.css';
 import updateTaskProject from '@/api/requests/task/update_project/client/req';
 
 export default function TaskProjectEditor({
@@ -33,24 +34,30 @@ export default function TaskProjectEditor({
 		}
 	};
 	return (
-		<Card title="Проект задачи">
+		<Flex align="center" gap="small" wrap="wrap">
 			{contextHolder}
-			<Form layout="vertical" onFinish={save}>
-				<Form.Item label="Проект">
-					<Select
-						value={value ?? undefined}
-						onChange={(next) => setValue(next ?? null)}
-						options={options}
-						allowClear
-						showSearch={{ optionFilterProp: 'label' }}
 
-						placeholder="Без проекта"
-					/>
-				</Form.Item>
-				<Button type="primary" htmlType="submit" loading={saving}>
-					Сохранить проект
-				</Button>
-			</Form>
-		</Card>
+			<Select
+				aria-label="Проект задачи"
+				className={styles.select}
+				disabled={saving}
+				value={value ?? undefined}
+				onChange={(next) => setValue(next ?? null)}
+				options={options}
+				allowClear
+				showSearch={{ optionFilterProp: 'label' }}
+
+				placeholder="Без проекта"
+			/>
+
+			<Button
+				type="text"
+				onClick={save}
+				loading={saving}
+				disabled={value === (projectId ?? null)}
+			>
+				Сохранить проект
+			</Button>
+		</Flex>
 	);
 }
