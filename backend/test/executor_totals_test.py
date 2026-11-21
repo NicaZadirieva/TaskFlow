@@ -4,7 +4,9 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.compiler import compiles
 
 from app.executor.models import Executor
 from app.executor.repository import ExecutorRepository
@@ -14,8 +16,14 @@ from app.executor.schema import (
     OwnerChangeAssigneeHoursRequest,
 )
 from app.executor.service import ExecutorService
+from app.task.models import TaskActivity
 from app.task.repository import TaskRepository
 from app.user.models import TenantRole, User
+
+
+@compiles(JSONB, "sqlite")
+def compile_jsonb_for_sqlite(element, compiler, **kwargs):
+    return "JSON"
 
 
 @pytest.mark.parametrize("operation", ["add", "change"])
@@ -26,6 +34,7 @@ def test_hours_response_totals(tmp_path, operation):
             async with engine.begin() as connection:
                 await connection.run_sync(User.__table__.create)
                 await connection.run_sync(Executor.__table__.create)
+                await connection.run_sync(TaskActivity.__table__.create)
             async with async_sessionmaker(engine, expire_on_commit=False)() as session:
                 session.add_all(
                     [

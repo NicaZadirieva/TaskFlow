@@ -206,6 +206,17 @@ class TaskService:
                 kind=event.kind,
                 details=event.details,
                 created_at=event.created_at,
+                can_allow_hours_edit=(
+                    event.kind == "hours_added"
+                    and user.role == TenantRole.OWNER
+                    and not event.details.get("edit_allowed", False)
+                ),
+                can_edit_hours=(
+                    event.kind == "hours_added"
+                    and user.role in (TenantRole.OWNER, TenantRole.TEAM)
+                    and event.details.get("user_id") == user.id
+                    and event.details.get("edit_allowed", False)
+                ),
             )
             for event, name in rows
             if not (

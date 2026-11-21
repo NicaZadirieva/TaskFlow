@@ -383,3 +383,5 @@ class TaskActivityOut(BaseModel):
     kind: str
     details: dict[str, Any]
     created_at: datetime
+    can_allow_hours_edit: bool = False
+    can_edit_hours: bool = False

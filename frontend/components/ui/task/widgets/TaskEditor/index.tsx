@@ -250,6 +250,16 @@ export default function TaskEditor({
 			</div>
 			<TaskActivity
 				taskId={task.id}
+				onHoursCorrected={(userId, delta) =>
+					updateEditedTask((current) => ({
+						...current,
+						assignees: current.assignees.map((assignee) =>
+							assignee.user_id === userId
+								? { ...assignee, hours: (assignee.hours ?? 0) + delta }
+								: assignee
+						)
+					}))
+				}
 				version={version}
 				assignments={JSON.stringify(
 					editedTask.assignees.map(({ user_id, removed }) => ({
