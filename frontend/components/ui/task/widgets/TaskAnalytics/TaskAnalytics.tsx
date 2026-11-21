@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Skeleton, Statistic, Typography } from 'antd';
+import Link from 'next/link';
 import getTaskStatisticsReq from '@/api/requests/task/get_statistics/client/req';
 import styles from './TaskAnalytics.module.css';
 
@@ -21,20 +22,30 @@ export default function TaskAnalytics() {
 			<Alert
 				type="error"
 				title="Не удалось загрузить статистику"
-				action={<Button onClick={() => void statistics.refetch()}>Повторить</Button>}
+				action={
+					<Button onClick={() => void statistics.refetch()}>Повторить</Button>
+				}
 			/>
 		);
 	}
 	const data = statistics.data;
 	return (
 		<section aria-label="Аналитика задач" className={styles.grid}>
-			<Card title="Срочные задачи">
+			<Card
+				title={
+					<Link href="/tasks?priority=high&priority=critical&status=OPEN&status=IN_PROGRESS&status=BACKLOG">
+						Срочные задачи
+					</Link>
+				}
+			>
 				<Statistic title="Требуют внимания" value={data.urgent_tasks} />
 				<Typography.Paragraph type="secondary" className={styles.hint}>
 					Незавершённые задачи с высоким или критическим приоритетом.
 				</Typography.Paragraph>
 			</Card>
-			<Card title="Просроченные задачи">
+			<Card
+				title={<Link href="/tasks?deadline=overdue">Просроченные задачи</Link>}
+			>
 				<Statistic title="Не завершены в срок" value={data.overdue_tasks} />
 				<Typography.Paragraph type="secondary" className={styles.hint}>
 					Срок выполнения уже прошёл, а задачи ещё не завершены.
@@ -42,10 +53,34 @@ export default function TaskAnalytics() {
 			</Card>
 			<Card title="Бюджет и время">
 				<div className={styles.totals}>
-					<Statistic title="Плановый бюджет" value={Number(data.estimated_budget)} suffix="₽" precision={2} />
-					<Statistic title="Фактические затраты" value={Number(data.actual_budget)} suffix="₽" precision={2} />
-					<Statistic title="Запланировано времени" value={Number(data.estimated_hours)} suffix="ч" precision={2} />
-					<Statistic title="Потрачено времени" value={Number(data.actual_hours)} suffix="ч" precision={2} />
+					<Statistic
+						title="Плановый бюджет"
+						value={Number(data.estimated_budget)}
+						suffix="₽"
+						precision={2}
+						groupSeparator=" "
+					/>
+					<Statistic
+						title="Фактические затраты"
+						value={Number(data.actual_budget)}
+						suffix="₽"
+						precision={2}
+						groupSeparator=" "
+					/>
+					<Statistic
+						title="Запланировано времени"
+						value={Number(data.estimated_hours)}
+						suffix="ч"
+						precision={2}
+						groupSeparator=" "
+					/>
+					<Statistic
+						title="Потрачено времени"
+						value={Number(data.actual_hours)}
+						suffix="ч"
+						precision={2}
+						groupSeparator=" "
+					/>
 				</div>
 				<Typography.Paragraph type="secondary" className={styles.hint}>
 					По всем задачам, включая завершённые. Фактические затраты рассчитаны
