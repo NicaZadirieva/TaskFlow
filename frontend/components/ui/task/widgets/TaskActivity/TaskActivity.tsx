@@ -10,6 +10,7 @@ import {
 	InputNumber,
 	Modal,
 	Select,
+	Space,
 	Spin,
 	Tabs
 } from 'antd';
@@ -190,16 +191,20 @@ export default function TaskActivity({
 				okButtonProps={{ disabled: hours === null || hours < 0 }}
 				cancelButtonProps={{ disabled: saving }}
 			>
-				<InputNumber
-					aria-label="Исправленное количество часов"
-					min={0}
-					max={9999.99}
-					precision={2}
-					value={hours}
-					onChange={setHours}
-					disabled={saving}
-					addonAfter="ч"
-				/>
+				<Space.Compact>
+					<InputNumber
+						aria-label="Исправленное количество часов"
+						min={0}
+						max={9999.99}
+						precision={2}
+						value={hours}
+						onChange={setHours}
+						disabled={saving}
+					>
+						ч
+					</InputNumber>
+				</Space.Compact>
+				
 			</Modal>
 			{error && (
 				<Alert
