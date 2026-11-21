@@ -13,6 +13,7 @@ import { visibleTasks } from '@/utils/visibleTasks';
 import { TenantRole } from '@/api/types/user.types';
 import ClientTaskNotice from '../../entities/ClientTaskNotice';
 import { Empty } from 'antd';
+import TaskExport from '../../features/TaskExport/TaskExport';
 
 export default function TasksInRow({
 	currentUser,
@@ -44,6 +45,7 @@ export default function TasksInRow({
 	});
 	return (
 		<>
+			<TaskExport tasks={visibleTasks(tasks, currentUser.role)} search={search} />
 			{currentUser.role === TenantRole.CLIENT && <ClientTaskNotice />}
 			{visibleTasks(tasks, currentUser.role).length === 0 && (
 				<Empty description="Задачи не найдены. Попробуйте изменить фильтры." />

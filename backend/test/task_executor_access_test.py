@@ -1,6 +1,10 @@
+import csv
 from asyncio import run
 from contextlib import asynccontextmanager
+from io import BytesIO, StringIO
 from unittest.mock import AsyncMock, Mock
+from xml.etree.ElementTree import fromstring
+from zipfile import ZipFile
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -853,3 +857,84 @@ def test_task_search_treats_wildcards_literally(api, query):
     data = client.get("/v1/task/all", params={"q": query}).json()
     assert data["total"] == 1
     assert data["items"][0]["id"] == 1
+
+
+def _export_rows(response, format):
+    if format == "csv":
+        assert response.content.startswith(b"\xef\xbb\xbf")
+        return list(
+            csv.reader(StringIO(response.content.decode("utf-8-sig")), delimiter=";")
+        )
+    with ZipFile(BytesIO(response.content)) as archive:
+        for name in archive.namelist():
+            fromstring(archive.read(name))
+        sheet = fromstring(archive.read("xl/worksheets/sheet1.xml"))
+    ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    assert sheet.findall(".//s:f", ns) == []
+    return [
+        [cell.text or "" for cell in row.findall("s:c/s:is/s:t", ns)]
+        for row in sheet.findall("s:sheetData/s:row", ns)
+    ]
+
+
+@pytest.mark.parametrize("format", ["csv", "excel"])
+@pytest.mark.parametrize("actor_id", [1, 2, 4, 6])
+def test_export_preserves_list_scope_filters_sorting_and_page(api, format, actor_id):
+    client, actor, _ = api
+    actor["id"] = actor_id
+    params = {"limit": 1, "offset": 0, "sort_by": "priority", "sort_order": "asc"}
+    for extra in [
+        {},
+        {"offset": 1},
+        {"q": "absent"},
+        {"status": "OPEN"},
+        {"user_ids": 4},
+        {"tag_ids": 1},
+        {"priority": "high"},
+        {"deadline": "overdue"},
+    ]:
+        query = {**params, **extra}
+        expected = client.get("/v1/task/all", params=query)
+        assert expected.status_code == 200, expected.text
+        response = client.get("/v1/task/export", params={**query, "format": format})
+        assert response.status_code == 200, response.text
+        rows = _export_rows(response, format)
+        assert rows[0][-1] == "Неудачная оценка"
+        assert [int(row[0]) for row in rows[1:]] == [
+            task["id"] for task in expected.json()["items"]
+        ]
+        assert response.headers["cache-control"] == "no-store"
+        extension = "csv" if format == "csv" else "xlsx"
+        assert (
+            response.headers["content-disposition"]
+            == f'attachment; filename="tasks.{extension}"'
+        )
+
+
+@pytest.mark.parametrize("format", ["csv", "excel"])
+def test_export_estimation_flag_special_characters_and_formula_safety(api, format):
+    client, _, engine = api
+    with Session(engine) as session:
+        task = session.get(Task, 1)
+        task.title = '=HYPERLINK("url")'
+        task.description = 'Кириллица; "кавычки"\n& <текст>'
+        task.estimation_failed = True
+        session.commit()
+    response = client.get("/v1/task/export", params={"format": format})
+    assert response.status_code == 200
+    rows = _export_rows(response, format)
+    task_row = next(row for row in rows[1:] if row[0] == "1")
+    assert task_row[1] == ("'" if format == "csv" else "") + '=HYPERLINK("url")'
+    assert task_row[2] == 'Кириллица; "кавычки"\n& <текст>'
+    assert task_row[-1] == "Да"
+    assert any(row[-1] == "Нет" for row in rows[1:])
+
+
+def test_export_rejects_invalid_format_and_inactive_user(api):
+    client, _, engine = api
+    assert client.get("/v1/task/export?format=pdf").status_code == 422
+    assert client.get("/v1/task/export?limit=501").status_code == 422
+    with Session(engine) as session:
+        session.get(User, 1).is_active = False
+        session.commit()
+    assert client.get("/v1/task/export").status_code == 403

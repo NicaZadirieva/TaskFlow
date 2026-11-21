@@ -1,6 +1,7 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import Response
 
 from app.github_label.schema import GithubLabelOut
 from app.task.access import ActiveUserDeps, TaskAccessDeps
@@ -23,6 +24,32 @@ from app.task.schema import (
 from app.task.service import TaskServiceDeps
 
 router = APIRouter(prefix="/v1/task", tags=["Tasks"])
+
+
+@router.get("/export", response_class=Response)
+async def export_tasks(
+    filters: TaskFiltersDeps,
+    service: TaskServiceDeps,
+    user: ActiveUserDeps,
+    format: Literal["csv", "excel"] = "csv",
+    user_ids: Annotated[CsvIntList | None, Query(explode=False)] = None,
+) -> Response:
+    """Download the accessible filtered task page as CSV or an Excel workbook."""
+    content = await service.export_tasks(user, filters, user_ids, format)
+    extension = "csv" if format == "csv" else "xlsx"
+    media_type = (
+        "text/csv; charset=utf-8"
+        if format == "csv"
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    return Response(
+        content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="tasks.{extension}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.post("/fit-estimate", response_model=FitEstimateResponse)
