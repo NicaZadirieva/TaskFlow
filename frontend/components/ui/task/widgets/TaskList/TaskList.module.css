@@ -1,8 +1,9 @@
 .filters {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
-	margin-bottom: 8px;
+	align-items: center;
+	gap: 16px;
+	padding: 20px 0 24px;
 }
 
 .page {

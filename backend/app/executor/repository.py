@@ -10,7 +10,7 @@ from app.executor.schema import AddHoursToExecutorRequest
 from app.github_label.models import GithubLabel
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
-from app.task.models import Task
+from app.task.models import Task, TaskActivity
 from app.user.models import User
 
 
@@ -38,7 +38,10 @@ class ExecutorRepository:
         return assigned
 
     async def add_hours(
-        self, tenant_id: int, dto: AddHoursToExecutorRequest
+        self,
+        tenant_id: int,
+        dto: AddHoursToExecutorRequest,
+        actor_id: int | None = None,
     ) -> Executor:
         stmt = (
             update(Executor)
@@ -63,6 +66,16 @@ class ExecutorRepository:
         if assigned is None:
             await self.db_session.rollback()
             raise HTTPException(404, "Active assignment not found")
+        if dto.comment and dto.comment.strip():
+            self.db_session.add(
+                TaskActivity(
+                    task_id=dto.task_id,
+                    tenant_id=tenant_id,
+                    actor_id=actor_id,
+                    kind="comment",
+                    details={"text": dto.comment.strip()},
+                )
+            )
         await self.db_session.commit()
         await self.db_session.refresh(assigned)
         return assigned

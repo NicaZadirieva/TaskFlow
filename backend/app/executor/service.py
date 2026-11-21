@@ -1,5 +1,7 @@
 from typing import Annotated, TypeGuard
 
+from fastapi import Depends, HTTPException
+
 from app.executor.models import Executor
 from app.executor.repository import ExecutorRepoDeps
 from app.executor.schema import (
@@ -14,7 +16,6 @@ from app.project.repository import ProjectRepositoryDeps
 from app.task.models import TaskActivity
 from app.user.models import TenantRole, User
 from app.user.repository import UserRepoDeps
-from fastapi import Depends, HTTPException
 
 
 def _is_active_assignee(user: User | None) -> TypeGuard[User]:
@@ -111,8 +112,14 @@ class ExecutorService:
     async def get_all_planned_hours(self, task_id: int, tenant_id: int):
         return await self.executor_repo.get_planned_by_all_users(task_id, tenant_id)
 
-    async def add_hours_to_task(self, tenant_id: int, dto: AddHoursToExecutorRequest):
-        return await self.executor_repo.add_hours(tenant_id, dto)
+    async def add_hours_to_task(
+        self,
+        tenant_id: int,
+        dto: AddHoursToExecutorRequest,
+        actor_id: int | None = None,
+    ):
+        """Save hours and an optional comment in the same transaction."""
+        return await self.executor_repo.add_hours(tenant_id, dto, actor_id)
 
     async def create_executor(
         self, user_id: int, tenant_id: int, dto: CreateExecutorRequest

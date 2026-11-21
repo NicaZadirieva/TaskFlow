@@ -43,6 +43,7 @@ class AddHoursToExecutorRequest(BaseModel):
     task_id: int
     user_id: int
     today_hours_to_add: Decimal = Field(ge=0)
+    comment: str | None = Field(default=None, max_length=5000)
 
 
 class AddHoursToExecutorResponse(BaseModel):

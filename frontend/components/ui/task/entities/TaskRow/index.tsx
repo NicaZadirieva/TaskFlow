@@ -275,6 +275,7 @@ export default function TaskRow({
 			</Card>
 			<TimeCostsEditor
 				open={showTimeEditor}
+				taskId={task.id}
 				assignee={currentAssignee}
 				taskTitle={task.title}
 				onClose={() => {

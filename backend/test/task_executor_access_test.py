@@ -22,7 +22,7 @@ from app.project.models import Project
 from app.project.repository import ProjectRepository
 from app.project.routes import router as project_router
 from app.shared.db import Base, get_session
-from app.task.models import Status, Task
+from app.task.models import Status, Task, TaskActivity
 from app.task.repository import TaskRepository
 from app.task.routes import router as task_router
 from app.task.schema import CreateTaskRequest
@@ -636,11 +636,22 @@ def test_add_hours_requires_active_assignment_and_permission(
             "task_id": task_id,
             "user_id": user_id,
             "today_hours_to_add": 2,
+            "comment": "  Работа над задачей  ",
         },
     )
     assert response.status_code == status, response.json()
     with Session(engine) as session:
         assert session.get(Executor, assignment_id).hours == (3 if status == 200 else 1)
+        comments = list(
+            session.scalars(select(TaskActivity).where(TaskActivity.kind == "comment"))
+        )
+        if status == 200:
+            assert len(comments) == 1
+            assert comments[0].details == {"text": "Работа над задачей"}
+            assert comments[0].actor_id == actor_id
+            assert comments[0].tenant_id == 1
+        else:
+            assert comments == []
 
 
 def test_owner_can_manage_assignments_in_own_tenant(api):

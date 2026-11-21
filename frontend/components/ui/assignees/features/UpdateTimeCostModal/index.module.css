@@ -1,0 +1,27 @@
+.content {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding-top: 16px;
+}
+
+.timeRow {
+	display: flex;
+	gap: 16px;
+}
+
+.timeField {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.timeInput {
+	width: 100%;
+}
+
+.total {
+	margin-bottom: 8px;
+}
