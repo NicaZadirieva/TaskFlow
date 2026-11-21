@@ -17,6 +17,18 @@ beforeEach(() => {
 	navigation.search = 'priority=high&tag=2&sortBy=due_date&offset=100';
 });
 
+it('keeps explicit IDs on pagination and clears them when opening all tasks', async () => {
+	navigation.search = 'ids=11,22&view=list&limit=10';
+	render(<TaskListControls total={22} />);
+	expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+	await userEvent.click(screen.getByTitle('2'));
+	const params = new URL(navigation.push.mock.calls[0][0], 'http://localhost').searchParams;
+	expect(params.get('ids')).toBe('11,22');
+	expect(params.get('offset')).toBe('10');
+	await userEvent.click(screen.getByRole('button', { name: 'Все задачи' }));
+	expect(navigation.push).toHaveBeenLastCalledWith('/tasks?view=list', { scroll: false });
+});
+
 it('preserves filters, sorting and offset when switching to the list', async () => {
 	render(<TaskListControls />);
 	await userEvent.click(screen.getByText('Список'));

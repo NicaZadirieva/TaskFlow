@@ -7,6 +7,7 @@ export type TaskSortBy = 'created_at' | 'due_date' | 'priority';
 export type TaskSortOrder = 'asc' | 'desc';
 
 export interface TaskFilters {
+	ids?: number[];
 	q: string;
 	tag_ids: number[];
 	user_ids: number[];

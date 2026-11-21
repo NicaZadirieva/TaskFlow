@@ -54,13 +54,15 @@ export default async function TaskList({
 		<div className={styles.page}>
 			<Suspense fallback={null}>
 				<TaskListControls total={tasks.total} />
-				<div className={styles.filters}>
-					<PriorityTaskFilter />
-					<StatusTaskFilter role={currentUser.role} />
-					{tags && <TagsFilter initialData={tags} />}
-					{assignees && <AssigneesFilter initialData={assignees} />}
-					<DeadlineFilter />
-				</div>
+				{filters.ids === undefined && (
+					<div className={styles.filters}>
+						<PriorityTaskFilter />
+						<StatusTaskFilter role={currentUser.role} />
+						{tags && <TagsFilter initialData={tags} />}
+						{assignees && <AssigneesFilter initialData={assignees} />}
+						<DeadlineFilter />
+					</div>
+				)}
 			</Suspense>
 
 			<TasksView

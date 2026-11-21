@@ -1,8 +1,12 @@
+import csv
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from decimal import ROUND_FLOOR, Decimal
+from io import BytesIO, StringIO
 from itertools import combinations
 from typing import Annotated
+from xml.etree.ElementTree import Element, SubElement, tostring
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from fastapi import Depends, HTTPException
 
@@ -29,6 +33,68 @@ from app.task.schema import (
 from app.user.models import TenantRole, User
 
 from .repository import TaskRepoDeps
+
+
+def _csv_text(value: str) -> str:
+    # CSV quoting does not stop spreadsheet applications from evaluating formulas.
+    if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(
+        ("\t", "\r", "\n")
+    ):
+        return "'" + value
+    return value
+
+
+def _xml_text(value: str) -> str:
+    return "".join(
+        character
+        for character in value
+        if ord(character) in (9, 10, 13)
+        or 32 <= ord(character) <= 0xD7FF
+        or 0xE000 <= ord(character) <= 0xFFFD
+        or 0x10000 <= ord(character) <= 0x10FFFF
+    )
+
+
+def _xlsx_workbook(rows: list[list[str]]) -> bytes:
+    namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    sheet = Element("worksheet", xmlns=namespace)
+    data = SubElement(sheet, "sheetData")
+    for values in rows:
+        row = SubElement(data, "row")
+        for value in values:
+            # Explicit strings keep task content literal, including formula prefixes.
+            cell = SubElement(row, "c", t="inlineStr")
+            text = SubElement(SubElement(cell, "is"), "t", {"xml:space": "preserve"})
+            text.text = _xml_text(value)
+    output = BytesIO()
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            """<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+</Types>""",
+        )
+        archive.writestr(
+            "_rels/.rels",
+            """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""",
+        )
+        archive.writestr(
+            "xl/workbook.xml",
+            f'''<workbook xmlns="{namespace}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Задачи" sheetId="1" r:id="rId1"/></sheets></workbook>''',
+        )
+        archive.writestr(
+            "xl/_rels/workbook.xml.rels",
+            """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
+        )
+        archive.writestr(
+            "xl/worksheets/sheet1.xml",
+            tostring(sheet, encoding="utf-8", xml_declaration=True),
+        )
+    return output.getvalue()
 
 
 def _planned_budget(assignments: Iterable[Executor | CreateTaskExecutor]) -> Decimal:
@@ -115,10 +181,53 @@ def _candidate_estimates(
 
 
 class TaskService:
-    async def get_statistics(self, user: User) -> TaskStatisticsOut:
-        """Return statistics over tasks accessible to the active tenant user."""
+    async def export_tasks(
+        self, user: User, filters: TaskFilters, user_ids: list[int] | None, format: str
+    ) -> bytes:
+        """Export the accessible filtered page as CSV or XLSX, preserving list order."""
+        page = await self.list_tasks(user, filters, user_ids)
+        rows = [
+            [
+                "ID",
+                "Название",
+                "Описание",
+                "Статус",
+                "Приоритет",
+                "Срок",
+                "Исполнители",
+                "Теги",
+                "Неудачная оценка",
+            ]
+        ]
+        for task in page.items:
+            rows.append(
+                [
+                    str(task.id),
+                    task.title,
+                    task.description or "",
+                    task.status.value,
+                    task.priority.value,
+                    task.due_date.isoformat() if task.due_date else "",
+                    ", ".join(
+                        executor.name
+                        for executor in task.executors
+                        if executor.is_active and not executor.removed
+                    ),
+                    ", ".join(tag.name for tag in task.tags),
+                    "Да" if task.estimation_failed else "Нет",
+                ]
+            )
+        if format == "csv":
+            output = StringIO(newline="")
+            writer = csv.writer(output, delimiter=";")
+            writer.writerows([[_csv_text(cell) for cell in row] for row in rows])
+            return output.getvalue().encode("utf-8-sig")
+        return _xlsx_workbook(rows)
+
+    async def get_statistics(self, user: User, project_id: int | None = None) -> TaskStatisticsOut:
+        """Return project-filtered statistics within the active tenant user’s task access."""
         return TaskStatisticsOut.model_validate(
-            await self.task_repo.get_statistics(user, datetime.now(UTC))
+            await self.task_repo.get_statistics(user, datetime.now(UTC), project_id)
         )
 
     def __init__(
