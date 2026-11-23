@@ -177,3 +177,5 @@ zero. Manually entered task budgets and actual hours do not affect this estimate
 Tenant and role visibility apply before aggregation, so TEAM and CLIENT totals
 can differ from OWNER totals. Project cards and details display this value as
 «Предварительная оценка»; it is not a final invoice.
+
+Автоподбор в создании и редактировании задачи позволяет добавлять строки «роль — количество». Роли должны совпадать со ставками проекта (для общей ставки — `executor`). Количество относится к новым назначениям; сохранённые исполнители и часы не меняются. Без строк сохраняется подбор одного или двух исполнителей.

@@ -21,6 +21,7 @@ from app.task.schema import (
     CreateTaskExecutor,
     CreateTaskRequest,
     EstimateExecutorOut,
+    EstimateRoleRequirement,
     FitEstimateRequest,
     FitEstimateResponse,
     TaskFilters,
@@ -155,6 +156,62 @@ def _best_additions(
     return best
 
 
+def _required_additions(
+    candidates: list[EstimateExecutorOut],
+    requirements: list[EstimateRoleRequirement],
+    hours: Decimal,
+    budget: Decimal,
+) -> list[EstimateExecutorOut]:
+    counts: dict[str, int] = {}
+    for requirement in requirements:
+        counts[requirement.role] = counts.get(requirement.role, 0) + requirement.count
+    if sum(counts.values()) > len({item.user_id for item in candidates}):
+        raise HTTPException(422, "Not enough eligible assignees for requested roles")
+    slots = [role for role, count in counts.items() for _ in range(count)]
+    if hours < Decimal("0.01") * len(slots):
+        raise HTTPException(422, "Not enough remaining hours for requested assignees")
+    matched: dict[int, tuple[int, EstimateExecutorOut]] = {}
+
+    def match(slot: int, visited: set[int]) -> bool:
+        for candidate in candidates:
+            if candidate.role_in_task != slots[slot] or candidate.user_id in visited:
+                continue
+            visited.add(candidate.user_id)
+            previous = matched.get(candidate.user_id)
+            if previous is None or match(previous[0], visited):
+                matched[candidate.user_id] = (slot, candidate)
+                return True
+        return False
+
+    for slot in range(len(slots)):
+        if not match(slot, set()):
+            raise HTTPException(
+                422, "Not enough eligible assignees for requested roles"
+            )
+    selected = [item for _, item in sorted(matched.values(), key=lambda pair: pair[0])]
+    share = (hours / len(selected)).quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
+    additions = [item.model_copy(update={"planned": share}) for item in selected]
+    additions[0].planned += hours - share * len(selected)
+    # Keep every requested person while approaching the budget with pairwise transfers.
+    for first, second in combinations(additions, 2):
+        available = first.planned + second.planned
+        target = budget - _planned_budget(additions) + _planned_budget([first, second])
+        choices = _pair_allocations(first, second, available, target)
+        for first_hours in (Decimal("0.01"), available - Decimal("0.01")):
+            choices.append(
+                [
+                    first.model_copy(update={"planned": first_hours}),
+                    second.model_copy(update={"planned": available - first_hours}),
+                ]
+            )
+        best = min(
+            [[first, second], *choices],
+            key=lambda pair: abs(_planned_budget(pair) - target),
+        )
+        first.planned, second.planned = best[0].planned, best[1].planned
+    return additions
+
+
 def _candidate_estimates(
     candidate: User, rates: list[ProjectRate]
 ) -> list[EstimateExecutorOut]:
@@ -224,7 +281,9 @@ class TaskService:
             return output.getvalue().encode("utf-8-sig")
         return _xlsx_workbook(rows)
 
-    async def get_statistics(self, user: User, project_id: int | None = None) -> TaskStatisticsOut:
+    async def get_statistics(
+        self, user: User, project_id: int | None = None
+    ) -> TaskStatisticsOut:
         """Return project-filtered statistics within the active tenant user’s task access."""
         return TaskStatisticsOut.model_validate(
             await self.task_repo.get_statistics(user, datetime.now(UTC), project_id)
@@ -422,11 +481,9 @@ class TaskService:
     async def fit_estimate(
         self, user: User, dto: FitEstimateRequest
     ) -> FitEstimateResponse:
-        """Preview up to two new assignees, preserving every saved and draft estimate.
+        """Preview requested role counts or default singles/pairs without writing.
 
-        Match remaining hours exactly and minimize budget deviation among single
-        assignees and pairs at 0.01-hour precision. Reject inaccessible or stale
-        task snapshots; this method never writes assignments.
+        Preserve fixed estimates; reject inaccessible, stale or unfillable requests.
         """
         if user.role != TenantRole.OWNER:
             raise HTTPException(403, "Owner access required")
@@ -479,8 +536,15 @@ class TaskService:
                 continue
             candidates.extend(_candidate_estimates(candidate, rates))
 
-        additions = _best_additions(
-            candidates, remaining, dto.estimated_budget - budget
+        additions = (
+            _required_additions(
+                candidates,
+                dto.role_requirements,
+                remaining,
+                dto.estimated_budget - budget,
+            )
+            if dto.role_requirements
+            else _best_additions(candidates, remaining, dto.estimated_budget - budget)
         )
         hours += sum((item.planned for item in additions), Decimal(0))
         budget += _planned_budget(additions)

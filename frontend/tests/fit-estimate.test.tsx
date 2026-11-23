@@ -86,3 +86,18 @@ it('sends only unsaved assignments to the update API', async () => {
 		vi.unstubAllGlobals();
 	}
 });
+
+
+it('sends multiple role counts and invalidates the preview when requirements change', async () => {
+	render(<FitEstimate hours={8} budget={1300} assignees={[]} onApply={vi.fn()} />);
+	fireEvent.click(screen.getByRole('button', { name: 'Добавить роль' }));
+	fireEvent.change(screen.getByLabelText('Роль 1'), { target: { value: 'Backend' } });
+	fireEvent.change(screen.getByLabelText('Количество 1'), { target: { value: '3' } });
+	fireEvent.click(screen.getByRole('button', { name: 'Добавить роль' }));
+	fireEvent.change(screen.getByLabelText('Роль 2'), { target: { value: 'Frontend' } });
+	fireEvent.click(screen.getByRole('button', { name: 'Подобрать исполнителей под план' }));
+	await screen.findByRole('button', { name: 'Применить подбор' });
+	expect(fitEstimate).toHaveBeenLastCalledWith(expect.objectContaining({ role_requirements: [{ role: 'Backend', count: 3 }, { role: 'Frontend', count: 1 }] }));
+	fireEvent.click(screen.getByRole('button', { name: 'Удалить роль 1' }));
+	expect(screen.queryByRole('button', { name: 'Применить подбор' })).not.toBeInTheDocument();
+});

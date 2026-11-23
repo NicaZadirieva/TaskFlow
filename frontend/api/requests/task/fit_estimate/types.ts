@@ -1,4 +1,5 @@
 export interface FitEstimateRequest {
+	role_requirements?: { role: string; count: number }[];
 	project_id?: number | null;
 	task_id?: number;
 	version?: number;

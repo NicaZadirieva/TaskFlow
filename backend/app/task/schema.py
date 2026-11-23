@@ -142,6 +142,11 @@ class EstimateDraftExecutor(BaseModel):
     planned: Decimal = Field(ge=0, max_digits=6, decimal_places=2)
 
 
+class EstimateRoleRequirement(BaseModel):
+    role: str = Field(min_length=1, max_length=15)
+    count: int = Field(gt=0, strict=True)
+
+
 class FitEstimateRequest(BaseModel):
     project_id: int | None = Field(default=None, gt=0)
     task_id: int | None = Field(default=None, gt=0)
@@ -149,6 +154,7 @@ class FitEstimateRequest(BaseModel):
     estimated_hours: Decimal = Field(ge=0, max_digits=5, decimal_places=2)
     estimated_budget: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     draft_executors: list[EstimateDraftExecutor] = Field(default_factory=list)
+    role_requirements: list[EstimateRoleRequirement] = Field(default_factory=list)
 
 
 class EstimateExecutorOut(CreateTaskExecutor):

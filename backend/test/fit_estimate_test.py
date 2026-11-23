@@ -191,3 +191,43 @@ def test_preview_can_be_saved_in_new_task(api):  # noqa: F811
     task = client.get(f"/v1/task/{response.json()['id']}").json()
     assert Decimal(task["executors_estimated_hours"]) == 10
     assert Decimal(task["executors_estimated_budget"]) == 1250
+
+
+def test_requested_role_counts_allow_more_than_two_people(api):  # noqa: F811
+    client, _, engine = api
+    prepare_rates(engine)
+    response = client.post(
+        "/v1/task/fit-estimate",
+        json=request(
+            role_requirements=[
+                {"role": "executor", "count": 2},
+                {"role": "Backend", "count": 1},
+            ]
+        ),
+    )
+    assert response.status_code == 200
+    additions = response.json()["additions"]
+    assert len(additions) == len({item["user_id"] for item in additions}) == 3
+    assert sum(item["role_in_task"] == "executor" for item in additions) == 2
+    assert sum(item["role_in_task"] == "Backend" for item in additions) == 1
+    assert sum(Decimal(item["planned"]) for item in additions) == 10
+    assert all(Decimal(item["planned"]) > 0 for item in additions)
+
+
+@pytest.mark.parametrize(
+    "requirements",
+    [
+        [{"role": "Missing", "count": 1}],
+        [{"role": "Backend", "count": 2}],
+        [{"role": "Backend", "count": 1}, {"role": "Backend", "count": 1}],
+        [{"role": "Backend", "count": 0}],
+        [{"role": "Backend", "count": 1.5}],
+    ],
+)
+def test_unfillable_or_invalid_role_counts(api, requirements):  # noqa: F811
+    client, _, engine = api
+    prepare_rates(engine)
+    response = client.post(
+        "/v1/task/fit-estimate", json=request(role_requirements=requirements)
+    )
+    assert response.status_code == 422

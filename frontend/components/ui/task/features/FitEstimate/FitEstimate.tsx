@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Alert, Button, Space, Typography } from 'antd';
+import { Alert, Button, Input, InputNumber, Space, Typography } from 'antd';
 import fitEstimate from '@/api/requests/task/fit_estimate/client/req';
 import type {
 	FitEstimateRequest,
@@ -30,6 +30,7 @@ export default function FitEstimate({
 	onApply: (additions: Executor[]) => void;
 	disabled?: boolean;
 }) {
+	const [requirements, setRequirements] = useState<{ role: string; count: number }[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
 	const [preview, setPreview] = useState<{
@@ -37,6 +38,7 @@ export default function FitEstimate({
 		result: FitEstimateResponse;
 	} | null>(null);
 	const request: FitEstimateRequest = {
+		role_requirements: requirements.map((item) => ({ ...item, role: item.role.trim() })),
 		task_id: taskId,
 		version,
 		project_id: projectId,
@@ -71,24 +73,58 @@ export default function FitEstimate({
 		try {
 			setPreview({ snapshot, result: await fitEstimate(request) });
 		} catch (cause) {
-			setError(cause instanceof RequestError && cause.statusCode === 409
-				? 'Задача изменилась — обновите страницу и повторите подбор'
-				: 'Не удалось подобрать исполнителей. Проверьте ставки и повторите попытку');
+			if (cause instanceof RequestError && cause.statusCode === 409) {
+				setError('Задача изменилась — обновите страницу и повторите подбор');
+			} else if (cause instanceof RequestError && cause.statusCode === 422) {
+				setError('Не хватает исполнителей выбранных ролей или оставшихся часов. Проверьте роль, количество и план');
+			} else {
+				setError('Не удалось подобрать исполнителей. Проверьте ставки и повторите попытку');
+			}
 		} finally {
 			setLoading(false);
 		}
 	};
 	return (
 		<Space orientation="vertical">
+			{requirements.map((item, index) => (
+				<Space key={index} wrap>
+					<Input
+						aria-label={`Роль ${index + 1}`}
+						placeholder="Роль в проекте"
+						maxLength={15}
+						value={item.role}
+						disabled={disabled}
+						onChange={(event) => setRequirements(requirements.map((row, position) =>
+							position === index ? { ...row, role: event.target.value } : row
+						))}
+					/>
+					<InputNumber
+						aria-label={`Количество ${index + 1}`}
+						min={1}
+						precision={0}
+						value={item.count}
+						disabled={disabled}
+						onChange={(count) => setRequirements(requirements.map((row, position) =>
+							position === index ? { ...row, count: count ?? 0 } : row
+						))}
+					/>
+					<Button disabled={disabled} onClick={() => setRequirements(requirements.filter((_, position) => position !== index))}>
+						Удалить роль {index + 1}
+					</Button>
+				</Space>
+			))}
+			<Button disabled={disabled} onClick={() => setRequirements([...requirements, { role: '', count: 1 }])}>
+				Добавить роль
+			</Button>
 			<Button
 				onClick={calculate}
 				loading={loading}
-				disabled={disabled || hours == null || budget == null}
+				disabled={disabled || hours == null || budget == null || requirements.some((item) => !item.role.trim() || item.count < 1)}
 			>
 				Подобрать исполнителей под план
 			</Button>
 			<Typography.Text type="secondary">
-				Часы и ставки добавленных исполнителей сохраняются.
+				Роль должна совпадать со ставкой проекта (для общей ставки — executor). Количество относится к новым назначениям. Часы и ставки добавленных исполнителей сохраняются.
 				Новые назначения будут сохранены вместе с задачей.
 			</Typography.Text>
 			{error && <Alert type="error" title={error} showIcon />}
