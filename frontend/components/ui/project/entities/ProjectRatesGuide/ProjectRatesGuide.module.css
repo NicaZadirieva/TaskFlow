@@ -1,0 +1,11 @@
+.guide {
+	margin-bottom: 24px;
+}
+
+.steps {
+	padding-left: 20px;
+}
+
+.steps li + li {
+	margin-top: 12px;
+}

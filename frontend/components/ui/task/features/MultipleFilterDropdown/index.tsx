@@ -6,7 +6,7 @@ import cn from 'classnames';
 import { useState } from 'react';
 import ColoredFilterOption from '../../../shared/ColoredFilterOption';
 import MultipleFilterDropdownProps from './MultipleFilterDropdownProps.props';
-import FilterSelectionLabel from './FilterSelectionLabel';
+import FilterSelectionLabel from '../FilterSelectionLabel';
 
 export default function MultipleFilterDropdown({
 	storage,

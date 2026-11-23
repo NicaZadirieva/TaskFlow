@@ -1,17 +1,17 @@
-import DeadlineFilter from './entities/filters/DeadlineFilter';
-import PriorityTaskFilter from './entities/filters/PriorityTaskFilter';
-import StatusTaskFilter from './entities/filters/StatusTaskFilter';
-import ShowDescription from './entities/ShowDescription';
-import ShowImages from './entities/ShowImages';
-import ShowMetrics from './entities/ShowMetrics';
-import TaskHeader from './entities/TaskHeader';
-import TaskInKanban from './entities/TaskInKanban';
-import TaskRow from './entities/TaskRow';
+import DeadlineFilter from './entities/DeadlineFilter';
+import PriorityTaskFilter from './entities/PriorityTaskFilter';
+import StatusTaskFilter from './entities/StatusTaskFilter';
+import ShowDescription from './features/ShowDescription';
+import ShowImages from './features/ShowImages';
+import ShowMetrics from './features/ShowMetrics';
+import TaskHeader from './features/TaskHeader';
+import TaskInKanban from './features/TaskInKanban';
+import TaskRow from './features/TaskRow';
 import EditTaskForm from './features/EditTaskForm';
-import TaskCreator from './widgets/TaskCreator';
-import TaskEditor from './widgets/TaskEditor';
-import TasksInKanban from './widgets/TasksInKanban';
-import TasksInRow from './widgets/TasksInRow';
+import TaskCreator from './entities/TaskCreator';
+import TaskEditor from './entities/TaskEditor';
+import TasksInKanban from './entities/TasksInKanban';
+import TasksInRow from './entities/TasksInRow';
 export {
 	DeadlineFilter,
 	EditTaskForm,

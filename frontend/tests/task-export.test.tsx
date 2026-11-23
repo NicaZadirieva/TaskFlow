@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Task } from '@/entities/task.interface';
-import TaskExport from '@/components/ui/task/features/TaskExport/TaskExport';
+import TaskExport from '@/components/ui/task/features/TaskExport';
 import getTaskExport from '@/api/requests/task/export_tasks/client/req';
 import { downloadTaskExport } from '@/utils/taskExport';
 

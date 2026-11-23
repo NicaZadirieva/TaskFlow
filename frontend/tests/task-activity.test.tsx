@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
-import TaskActivity from '@/components/ui/task/widgets/TaskActivity/TaskActivity';
+import TaskActivity from '@/components/ui/task/features/TaskActivity';
 import getTaskActivity from '@/api/requests/task/get_activity/client/req';
 import addTaskComment from '@/api/requests/task/add_comment/client/req';
 import permitHoursEdit from '@/api/requests/executor/permit_hours_edit/client/req';

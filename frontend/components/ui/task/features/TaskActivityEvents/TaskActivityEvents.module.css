@@ -1,0 +1,28 @@
+.events {
+	list-style: none;
+	padding: 0;
+}
+.event {
+	padding: 12px 0;
+	border-bottom: 1px solid #f0f0f0;
+	overflow-wrap: anywhere;
+}
+.text {
+	white-space: pre-wrap;
+}
+.events {
+	max-height: 420px;
+	overflow-y: auto;
+	margin: 0 0 16px;
+}
+.event > div {
+	font-size: 12px;
+	color: #8c8c8c;
+}
+.event strong {
+	color: #595959;
+	font-weight: 500;
+}
+.text {
+	margin: 6px 0;
+}

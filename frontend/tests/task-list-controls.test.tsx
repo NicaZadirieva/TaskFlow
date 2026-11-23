@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
-import TaskListControls from '@/components/ui/task/features/TaskListControls/TaskListControls';
+import TaskListControls from '@/components/ui/task/entities/TaskListControls';
 import { parseFilters, filtersToSearchParams } from '@/lib/taskFiltersUrl';
 import { toTaskApiSearch } from '@/api/requests/task/get_tasks/toTaskApiSearch';
 

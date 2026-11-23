@@ -8,9 +8,9 @@ import { Button, message } from 'antd';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import UserEditor from '../../features/UserEditor';
-import DesktopUserTable from './components/desktop';
-import MobileUserTable from './components/mobile';
+import UserEditor from '../../entities/UserEditor';
+import DesktopUserTable from '../../entities/DesktopUserTable';
+import MobileUserTable from '../../entities/MobileUserTable';
 
 export default function UserTable({
 	users,

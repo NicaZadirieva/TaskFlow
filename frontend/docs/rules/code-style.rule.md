@@ -69,6 +69,9 @@ than one branch, extract it into a named function with early returns.
 - **One function, one job.** If a helper needs a comment explaining a branch, split it.
 - **Extract to a component when the output is purely presentational** and reused, or
   when it bundles a label with a value.
+- **Divide widgets into entities and features especially when widget has 120 and more code rows**
+- **Don't mix hooks with components**
+- **Одна папка внутри features/entities/widgets - один компонент с кодом в index.tsx**
 
 ### Example — forbidden
 

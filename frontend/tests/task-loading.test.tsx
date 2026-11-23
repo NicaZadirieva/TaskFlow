@@ -6,7 +6,7 @@ import TaskDetailsLoading from '@/app/(other_pages)/task/[id]/loading';
 
 const request = vi.hoisted(() => ({ promise: Promise.resolve('') }));
 
-vi.mock('@/components/ui/task/widgets/TaskList/TaskList', () => ({
+vi.mock('@/components/ui/task/widgets/TaskList', () => ({
 	default: function TaskList() {
 		return <div>{use(request.promise)}</div>;
 	}

@@ -3,7 +3,7 @@ import getProjectsServerReq from '@/api/requests/project/get_projects/server/req
 import { TaskCreator } from '@/components/ui/task';
 import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server/get_current_user.req';
 import { TenantRole } from '@/api/types/user.types';
-import ClientTaskNotice from '@/components/ui/task/entities/ClientTaskNotice';
+import ClientTaskNotice from '@/components/ui/shared/ClientTaskNotice';
 
 export default async function AddTaskPage() {
 	const user = await getCurrentUserServerReq();

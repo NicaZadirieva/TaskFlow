@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import FitEstimate from '@/components/ui/task/features/FitEstimate/FitEstimate';
+import FitEstimate from '@/components/ui/task/features/FitEstimate';
 import fitEstimate from '@/api/requests/task/fit_estimate/client/req';
 import updateTask from '@/api/requests/task/update_task/client/req';
 import isMockEnabled from '@/utils/isMockEnabled';

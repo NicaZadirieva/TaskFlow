@@ -1,7 +1,7 @@
 import Title from 'antd/es/typography/Title';
 import Paragraph from 'antd/es/typography/Paragraph';
-import ProjectPicker from '@/components/ui/task/widgets/TaskAnalytics/ProjectPicker';
-import TaskAnalytics from '@/components/ui/task/widgets/TaskAnalytics/TaskAnalytics';
+import ProjectPicker from '@/components/ui/task/features/ProjectPicker';
+import TaskAnalytics from '@/components/ui/task/widgets/TaskAnalytics';
 import getProjectsServerReq from '@/api/requests/project/get_projects/server/req';
 import styles from './page.module.css';
 

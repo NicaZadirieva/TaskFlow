@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import RequestError from '@/api/utils/error';
-import { ProjectTasksView } from '@/components/ui/project/widgets/ProjectViews';
+import { ProjectTasksView } from '@/components/ui/project/widgets/ProjectTasksView';
 import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server/get_current_user.req';
 import { TenantRole } from '@/api/types/user.types';
 import ProjectBudgetEditor from '@/components/ui/project/widgets/ProjectBudgetEditor';

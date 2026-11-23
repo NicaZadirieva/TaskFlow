@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
-import FailedEstimation from '@/components/ui/task/features/FailedEstimation/FailedEstimation';
+import FailedEstimation from '@/components/ui/task/features/FailedEstimation';
 import markEstimationFailed from '@/api/requests/task/mark_estimation_failed/client/req';
 import { TenantRole } from '@/api/types/user.types';
 

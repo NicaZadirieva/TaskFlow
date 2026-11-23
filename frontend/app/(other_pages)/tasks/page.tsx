@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
-import TaskList from '@/components/ui/task/widgets/TaskList/TaskList';
-import TaskLoading from '@/components/ui/task/widgets/TaskLoading/TaskLoading';
+import TaskList from '@/components/ui/task/widgets/TaskList';
+import TaskLoading from '@/components/ui/task/widgets/TaskLoading';
 import { toURLSearchParams } from '@/lib/toUrlSearchParams';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

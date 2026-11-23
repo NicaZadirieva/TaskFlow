@@ -3,7 +3,7 @@ import { TaskEditor } from '@/components/ui/task';
 import { notFound } from 'next/navigation';
 import RequestError from '@/api/utils/error';
 
-import FailedEstimation from '@/components/ui/task/features/FailedEstimation/FailedEstimation';
+import FailedEstimation from '@/components/ui/task/features/FailedEstimation';
 import TaskPageParams from './TaskPageParams';
 import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
 import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server/get_current_user.req';
@@ -38,7 +38,6 @@ export default async function TaskPage({ params }: TaskPageParams) {
 	});
 
 	if (!task) {
-		// TODO: перефразировать. Сюда попадаем если ошибка или нет доступа
 		return <p role="alert">Задача не найдена.</p>;
 	}
 

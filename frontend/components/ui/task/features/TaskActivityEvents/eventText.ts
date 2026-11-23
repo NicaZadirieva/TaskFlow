@@ -1,0 +1,37 @@
+import type { TaskActivity as Activity } from '@/api/types/task-activity.types';
+const statuses: Record<string, string> = {
+	BACKLOG: 'Бэклог',
+	OPEN: 'Открыта',
+	IN_PROGRESS: 'В работе',
+	DONE: 'Выполнена'
+};
+const actions: Record<string, string> = {
+	assigned: 'Назначен исполнитель',
+	removed: 'Снят исполнитель',
+	reassigned: 'Возвращён исполнитель'
+};
+
+/** Format a persisted activity event for display. */
+export default function eventText(event: Activity): string {
+	if (event.kind === 'hours_added') {
+		return `Добавлено часов: ${event.details.hours} · Исполнитель #${event.details.user_id}${event.details.edit_allowed ? ' · Исправление разрешено' : ''}`;
+	}
+	if (event.kind === 'hours_corrected') {
+		return `Исправлены часы: ${event.details.from} → ${event.details.to}`;
+	}
+	if (event.kind === 'estimation_failed') {
+		return 'Отмечена неудачная оценка';
+	}
+	if (event.kind === 'comment') {
+		return event.details.text ?? '';
+	}
+	if (event.kind === 'status') {
+		const previous = event.details.from
+			? `${statuses[event.details.from] ?? event.details.from} → `
+			: 'Начальный статус: ';
+		return `${previous}${statuses[event.details.to ?? ''] ?? event.details.to}`;
+	}
+	const person = event.details.name ?? `#${event.details.user_id}`;
+	const reason = event.details.reason ? ` — ${event.details.reason}` : '';
+	return `${actions[event.kind]}: ${person} (${event.details.role})${reason}`;
+}

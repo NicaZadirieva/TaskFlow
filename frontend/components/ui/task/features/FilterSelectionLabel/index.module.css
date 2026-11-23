@@ -1,0 +1,21 @@
+.label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	color: rgba(0, 0, 0, 0.88);
+}
+
+.badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: 10px;
+	background: #1890ff;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1;
+}

@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 import stylistic from '@stylistic/eslint-plugin';
+import componentLayerImports from './eslint-rules/component-layer-imports.mjs';
 
 const eslintConfig = defineConfig([
 	// 1. Конфиги Next.js — идут первыми, чтобы их можно было переопределить
@@ -27,6 +28,17 @@ const eslintConfig = defineConfig([
 			'prefer-template': ['error'],
 			'prefer-arrow-callback': ['error'],
 			'consistent-return': 'error'
+		}
+	},
+	{
+		files: ['components/ui/**/*.{ts,tsx}'],
+		plugins: {
+			architecture: {
+				rules: { 'component-layer-imports': componentLayerImports }
+			}
+		},
+		rules: {
+			'architecture/component-layer-imports': 'error'
 		}
 	},
 

@@ -1,12 +1,12 @@
-import TaskAssignee from './entities/TaskAssignee';
+import TaskAssignee from './features/TaskAssignee';
 import AddAssigneeForm from './features/AddAssigneeForm';
 import RemoveAssigneeModal from './features/RemoveAssigneeModal';
 import UpdateTimeCostModal from './features/UpdateTimeCostModal';
-import TaskAssigneesWidget from './widgets/TaskAssigneesWidget';
+import TaskAssignees from './features/TaskAssignees';
 export {
 	AddAssigneeForm,
 	RemoveAssigneeModal,
 	TaskAssignee,
-	TaskAssigneesWidget,
+	TaskAssignees,
 	UpdateTimeCostModal
 };

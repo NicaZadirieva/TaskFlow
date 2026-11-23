@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import TaskCreator from '@/components/ui/task/widgets/TaskCreator';
-import TaskEditor from '@/components/ui/task/widgets/TaskEditor';
+import TaskCreator from '@/components/ui/task/entities/TaskCreator';
+import TaskEditor from '@/components/ui/task/entities/TaskEditor';
 import fitEstimate from '@/api/requests/task/fit_estimate/client/req';
 import createTask from '@/api/requests/task/create/client/create.req';
 import updateTask from '@/api/requests/task/update_task/client/req';
@@ -13,8 +13,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock('@/api/requests/task/fit_estimate/client/req');
 vi.mock('@/api/requests/task/create/client/create.req');
 vi.mock('@/api/requests/task/update_task/client/req');
-vi.mock('@/components/ui/task/widgets/TaskActivity/TaskActivity', () => ({ default: () => null }));
-vi.mock('@/components/ui/task/entities/ShowMetrics', () => ({ default: () => null }));
+vi.mock('@/components/ui/task/features/TaskActivity', () => ({ default: () => null }));
+vi.mock('@/components/ui/task/features/ShowMetrics', () => ({ default: () => null }));
 vi.mock('@/components/ui/task/features/EditTaskForm', () => ({
 	default: ({ task, updateTask, saveTask }: EditTaskFormProps) => {
 		if (!task) {
