@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import permitHoursEdit from '@/api/requests/executor/permit_hours_edit/client/req';
 import correctHoursEntry from '@/api/requests/executor/correct_hours_entry/client/req';
@@ -16,6 +16,7 @@ import AddTaskComment from '../AddTaskComment';
 import TaskActivityEvents from '../TaskActivityEvents';
 import styles from './index.module.css';
 import cn from 'classnames';
+import useOnline from '@/hooks/useOnline';
 
 /** Display persisted comments and task history, with retry on loading errors. */
 export default function TaskActivity({
@@ -32,12 +33,19 @@ export default function TaskActivity({
 	onHoursCorrected?: (userId: number, delta: number) => void;
 }) {
 	const [historyFilter, setHistoryFilter] = useState('all');
-	const [events, setEvents] = useState<Activity[]>([]);
-	const [loading, setLoading] = useState(true);
+	const online = useOnline();
+	const activity = useQuery({
+		queryKey: ['task-activity', taskId, version, assignments],
+		queryFn: () => getTaskActivity(taskId),
+		gcTime: Infinity,
+		refetchOnMount: true,
+		retry: false
+	});
+	const events = activity.data ?? [];
+	const loading = activity.isLoading && online;
 	const [error, setError] = useState('');
 	const [text, setText] = useState('');
 	const [saving, setSaving] = useState(false);
-	const [reload, setReload] = useState(0);
 	const [editing, setEditing] = useState<Activity | null>(null);
 	const [hours, setHours] = useState<number | null>(null);
 	const queryClient = useQueryClient();
@@ -45,6 +53,7 @@ export default function TaskActivity({
 	const changeEntry = async (event: Activity, correction: boolean) => {
 		if (
 			saving ||
+			!online ||
 			(correction && (hours === null || !Number.isFinite(hours) || hours < 0))
 		) {
 			return;
@@ -61,7 +70,9 @@ export default function TaskActivity({
 				await permitHoursEdit(taskId, event.id);
 			}
 			setEditing(null);
-			setReload((value) => value + 1);
+			void queryClient.invalidateQueries({
+				queryKey: ['task-activity', taskId]
+			});
 			void queryClient.invalidateQueries({ queryKey: ['tasks'] });
 			void queryClient.invalidateQueries({ queryKey: ['task', taskId] });
 			router.refresh();
@@ -73,39 +84,17 @@ export default function TaskActivity({
 			setSaving(false);
 		}
 	};
-	useEffect(() => {
-		let active = true;
-		getTaskActivity(taskId)
-			.then((data) => {
-				if (active) {
-					setEvents(data);
-					setError('');
-				}
-			})
-			.catch((failure: unknown) => {
-				if (active) {
-					setError(
-						failure instanceof Error
-							? failure.message
-							: 'Не удалось загрузить историю'
-					);
-				}
-			})
-			.finally(() => {
-				if (active) {
-					setLoading(false);
-				}
-			});
-		return () => {
-			active = false;
-		};
-	}, [taskId, version, assignments, reload]);
 	const submit = useCallback(async () => {
+		if (!online || saving || !text.trim()) {
+			return;
+		}
 		setSaving(true);
 		try {
 			await addTaskComment(taskId, text.trim());
 			setText('');
-			setReload((value) => value + 1);
+			void queryClient.invalidateQueries({
+				queryKey: ['task-activity', taskId]
+			});
 		} catch (failure) {
 			setError(
 				failure instanceof Error
@@ -115,7 +104,7 @@ export default function TaskActivity({
 		} finally {
 			setSaving(false);
 		}
-	}, [taskId, text]);
+	}, [taskId, text, online, saving, queryClient]);
 	const sections = [
 		{
 			key: 'comments',
@@ -147,12 +136,19 @@ export default function TaskActivity({
 					}
 				}}
 			/>
-			{error && (
+			{(error || activity.isError) && (
 				<Alert
 					type="error"
-					title={error}
+					title={
+						error || activity.error?.message || 'Не удалось загрузить историю'
+					}
 					action={
-						<Button onClick={() => setReload((value) => value + 1)}>
+						<Button
+							onClick={() => {
+								setError('');
+								void activity.refetch();
+							}}
+						>
 							Повторить
 						</Button>
 					}
@@ -173,7 +169,11 @@ export default function TaskActivity({
 								)}
 								{events.filter(section.filter).length === 0 && (
 									<Empty
-										description="Записей пока нет"
+										description={
+											!online && !activity.data
+												? 'Нет сохранённых записей. Подключитесь к сети для загрузки.'
+												: 'Записей пока нет'
+										}
 										image={Empty.PRESENTED_IMAGE_SIMPLE}
 									/>
 								)}
@@ -191,7 +191,7 @@ export default function TaskActivity({
 										text={text}
 										onTextChange={setText}
 										saving={saving}
-										loading={loading}
+										loading={loading || !online}
 										onSubmit={submit}
 									/>
 								)}

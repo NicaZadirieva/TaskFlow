@@ -30,7 +30,9 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
 			className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
 		>
 			<body className="grid min-h-full">
-				<Providers>
+				<Providers
+					key={`${currentUser.tenant_id}:${currentUser.user_id}:${currentUser.role}`}
+				>
 					<AntdRegistry>
 						<SideMenu role={currentUser.role}>{children}</SideMenu>
 					</AntdRegistry>

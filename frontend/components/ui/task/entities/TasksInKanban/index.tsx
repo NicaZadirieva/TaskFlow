@@ -28,6 +28,8 @@ export default function TasksInKanban({
 }) {
 	const { data: tasks = [] } = useQuery({
 		queryKey: ['tasks', search],
+		gcTime: Infinity,
+		refetchOnMount: true,
 		queryFn: () =>
 			getTasksClientReq(search ? new URLSearchParams(search) : undefined).then(
 				(d) => d.items.map(fromTaskOut)
