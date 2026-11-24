@@ -187,3 +187,17 @@ Fields in `entities/` use camelCase (for example, `dueDate`, `userId`,
 with the API mappers before using them as entities, and map entity fields back
 to snake_case when building request payloads. The shared client and server user
 requests return mapped user entities.
+
+## Offline mode
+
+The open application keeps visited task lists (separately for each filter/page)
+and task comments/history in the React Query memory cache until the authenticated
+layout is closed or reloaded. Changing tenant, user or role remounts the provider
+and starts an empty cache. Data and credentials are not persisted to browser storage.
+While offline, the «Нет сети» banner explains that cached data can be stale.
+Reconnecting refreshes active task lists and comments/history automatically;
+inactive cached queries refresh when used. Failed refreshes retain cached data.
+Comment drafts remain editable, but sending requires connectivity; writes are not
+queued or automatically replayed. Server rendering, full reloads and uncached
+routes still require a connection. This is an offline reading mode for an already
+opened application, not an installable PWA.

@@ -1,6 +1,11 @@
 'use client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import {
+	onlineManager,
+	QueryClient,
+	QueryClientProvider
+} from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import ConnectionStatus from '@/components/ui/shared/ConnectionStatus';
 
 export function Providers({ children }: { children: React.ReactNode }) {
 	const [client] = useState(
@@ -16,5 +21,20 @@ export function Providers({ children }: { children: React.ReactNode }) {
 				}
 			})
 	);
-	return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+	useEffect(() => {
+		onlineManager.setOnline(navigator.onLine);
+		const reconnect = () => {
+			onlineManager.setOnline(true);
+			void client.invalidateQueries({ queryKey: ['tasks'] });
+			void client.invalidateQueries({ queryKey: ['task-activity'] });
+		};
+		window.addEventListener('online', reconnect);
+		return () => window.removeEventListener('online', reconnect);
+	}, [client]);
+	return (
+		<QueryClientProvider client={client}>
+			<ConnectionStatus />
+			{children}
+		</QueryClientProvider>
+	);
 }

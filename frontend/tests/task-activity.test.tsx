@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import TaskActivity from '@/components/ui/task/features/TaskActivity';
@@ -12,9 +12,17 @@ vi.mock('@/api/requests/task/add_comment/client/req');
 vi.mock('@/api/requests/executor/permit_hours_edit/client/req');
 vi.mock('@/api/requests/executor/correct_hours_entry/client/req');
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({ invalidateQueries: vi.fn() })
-}));
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactElement } from 'react';
+
+function render(ui: ReactElement) {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } }
+	});
+	return rtlRender(
+		<QueryClientProvider client={client}>{ui}</QueryClientProvider>
+	);
+}
 
 beforeEach(() => {
 	vi.resetAllMocks();
@@ -36,6 +44,9 @@ it('lets an owner grant correction of a history entry', async () => {
 	const user = userEvent.setup();
 	render(<TaskActivity taskId={1} />);
 	await waitFor(() => expect(getTaskActivity).toHaveBeenCalledWith(1));
+	await waitFor(() =>
+		expect(document.querySelector('.ant-spin-blur')).toBeNull()
+	);
 	await user.click(screen.getByRole('tab', { name: 'История' }));
 	await user.click(
 		await screen.findByRole('button', { name: 'Разрешить исправление часов' })
@@ -58,6 +69,9 @@ it('lets the approved assignee save corrected hours', async () => {
 	const user = userEvent.setup();
 	render(<TaskActivity taskId={1} />);
 	await waitFor(() => expect(getTaskActivity).toHaveBeenCalledWith(1));
+	await waitFor(() =>
+		expect(document.querySelector('.ant-spin-blur')).toBeNull()
+	);
 	await user.click(screen.getByRole('tab', { name: 'История' }));
 	await user.click(
 		await screen.findByRole('button', { name: 'Поправить часы' })
@@ -95,9 +109,14 @@ it('shows status and assignment events together in history with actor and reason
 	const user = userEvent.setup();
 	render(<TaskActivity taskId={1} />);
 	await waitFor(() => expect(getTaskActivity).toHaveBeenCalledWith(1));
+	await waitFor(() =>
+		expect(document.querySelector('.ant-spin-blur')).toBeNull()
+	);
 	await user.click(screen.getByRole('tab', { name: 'История' }));
 	expect(await screen.findByText('Открыта → В работе')).toBeVisible();
-	expect(screen.queryByRole('button', { name: 'Поправить часы' })).not.toBeInTheDocument();
+	expect(
+		screen.queryByRole('button', { name: 'Поправить часы' })
+	).not.toBeInTheDocument();
 	expect(
 		await screen.findByText('Снят исполнитель: #9 (DEV) — Отпуск')
 	).toBeVisible();
