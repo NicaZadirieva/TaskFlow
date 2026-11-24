@@ -26,11 +26,11 @@ export default function LoginPage() {
 
 		try {
 			const result = await loginAction(data.email, data.password);
-			if (result.error) {
+			if (!result.success) {
 				api.error({ description: result.error });
 				return;
 			}
-			router.replace('/');
+			router.replace(result.redirectTo);
 		} catch {
 			api.error({
 				description: 'Не удалось выполнить вход. Попробуйте ещё раз.'
