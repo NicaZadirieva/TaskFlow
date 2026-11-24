@@ -60,7 +60,7 @@ export default function TaskAssignees({
 					{assignees.map((assignee) => {
 						return (
 							<TaskAssignee
-								key={assignee.id ?? assignee.user_id}
+								key={assignee.id ?? assignee.userId}
 								assignee={assignee}
 								onChoose={showAssigneeRemoveModal}
 								onUndo={(assignee) => undoRemove(assignee)}

@@ -69,17 +69,17 @@ export default function EditTaskForm({
 	const pending = useRef(false);
 	const { handleSubmit, control, getValues } = useForm<EditTaskFormData>({
 		defaultValues: {
-			project_id: task?.project_id ?? null,
+			project_id: task?.projectId ?? null,
 			title: task ? task.title : '',
 			status: task ? task.status : undefined,
 			description: task ? task.description : '',
 			priority: task ? task.priority : 'medium',
-			due_date: getInitialDueDate(task?.due_date),
+			due_date: getInitialDueDate(task?.dueDate),
 			hours: task && task.hours ? task.hours : { fact: 0, planned: 0 },
 			budget: task && task.budget ? task.budget : { fact: 0, planned: 0 },
 			note: task ? task.note : undefined,
 			tags: task?.tags?.map((tag) => tag.name) ?? [],
-			task_images: task?.task_images ?? []
+			task_images: task?.taskImages ?? []
 		}
 	});
 
@@ -89,18 +89,18 @@ export default function EditTaskForm({
 			...(task ?? ({} as Task)),
 
 			title: data.title,
-			project_id: data.project_id ?? undefined,
+			projectId: data.project_id ?? undefined,
 			status: data.status,
 			description: data.description,
 			priority: data.priority,
-			due_date: data.due_date ?? new Date(0),
+			dueDate: data.due_date ?? new Date(0),
 			hours: data.hours,
 			budget: data.budget,
 			note: data.note,
 			tags: data.tags?.map((tag) => {
 				return { name: tag };
 			}),
-			task_images: data.task_images
+			taskImages: data.task_images
 		}),
 		[task]
 	);

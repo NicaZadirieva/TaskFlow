@@ -64,7 +64,7 @@ export default function TaskInKanban({
 	const hideImagesModal = () => setShowImages(false);
 
 	const currentAssignee = task.assignees.filter(
-		(a) => a.user_id == currentUser.user_id
+		(a) => a.userId == currentUser.user_id
 	)[0];
 	const isDescriptionLong = !!task.description && task.description.length > 180;
 
@@ -112,7 +112,7 @@ export default function TaskInKanban({
 					<StatusTag status={task.status} />
 					<FailedEstimation
 						taskId={task.id}
-						failed={task.estimation_failed}
+						failed={task.estimationFailed}
 						role={currentUser.role}
 					/>
 				</div>
@@ -123,8 +123,8 @@ export default function TaskInKanban({
 						className={styles.header}
 					>
 						<TooltipWithText text={task.title} />
-						{task.project_id && (
-							<Link href={`/projects/${task.project_id}`}>
+						{task.projectId && (
+							<Link href={`/projects/${task.projectId}`}>
 								<Button type="primary">К проекту</Button>
 							</Link>
 						)}
@@ -149,13 +149,13 @@ export default function TaskInKanban({
 						)}
 						<div className={styles.imagesButtonWrapper}>
 							<Badge
-								count={task.task_images?.length || 0}
+								count={task.taskImages?.length || 0}
 								size="small"
 								offset={[-2, 2]}
 							>
 								<Button
 									onClick={showImagesModal}
-									disabled={!task.task_images || task.task_images?.length === 0}
+									disabled={!task.taskImages || task.taskImages?.length === 0}
 								>
 									<PictureOutlined />
 									Изображения
@@ -211,7 +211,7 @@ export default function TaskInKanban({
 					estimatedHours={
 						task.executorsHours.planned ?? task.hours.planned ?? 0
 					}
-					due_date={new Date(task.due_date).toLocaleDateString('ru-RU')}
+					due_date={new Date(task.dueDate).toLocaleDateString('ru-RU')}
 					overdueDays={task.overdueDays}
 				/>
 				{task.note && <TaskNote note={task.note} />}
@@ -285,16 +285,16 @@ export default function TaskInKanban({
 				}}
 			/>
 			<ShowDescription task={task} isOpen={showDesc} onClose={hideDescModal} />
-			{task.task_images && (
+			{task.taskImages && (
 				<ShowImages
 					isOpen={showImages}
 					onClose={hideImagesModal}
-					imageUrls={task.task_images}
+					imageUrls={task.taskImages}
 				/>
 			)}
 			{canManageAssignees && (
 				<AddAssigneeForm
-					projectId={task.project_id}
+					projectId={task.projectId}
 					isOpen={adding}
 					onClose={() => setAdding(false)}
 					save={addAssignee}

@@ -38,7 +38,7 @@ export default function MobileUserTable({
 							<Text type="secondary" className={styles.hourlyRate}>
 								{item.role === TenantRole.CLIENT
 									? 'Клиент не имеет'
-									: `${item.hourly_rate ?? '—'} ₽/ч`}
+									: `${item.hourlyRate ?? '—'} ₽/ч`}
 							</Text>
 						</div>
 

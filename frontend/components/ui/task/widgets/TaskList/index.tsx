@@ -11,7 +11,7 @@ import TagsFilter from '@/components/ui/task/entities/TagsFilter';
 
 import getAssigneeFiltersServerReq from '@/api/requests/task/get_assignee_filters/server/get.req';
 import getTagsFilterServerReq from '@/api/requests/task/get_tags_filter/server/get.req';
-import { getUsersServerReq } from '@/api/requests/user/get_users/server/get_users.req.real';
+import getUsersServerReq from '@/api/requests/user/get_users/server/get_users.req';
 import { filtersToSearchParams, parseFilters } from '@/lib/taskFiltersUrl';
 import { toURLSearchParams } from '@/lib/toUrlSearchParams';
 import styles from './TaskList.module.css';

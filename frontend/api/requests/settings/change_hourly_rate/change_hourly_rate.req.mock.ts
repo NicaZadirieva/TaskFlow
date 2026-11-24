@@ -1,4 +1,4 @@
-import { User } from '@/api/types/user.types';
+import { User } from '@/entities/user.interface';
 
 export default async function changeHourlyRateReqMock(
 	user: User,

@@ -15,10 +15,10 @@ export default function TaskAssigneeMetrics({
 	const totals = assignees.reduce(
 		(sum, assignee) => ({
 			actualBudget:
-				sum.actualBudget + (assignee.hourly_rate ?? 0) * (assignee.hours ?? 0),
+				sum.actualBudget + (assignee.hourlyRate ?? 0) * (assignee.hours ?? 0),
 			estimatedBudget:
 				sum.estimatedBudget +
-				(assignee.hourly_rate ?? 0) * (assignee.planned ?? 0),
+				(assignee.hourlyRate ?? 0) * (assignee.planned ?? 0),
 			actualHours: sum.actualHours + (assignee.hours ?? 0),
 			estimatedHours: sum.estimatedHours + (assignee.planned ?? 0)
 		}),
@@ -26,7 +26,7 @@ export default function TaskAssigneeMetrics({
 	);
 	return (
 		<ShowMetrics
-			due_date={task.due_date?.toLocaleDateString('ru-RU')}
+			due_date={task.dueDate?.toLocaleDateString('ru-RU')}
 			overdueDays={overdueDays}
 			{...totals}
 		/>

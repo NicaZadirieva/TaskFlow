@@ -19,18 +19,18 @@ export default function TaskDetails({
 					{
 						key: 'project',
 						label: 'ID проекта',
-						children: task.project_id ?? 'Без проекта'
+						children: task.projectId ?? 'Без проекта'
 					},
-					{ key: 'author', label: 'ID автора', children: task.created_by },
+					{ key: 'author', label: 'ID автора', children: task.createdBy },
 					{
 						key: 'created',
 						label: 'Создана',
-						children: task.created_at.toLocaleString('ru-RU')
+						children: task.createdAt.toLocaleString('ru-RU')
 					},
 					{
 						key: 'updated',
 						label: 'Обновлена',
-						children: task.updated_at?.toLocaleString('ru-RU') ?? '—'
+						children: task.updatedAt?.toLocaleString('ru-RU') ?? '—'
 					},
 					{ key: 'version', label: 'Версия', children: version }
 				]}

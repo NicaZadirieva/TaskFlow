@@ -52,8 +52,8 @@ export default function FitEstimate({
 		draft_executors: assignees
 			.filter((assignee) => taskId == null || assignee.id == null)
 			.map((assignee) => ({
-				user_id: assignee.user_id,
-				role_in_task: assignee.role_in_task,
+				user_id: assignee.userId,
+				role_in_task: assignee.roleInTask,
 				planned: String(assignee.planned ?? 0)
 			}))
 	};
@@ -65,8 +65,13 @@ export default function FitEstimate({
 		}
 		onApply(
 			result.additions.map((item) => ({
-				...item,
-				user_name: item.name,
+				userId: item.user_id,
+				userName: item.name,
+				login: item.login,
+				email: item.email,
+				roleInTask: item.role_in_task,
+				isActive: item.is_active,
+				hourlyRate: item.hourly_rate,
 				planned: Number(item.planned),
 				hours: Number(item.hours)
 			}))

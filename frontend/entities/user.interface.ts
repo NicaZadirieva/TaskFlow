@@ -9,7 +9,7 @@ export interface User {
 	name: string;
 	email: string;
 	role: TenantRole;
-	is_active: boolean;
-	hourly_rate?: number;
+	isActive: boolean;
+	hourlyRate?: number;
 	login: string;
 }

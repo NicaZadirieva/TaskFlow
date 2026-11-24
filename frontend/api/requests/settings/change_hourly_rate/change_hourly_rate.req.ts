@@ -1,6 +1,6 @@
 'use client';
 
-import { User } from '@/api/types/user.types';
+import { User } from '@/entities/user.interface';
 import isMockEnabled from '@/utils/isMockEnabled';
 import changeHourlyRateReqMock from './change_hourly_rate.req.mock';
 import changeHourlyRateReqReal from './change_hourly_rate.req.real';

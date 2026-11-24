@@ -179,3 +179,11 @@ can differ from OWNER totals. Project cards and details display this value as
 «Предварительная оценка»; it is not a final invoice.
 
 Автоподбор в создании и редактировании задачи позволяет добавлять строки «роль — количество». Роли должны совпадать со ставками проекта (для общей ставки — `executor`). Количество относится к новым назначениям; сохранённые исполнители и часы не меняются. Без строк сохраняется подбор одного или двух исполнителей.
+
+## Frontend entities
+
+Fields in `entities/` use camelCase (for example, `dueDate`, `userId`,
+`isActive`, and `hourlyRate`). Backend DTOs retain snake_case. Convert DTOs
+with the API mappers before using them as entities, and map entity fields back
+to snake_case when building request payloads. The shared client and server user
+requests return mapped user entities.

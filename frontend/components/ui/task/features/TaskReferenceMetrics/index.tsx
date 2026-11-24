@@ -11,7 +11,7 @@ export default function TaskReferenceMetrics({
 }) {
 	return (
 		<ShowMetrics
-			due_date={task.due_date?.toLocaleDateString('ru-RU')}
+			due_date={task.dueDate?.toLocaleDateString('ru-RU')}
 			overdueDays={overdueDays}
 			actualBudget={task.budget.fact ?? 0}
 			estimatedBudget={task.budget.planned ?? 0}

@@ -84,7 +84,7 @@ export default function AddAssigneeForm({
 	const selectedRole = role === OTHER_ROLE ? customRole?.trim() : role;
 	const rate =
 		rates.data?.find((r) => r.user_id === userId && r.role === selectedRole)
-			?.hourly_rate ?? users?.find((u) => u.id === userId)?.hourly_rate;
+			?.hourly_rate ?? users?.find((u) => u.id === userId)?.hourlyRate;
 
 	const userOptions = useMemo(
 		() =>
@@ -111,15 +111,15 @@ export default function AddAssigneeForm({
 				values.role === OTHER_ROLE ? values.customRole!.trim() : values.role;
 
 			const newExecutor: Executor = {
-				user_id: values.userId,
+				userId: values.userId,
 				login: user.login,
 				email: user.email,
-				user_name: userLabel,
-				role_in_task: finalRole,
+				userName: userLabel,
+				roleInTask: finalRole,
 				hours: values.hours ?? 0,
 				planned: values.planned ?? 1,
-				hourly_rate: rate,
-				is_active: true
+				hourlyRate: rate,
+				isActive: true
 			};
 			await save(newExecutor);
 

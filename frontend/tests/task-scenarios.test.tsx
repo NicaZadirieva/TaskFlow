@@ -31,8 +31,8 @@ const specialist = {
 	login: 'anna',
 	email: 'anna@example.test',
 	role: UserRole.TEAM,
-	is_active: true,
-	hourly_rate: 1500
+	isActive: true,
+	hourlyRate: 1500
 };
 
 function task(overrides: Partial<TaskOut> = {}): TaskOut {
@@ -87,7 +87,7 @@ function renderBoard(items: TaskOut[], role = TenantRole.CLIENT, list = false) {
 
 beforeEach(() => {
 	vi.mocked(getUsers).mockResolvedValue({
-		users: [{ ...specialist, tenant_id: 1, role: TenantRole.TEAM }]
+		users: [{ ...specialist, role: TenantRole.TEAM }]
 	});
 });
 

@@ -30,16 +30,16 @@ export default function TaskAssignee({
 		>
 			<div className={styles.details}>
 				<div className={cn(styles.name, { [styles.struckThrough]: removed })}>
-					{assignee.user_name}
+					{assignee.userName}
 					{removed && <span className={styles.removedBadge}>removed</span>}
 				</div>
 				<div className={styles.role}>
-					{removed && assignee.remove_reason ? (
+					{removed && assignee.removeReason ? (
 						<span className={styles.removalReason}>
-							причина: {assignee.remove_reason}
+							причина: {assignee.removeReason}
 						</span>
 					) : (
-						assignee.role_in_task
+						assignee.roleInTask
 					)}
 				</div>
 			</div>

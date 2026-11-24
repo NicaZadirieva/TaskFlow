@@ -22,8 +22,8 @@ export default function UserEditor({
 				name: editingRecord.name,
 				email: editingRecord.email,
 				role: editingRecord.role,
-				is_active: editingRecord.is_active,
-				hourly_rate: editingRecord.hourly_rate
+				isActive: editingRecord.isActive,
+				hourlyRate: editingRecord.hourlyRate
 			});
 		}
 	}, [editingRecord, form]);
@@ -67,8 +67,8 @@ export default function UserEditor({
 							name: editingRecord.name,
 							email: editingRecord.email,
 							role: editingRecord.role,
-							is_active: editingRecord.is_active,
-							hourly_rate: editingRecord.hourly_rate
+							isActive: editingRecord.isActive,
+							hourlyRate: editingRecord.hourlyRate
 						}
 						: undefined
 				}
@@ -109,14 +109,14 @@ export default function UserEditor({
 				<Form.Item noStyle shouldUpdate>
 					{({ getFieldValue }) =>
 						getFieldValue('role') !== TenantRole.CLIENT ? (
-							<Form.Item label="Стоимость в час ₽/ч" name="hourly_rate">
+							<Form.Item label="Стоимость в час ₽/ч" name="hourlyRate">
 								<InputNumber min={0} className={styles.hourlyRateInput} />
 							</Form.Item>
 						) : null
 					}
 				</Form.Item>
 
-				<Form.Item label="Активен" name="is_active" valuePropName="checked">
+				<Form.Item label="Активен" name="isActive" valuePropName="checked">
 					<Switch />
 				</Form.Item>
 			</Form>
