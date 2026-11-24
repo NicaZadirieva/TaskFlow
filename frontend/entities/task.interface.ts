@@ -12,22 +12,18 @@ export interface Task {
 	project_id?: number;
 	title: string;
 	status: Status;
-	description?: string; // TODO: добавить в интерфейс
+	description?: string;
 	hours: { fact?: number; planned?: number };
-	// TODO: добавить estimated_budget, actial_budget в БД
 	budget: { fact?: number; planned?: number };
-	due_date: Date; // TODO: перевести datetime schema Task
-	overdueDays: number; // TODO: посчитать через БД и вернуть
-	// jsonb
+	due_date: Date;
+	overdueDays: number;
 	note?: { kind: 'danger' | 'info'; label: string; text: string };
 	assignees: Executor[];
 	tags?: GithubLabel[];
 	priority: Priority;
-	// TODO: добавить в интерфейс
 	created_by: number;
 	created_at: Date;
 	updated_at?: Date;
-	// TODO: добавить в БД
 	task_images?: string[];
 	version?: number;
 
