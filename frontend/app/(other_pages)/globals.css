@@ -12,3 +12,10 @@
 	--blue: #2563eb;
 	--radius: 12px;
 }
+
+/* Скрываем служебные элементы rc-select, которые могут “протекать” в вёрстку */
+.ant-select-selection-search-mirror,
+.ant-select-selection-search-input[aria-hidden="true"],
+div[id^="rc_select_"] {
+	display: none !important;
+}
