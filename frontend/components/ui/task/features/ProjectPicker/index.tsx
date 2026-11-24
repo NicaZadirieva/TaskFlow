@@ -21,13 +21,14 @@ export default function ProjectPicker({
 				placeholder="Выберите проект"
 				value={selectedId}
 				onChange={setSelectedId}
-				showSearch
-				optionFilterProp="label"
+				showSearch={{ optionFilterProp: 'label' }}
 				popupMatchSelectWidth={false}
 				options={projects.map((project) => ({
 					value: project.id,
 					label: project.name
 				}))}
+				/**Fix positioning of select parent element. Need to hide useless white block in the bottom */
+				getPopupContainer={(triggerNode) => triggerNode.parentElement!}
 			/>
 			<Button
 				type="primary"
