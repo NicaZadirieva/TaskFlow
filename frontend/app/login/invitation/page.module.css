@@ -1,0 +1,4 @@
+.container {
+	width: min(100% - 32px, 480px);
+	margin: 64px auto;
+}

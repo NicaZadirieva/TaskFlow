@@ -38,6 +38,14 @@ class DatabaseSettings(BaseModel):
 
 
 class Settings(BaseSettings):
+    FRONTEND_URL: str = ""
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_FROM: str = ""
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_STARTTLS: bool = True
+
     # Database
     DATABASE_URL: str = Field(..., min_length=10)
     DATABASE_URL_SYNC: str = Field(..., min_length=10)

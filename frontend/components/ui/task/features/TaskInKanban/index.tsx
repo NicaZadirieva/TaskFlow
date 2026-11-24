@@ -294,6 +294,7 @@ export default function TaskInKanban({
 			)}
 			{canManageAssignees && (
 				<AddAssigneeForm
+					taskId={task.id}
 					projectId={task.projectId}
 					isOpen={adding}
 					onClose={() => setAdding(false)}

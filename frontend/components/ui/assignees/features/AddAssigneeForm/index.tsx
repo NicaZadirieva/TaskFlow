@@ -18,6 +18,7 @@ import { getProjectRates } from '@/api/requests/project/get_rates/client/req';
 import { Executor } from '@/entities/executor.interface';
 import { User } from '@/entities/user.interface';
 import styles from './index.module.css';
+import EmailInvitationForm from '../EmailInvitationForm';
 
 interface AddFormValues {
 	userId: User['id'];
@@ -64,13 +65,15 @@ export default function AddAssigneeForm({
 	isOpen,
 	onClose,
 	users,
-	projectId
+	projectId,
+	taskId
 }: {
 	onClose: () => void;
 	isOpen: boolean;
 	save: (assignee: Executor) => void;
 	users?: User[];
 	projectId?: number | null;
+	taskId?: number;
 }) {
 	const [form] = Form.useForm<AddFormValues>();
 	const role = Form.useWatch('role', form);
@@ -141,6 +144,9 @@ export default function AddAssigneeForm({
 			destroyOnHidden
 			okButtonProps={{ icon: <PlusOutlined /> }}
 		>
+			{taskId != null && (
+				<EmailInvitationForm taskId={taskId} onSuccess={onClose} />
+			)}
 			<Form
 				form={form}
 				className={styles.form}
