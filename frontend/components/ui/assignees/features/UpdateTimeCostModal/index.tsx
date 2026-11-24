@@ -53,9 +53,15 @@ export default function UpdateTimeCostModal({
 		const totalHours = hours + minutes / 60;
 
 		if (
-			saving || !assignee?.id || assignee.removed ||
-			!Number.isFinite(totalHours) || totalHours <= 0 ||
-			hours < 0 || hours > 23 || minutes < 0 || minutes > 59
+			saving ||
+			!assignee?.id ||
+			assignee.removed ||
+			!Number.isFinite(totalHours) ||
+			totalHours <= 0 ||
+			hours < 0 ||
+			hours > 23 ||
+			minutes < 0 ||
+			minutes > 59
 		) {
 			return;
 		}
@@ -65,7 +71,7 @@ export default function UpdateTimeCostModal({
 			await addHours({
 				id: assignee.id,
 				task_id: taskId,
-				user_id: assignee.user_id,
+				user_id: assignee.userId,
 				today_hours_to_add: totalHours,
 				comment: form.getFieldValue('comment')?.trim() || undefined
 			});
@@ -94,7 +100,10 @@ export default function UpdateTimeCostModal({
 			cancelText="Отмена"
 			cancelButtonProps={{ disabled: saving }}
 			confirmLoading={saving}
-			okButtonProps={{ disabled: !assignee?.id || assignee.removed || (hours === 0 && minutes === 0) }}
+			okButtonProps={{
+				disabled:
+					!assignee?.id || assignee.removed || (hours === 0 && minutes === 0)
+			}}
 		>
 			<Form
 				form={form}
@@ -104,7 +113,7 @@ export default function UpdateTimeCostModal({
 			>
 				{assignee && (
 					<Text type="secondary" className={styles.assignee}>
-						Исполнитель: {assignee.user_name ?? assignee.id}
+						Исполнитель: {assignee.userName ?? assignee.id}
 					</Text>
 				)}
 
@@ -134,7 +143,12 @@ export default function UpdateTimeCostModal({
 				</div>
 
 				<Form.Item name="comment" noStyle>
-					<Input.TextArea rows={3} maxLength={5000} aria-label="Комментарий" placeholder="Комментарий (необязательно)" />
+					<Input.TextArea
+						rows={3}
+						maxLength={5000}
+						aria-label="Комментарий"
+						placeholder="Комментарий (необязательно)"
+					/>
 				</Form.Item>
 
 				<Alert

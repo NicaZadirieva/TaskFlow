@@ -11,7 +11,7 @@ export default async function ChangeHourlyRatePage() {
 	}
 	const { users } = await getServerUsersReq();
 	const currentUser = users.find((user) => user.id === identity.user_id);
-	if (!currentUser || !currentUser.is_active) {
+	if (!currentUser || !currentUser.isActive) {
 		return <Result status="403" title="Доступ запрещён" />;
 	}
 	return <ChangeHourlyRateForm currentUser={currentUser} />;

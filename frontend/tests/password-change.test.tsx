@@ -35,7 +35,7 @@ it.each([true, false])(
 			role: TenantRole.OWNER
 		});
 		vi.mocked(getServerUsersReq).mockResolvedValue({
-			users: [{ id: 1, is_active: active }]
+			users: [{ id: 1, isActive: active }]
 		} as Awaited<ReturnType<typeof getServerUsersReq>>);
 		render(await ChangePasswordPage());
 		expect(

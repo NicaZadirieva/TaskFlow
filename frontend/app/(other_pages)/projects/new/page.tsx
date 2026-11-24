@@ -17,7 +17,7 @@ export default async function CreateProjectPage() {
 	}
 	const { users } = await getServerUsersReq();
 	const clients = users
-		.filter((item) => item.role === TenantRole.CLIENT && item.is_active)
+		.filter((item) => item.role === TenantRole.CLIENT && item.isActive)
 		.map(({ id, name, email }) => ({ value: id, label: `${name} (${email})` }));
 	return <ProjectCreator clients={clients} />;
 }

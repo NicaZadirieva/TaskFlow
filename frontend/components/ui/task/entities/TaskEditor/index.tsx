@@ -112,7 +112,7 @@ export default function TaskEditor({
 	};
 
 	const overdueDays = useMemo(() => {
-		if (!editedTask.due_date) {
+		if (!editedTask.dueDate) {
 			return 0;
 		}
 
@@ -122,14 +122,14 @@ export default function TaskEditor({
 		}
 
 		const today = dayjs().startOf('day');
-		const dueDate = dayjs(editedTask.due_date).startOf('day');
+		const dueDate = dayjs(editedTask.dueDate).startOf('day');
 
 		if (!dueDate.isBefore(today)) {
 			return 0;
 		}
 
 		return today.diff(dueDate, 'day');
-	}, [editedTask.due_date, editedTask.status]);
+	}, [editedTask.dueDate, editedTask.status]);
 
 	return (
 		<>
@@ -169,7 +169,7 @@ export default function TaskEditor({
 							<FitEstimate
 								taskId={task.id}
 								version={version}
-								projectId={task.project_id}
+								projectId={task.projectId}
 								hours={editedTask.hours.planned}
 								budget={editedTask.budget.planned}
 								assignees={editedTask.assignees}
@@ -194,7 +194,7 @@ export default function TaskEditor({
 					updateEditedTask((current) => ({
 						...current,
 						assignees: current.assignees.map((assignee) =>
-							assignee.user_id === userId
+							assignee.userId === userId
 								? { ...assignee, hours: (assignee.hours ?? 0) + delta }
 								: assignee
 						)
@@ -202,14 +202,14 @@ export default function TaskEditor({
 				}
 				version={version}
 				assignments={JSON.stringify(
-					editedTask.assignees.map(({ user_id, removed }) => ({
+					editedTask.assignees.map(({ userId: user_id, removed }) => ({
 						user_id,
 						removed
 					}))
 				)}
 			/>
 			<DraftAssigneeDialogs
-				projectId={task.project_id}
+				projectId={task.projectId}
 				adding={adding}
 				setAdding={setAdding}
 				removing={removing}

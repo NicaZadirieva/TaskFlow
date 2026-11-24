@@ -1,7 +1,6 @@
 import { User } from '@/entities/user.interface';
 import { Form, Input, message, Modal } from 'antd';
 
-import { createUserDto } from '@/api/mappers';
 import changePasswordReq from '@/api/requests/settings/change_password/client/change_password.req';
 
 interface PasswordFormValues {
@@ -28,7 +27,7 @@ export default function ChangePasswordModal({
 		try {
 			if (selectedUser) {
 				const values = await form.validateFields();
-				await changePasswordReq(createUserDto(selectedUser), values.password);
+				await changePasswordReq(selectedUser, values.password);
 				message.success(`Пароль для «${selectedUser?.name}» изменён`);
 				closePasswordModal();
 			} else {

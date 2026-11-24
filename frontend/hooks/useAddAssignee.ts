@@ -7,7 +7,7 @@ import { Task } from '@/entities/task.interface';
 
 type AddAssigneeArgs = Pick<
 	Executor,
-	'login' | 'role_in_task' | 'hours' | 'planned' | 'hourly_rate'
+	'login' | 'roleInTask' | 'hours' | 'planned' | 'hourlyRate'
 >;
 
 interface UseAddAssigneeOptions {
@@ -37,10 +37,10 @@ export function useAddAssignee({
 			return createExecutorReq({
 				task_id: taskId,
 				login: assignee.login,
-				role_in_task: assignee.role_in_task,
+				role_in_task: assignee.roleInTask,
 				hours: assignee.hours,
 				planned: assignee.planned,
-				hourly_rate: assignee.hourly_rate,
+				hourly_rate: assignee.hourlyRate,
 				version
 			});
 		},

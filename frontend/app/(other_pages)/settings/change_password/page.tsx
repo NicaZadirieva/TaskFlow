@@ -11,7 +11,7 @@ export default async function ChangePasswordSettingsPage() {
 	}
 	const { users } = await getServerUsersReq();
 	const currentUser = users?.find((user) => user.id === identity.user_id);
-	if (!currentUser?.is_active) {
+	if (!currentUser?.isActive) {
 		return <Result status="403" title="Доступ запрещён" />;
 	}
 	if (users) {

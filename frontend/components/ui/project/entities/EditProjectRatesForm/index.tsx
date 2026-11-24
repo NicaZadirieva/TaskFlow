@@ -74,7 +74,7 @@ export default function EditProjectRatesForm({
 											}
 											showSearch={{ optionFilterProp: 'label' }}
 											options={(users ?? [])
-												.filter((u) => u.is_active && u.role !== 'CLIENT')
+												.filter((u) => u.isActive && u.role !== 'CLIENT')
 												.map((u) => ({ value: u.id, label: u.name }))}
 										/>
 									</Form.Item>
@@ -151,7 +151,7 @@ export default function EditProjectRatesForm({
 									)}
 								/>
 								{users?.find((user) => user.id === currentRates[name]?.user_id)
-									?.hourly_rate != null && (
+									?.hourlyRate != null && (
 									<Button
 										type="link"
 										onClick={() => {
@@ -160,7 +160,7 @@ export default function EditProjectRatesForm({
 											);
 											form.setFieldValue(
 												['rates', name, 'hourly_rate'],
-												user?.hourly_rate
+												user?.hourlyRate
 											);
 											onDirtyChange(true);
 										}}

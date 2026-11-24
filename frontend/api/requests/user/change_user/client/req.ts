@@ -4,7 +4,7 @@ import isMockEnabled from '@/utils/isMockEnabled';
 import getBackendUrl from '@/utils/getBackendUrl';
 import parseErrorMessage from '@/utils/parseErrorMessage';
 import RequestError from '@/api/utils/error';
-import type { User } from '@/api/types/user.types';
+import type { User } from '@/entities/user.interface';
 
 export default async function changeUserReq(id: number, user: User) {
 	if (isMockEnabled()) {
@@ -14,7 +14,15 @@ export default async function changeUserReq(id: number, user: User) {
 		method: 'PUT',
 		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(user)
+		body: JSON.stringify({
+			id: user.id,
+			name: user.name,
+			login: user.login,
+			email: user.email,
+			role: user.role,
+			is_active: user.isActive,
+			hourly_rate: user.hourlyRate
+		})
 	});
 	if (!response.ok) {
 		throw new RequestError(

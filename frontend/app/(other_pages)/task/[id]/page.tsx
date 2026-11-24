@@ -57,11 +57,16 @@ export default async function TaskPage({ params }: TaskPageParams) {
 			{canEdit && (
 				<TaskProjectEditor
 					taskId={mapped.id}
-					projectId={mapped.project_id}
+					projectId={mapped.projectId}
 					options={projects.map(({ id, name }) => ({ value: id, label: name }))}
 				/>
 			)}
-			<FailedEstimation key={mapped.id} taskId={mapped.id} failed={mapped.estimation_failed} role={user.role} />
+			<FailedEstimation
+				key={mapped.id}
+				taskId={mapped.id}
+				failed={mapped.estimationFailed}
+				role={user.role}
+			/>
 			<DividerWithMargins />
 			<TaskEditor
 				key={`${mapped.id}-${mapped.version}`}

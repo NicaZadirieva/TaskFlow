@@ -8,23 +8,23 @@ export type Priority = 'low' | 'high' | 'medium' | 'critical';
 
 export interface Task {
 	id: number;
-	estimation_failed?: boolean;
-	project_id?: number;
+	estimationFailed?: boolean;
+	projectId?: number;
 	title: string;
 	status: Status;
 	description?: string;
 	hours: { fact?: number; planned?: number };
 	budget: { fact?: number; planned?: number };
-	due_date: Date;
+	dueDate: Date;
 	overdueDays: number;
 	note?: { kind: 'danger' | 'info'; label: string; text: string };
 	assignees: Executor[];
 	tags?: GithubLabel[];
 	priority: Priority;
-	created_by: number;
-	created_at: Date;
-	updated_at?: Date;
-	task_images?: string[];
+	createdBy: number;
+	createdAt: Date;
+	updatedAt?: Date;
+	taskImages?: string[];
 	version?: number;
 
 	executorsHours: { fact?: number; planned?: number };

@@ -32,16 +32,16 @@ const createEmptyTask = (): TaskWithoutAssignees => ({
 	description: '',
 	status: 'OPEN',
 	priority: 'medium',
-	due_date: new Date(),
+	dueDate: new Date(),
 	overdueDays: 0,
 	hours: { fact: 0, planned: 0 },
 	budget: { fact: 0, planned: 0 },
 	executorsHours: { fact: 0, planned: 0 },
 	executorsBudget: { fact: 0, planned: 0 },
 	tags: [],
-	task_images: [],
+	taskImages: [],
 	note: undefined,
-	created_at: new Date()
+	createdAt: new Date()
 });
 
 export default function TaskCreator({
@@ -61,7 +61,7 @@ export default function TaskCreator({
 
 	const [task, updateTask] = useState<TaskWithoutAssignees>(() => ({
 		...createEmptyTask(),
-		project_id: fixedProjectId
+		projectId: fixedProjectId
 	}));
 
 	const [assignees, setAssignees] = useState<Executor[]>([]);
@@ -84,7 +84,7 @@ export default function TaskCreator({
 			const nextTask: TaskWithoutCreatedBy | NewTask = {
 				...task,
 				...patch,
-				...(fixedProjectId != null ? { project_id: fixedProjectId } : {})
+				...(fixedProjectId != null ? { projectId: fixedProjectId } : {})
 			};
 			return createTaskReq(toCreateTaskRequest(nextTask));
 		},
@@ -111,13 +111,13 @@ export default function TaskCreator({
 
 	const removeAssignee = (removed: Executor) => {
 		setAssignees((prev) => {
-			const index = prev.findIndex((a) => a.user_id === removed.user_id);
+			const index = prev.findIndex((a) => a.userId === removed.userId);
 			if (index === -1) {
 				return prev;
 			}
 
 			setLastRemoved({ assignee: removed, index });
-			return prev.filter((a) => a.user_id !== removed.user_id);
+			return prev.filter((a) => a.userId !== removed.userId);
 		});
 
 		setRemoving(null);
@@ -141,7 +141,7 @@ export default function TaskCreator({
 
 	const addAssignee = (assignee: Executor) => {
 		setAssignees((prev) => {
-			const exists = prev.some((a) => a.user_id === assignee.user_id);
+			const exists = prev.some((a) => a.userId === assignee.userId);
 			if (exists) {
 				return prev;
 			}
@@ -153,7 +153,7 @@ export default function TaskCreator({
 	};
 
 	const overdueDays = useMemo(() => {
-		if (!task.due_date) {
+		if (!task.dueDate) {
 			return 0;
 		}
 
@@ -163,13 +163,13 @@ export default function TaskCreator({
 		}
 
 		const today = dayjs().startOf('day');
-		const dueDate = dayjs(task.due_date).startOf('day');
+		const dueDate = dayjs(task.dueDate).startOf('day');
 
 		if (!dueDate.isBefore(today)) {
 			return 0;
 		}
 		return today.diff(dueDate, 'day');
-	}, [task.due_date, task.status]);
+	}, [task.dueDate, task.status]);
 
 	const taskForForm = useMemo<NewTask>(
 		() => ({ ...task, assignees }),
@@ -219,7 +219,7 @@ export default function TaskCreator({
 						/>
 						{canAssign && (
 							<FitEstimate
-								projectId={task.project_id}
+								projectId={task.projectId}
 								hours={task.hours.planned}
 								budget={task.budget.planned}
 								assignees={assignees}
@@ -237,7 +237,7 @@ export default function TaskCreator({
 			</div>
 
 			<DraftAssigneeDialogs
-				projectId={task.project_id}
+				projectId={task.projectId}
 				adding={adding}
 				setAdding={setAdding}
 				removing={removing}

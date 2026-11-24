@@ -19,10 +19,13 @@ export default async function updateTask(
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({
 			...data,
-			due_date: task.due_date?.getTime() === 0 ? null : data.due_date,
+			due_date: task.dueDate?.getTime() === 0 ? null : data.due_date,
 			tags: data.tags ?? [],
 			new_executors: (data.executors ?? []).filter((assignment) =>
-				task.assignees.some((assignee) => assignee.user_id === assignment.user_id && assignee.id == null)
+				task.assignees.some(
+					(assignee) =>
+						assignee.userId === assignment.user_id && assignee.id == null
+				)
 			),
 			version
 		})

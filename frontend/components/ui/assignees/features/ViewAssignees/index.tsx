@@ -26,7 +26,7 @@ export default function ViewAssignees({
 							},
 							header: { fontSize: '12px', marginBottom: 0 }
 						}}
-						key={assignee.id ?? assignee.user_id}
+						key={assignee.id ?? assignee.userId}
 						title={
 							<>
 								{assignee.email}{' '}
@@ -46,8 +46,8 @@ export default function ViewAssignees({
 						column={1}
 						size="small"
 						items={[
-							{ key: 'user', children: assignee.user_name },
-							{ key: 'role', children: assignee.role_in_task }
+							{ key: 'user', children: assignee.userName },
+							{ key: 'role', children: assignee.roleInTask }
 						]}
 					/>
 					<DividerWithMargins />

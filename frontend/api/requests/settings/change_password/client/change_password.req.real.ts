@@ -1,4 +1,4 @@
-import { User } from '@/api/types/user.types';
+import { User } from '@/entities/user.interface';
 import getBackendUrl from '@/utils/getBackendUrl';
 import RequestError from '@/api/utils/error';
 import parseErrorMessage from '@/utils/parseErrorMessage';

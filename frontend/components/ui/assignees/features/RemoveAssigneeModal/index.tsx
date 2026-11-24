@@ -45,10 +45,10 @@ export default function RemoveAssigneeModal({
 			message.warning('Укажите причину удаления');
 			return;
 		}
-		const newAssignee = { ...assignee, removed: true, remove_reason: reason };
+		const newAssignee = { ...assignee, removed: true, removeReason: reason };
 		await onRemove(newAssignee);
 
-		message.success(`${newAssignee.user_name} удалён: ${reason}`);
+		message.success(`${newAssignee.userName} удалён: ${reason}`);
 		closeRemoveModal();
 	};
 
@@ -69,7 +69,7 @@ export default function RemoveAssigneeModal({
 		>
 			<div className={styles.content}>
 				<Text type="secondary" className={styles.assigneeInfo}>
-					{assignee.user_name} · {assignee.role_in_task}
+					{assignee.userName} · {assignee.roleInTask}
 				</Text>
 
 				<div className={styles.field}>

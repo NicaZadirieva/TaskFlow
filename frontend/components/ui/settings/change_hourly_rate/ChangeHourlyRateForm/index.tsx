@@ -1,6 +1,5 @@
 'use client';
 import styles from './index.module.css';
-import { createUserDto } from '@/api/mappers';
 import { changeHourlyRateReq } from '@/api/requests';
 import { User } from '@/entities/user.interface';
 import { Button, Form, InputNumber, message } from 'antd';
@@ -23,7 +22,7 @@ export default function ChangeHourlyRateForm({
 			}
 
 			const response = await changeHourlyRateReq(
-				createUserDto(currentUser),
+				currentUser,
 				values.hourlyRate
 			);
 
@@ -43,7 +42,7 @@ export default function ChangeHourlyRateForm({
 			form={form}
 			layout="vertical"
 			initialValues={{
-				hourlyRate: currentUser?.hourly_rate ?? 0
+				hourlyRate: currentUser?.hourlyRate ?? 0
 			}}
 			onFinish={handleChangeHourlyRate}
 		>

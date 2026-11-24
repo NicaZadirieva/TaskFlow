@@ -1,7 +1,6 @@
 'use client';
 
 import '@/components/ui/shared/user-table.css';
-import { createUserDto } from '@/api/mappers';
 import changeUserReq from '@/api/requests/user/change_user/client/req';
 import { TenantRole, User } from '@/entities/user.interface';
 import { Button, message } from 'antd';
@@ -29,10 +28,10 @@ export default function UserTable({
 		// Если роль — клиент, сбрасываем стоимость часа
 		const normalized: User =
 			user.role === TenantRole.CLIENT
-				? { ...user, hourly_rate: undefined }
+				? { ...user, hourlyRate: undefined }
 				: user;
 		try {
-			await changeUserReq(normalized.id, createUserDto(normalized));
+			await changeUserReq(normalized.id, normalized);
 			// TODO: заменить на React.Query или похожие средства next.js
 			router.refresh();
 			message.success('Обновление данных прошло успешно');

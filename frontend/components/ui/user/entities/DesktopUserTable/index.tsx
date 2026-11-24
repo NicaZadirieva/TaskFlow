@@ -21,17 +21,17 @@ export default function DesktopUserTable({
 				<Column title="Роль" key="role" dataIndex="role" />
 				<Column
 					title="Активен"
-					key="is_active"
+					key="isActive"
 					render={(_, record: User) => buildUserStatus(record)}
 				/>
 				<Column
 					title="Стоимость в час"
-					key="hourly_rate"
-					render={(_, record) =>
+					key="hourlyRate"
+					render={(_, record: User) =>
 						record.role === TenantRole.CLIENT ? (
 							<Badge status="warning" text="Клиент не имеет" />
 						) : (
-							<>{record.hourly_rate ?? '—'}</>
+							<>{record.hourlyRate ?? '—'}</>
 						)
 					}
 				/>
