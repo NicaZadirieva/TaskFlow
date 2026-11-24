@@ -25,10 +25,12 @@ import { User } from '@/entities/user.interface';
 
 export default function TaskEditor({
 	task,
+	draftScope,
 	canEdit,
 	users
 }: {
 	task: Task;
+	draftScope?: string;
 	canEdit: boolean;
 	users: User[];
 }) {
@@ -137,6 +139,11 @@ export default function TaskEditor({
 			<TaskDetails task={task} version={version} />
 			<div className={styles.grid}>
 				<EditTaskForm
+					draftKey={
+						draftScope
+							? `${draftScope}:task:${task.id}:version:${task.version}`
+							: undefined
+					}
 					task={editedTask}
 					updateTask={updateTask}
 					saveTask={

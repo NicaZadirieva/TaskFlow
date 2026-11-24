@@ -45,6 +45,7 @@ const createEmptyTask = (): TaskWithoutAssignees => ({
 });
 
 export default function TaskCreator({
+	draftScope,
 	tagsOptions,
 	initialUsers,
 	projectOptions,
@@ -187,6 +188,11 @@ export default function TaskCreator({
 			/>
 			<div className={styles.grid}>
 				<EditTaskForm
+					draftKey={
+						draftScope
+							? `${draftScope}:new:${fixedProjectId ?? 'all'}`
+							: undefined
+					}
 					projectOptions={fixedProjectId == null ? projectOptions : undefined}
 					onCancel={onCancel}
 					tagsOptions={tagsOptions}

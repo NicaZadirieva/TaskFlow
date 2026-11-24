@@ -42,6 +42,7 @@ export default async function ProjectTasksPage({
 	return (
 		<>
 			<ProjectTasksView
+				draftScope={`${user.tenant_id}:${user.user_id}:${user.role}`}
 				project={{ ...project, tasks: visibleTasks(project.tasks, user.role) }}
 				canCreate={canCreate}
 				canAssign={user.role === TenantRole.OWNER}

@@ -201,3 +201,10 @@ Comment drafts remain editable, but sending requires connectivity; writes are no
 queued or automatically replayed. Server rendering, full reloads and uncached
 routes still require a connection. This is an offline reading mode for an already
 opened application, not an installable PWA.
+
+Черновики полей форм создания и редактирования задач сохраняются в localStorage
+при каждом изменении и восстанавливаются при повторном открытии. Они разделены
+по организации, пользователю, роли и задаче (для создания — также по проекту).
+Срок хранения — 7 дней. Успешное сохранение удаляет черновик, отмена оставляет его.
+Новая серверная версия задачи получает отдельный черновик. Список исполнителей
+и локальные файлы не сохраняются. При запрете localStorage ручное сохранение доступно.

@@ -5,6 +5,7 @@ export interface TagOption {
 	label: string;
 }
 export default interface EditTaskFormProps {
+	draftKey?: string;
 	tagsOptions?: TagOption[];
 	projectOptions?: { value: number; label: string }[];
 	onCancel?: () => void;

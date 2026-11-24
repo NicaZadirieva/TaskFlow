@@ -69,6 +69,7 @@ export default async function TaskPage({ params }: TaskPageParams) {
 			/>
 			<DividerWithMargins />
 			<TaskEditor
+				draftScope={`${user.tenant_id}:${user.user_id}:${user.role}`}
 				key={`${mapped.id}-${mapped.version}`}
 				task={mapped}
 				canEdit={canEdit}

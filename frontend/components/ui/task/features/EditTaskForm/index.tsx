@@ -1,5 +1,6 @@
 'use client';
 
+import { useTaskFormDraft } from '@/hooks/useTaskFormDraft';
 import { Task } from '@/entities/task.interface';
 import RequestError from '@/api/utils/error';
 import { getFormErrorMessage } from '@/utils/getFormErrorMessage';
@@ -57,6 +58,7 @@ function getInitialDueDate(dueDate?: Date): Date | null {
 
 export default function EditTaskForm({
 	task,
+	draftKey,
 	updateTask,
 	saveTask,
 	tagsOptions,
@@ -67,7 +69,7 @@ export default function EditTaskForm({
 	const [saveError, setSaveError] = useState('');
 	const [submitting, setSubmitting] = useState(false);
 	const pending = useRef(false);
-	const { handleSubmit, control, getValues } = useForm<EditTaskFormData>({
+	const form = useForm<EditTaskFormData>({
 		defaultValues: {
 			project_id: task?.projectId ?? null,
 			title: task ? task.title : '',
@@ -83,7 +85,9 @@ export default function EditTaskForm({
 		}
 	});
 
-	/** Преобразование данных формы в Task и отдача наверх */
+	const { handleSubmit, control, getValues } = form;
+	const clearDraft = useTaskFormDraft(form, saveTask ? draftKey : undefined);
+
 	const toTask = useCallback(
 		(data: EditTaskFormData): TaskWithoutCreatedBy | NewTask => ({
 			...(task ?? ({} as Task)),
@@ -123,6 +127,7 @@ export default function EditTaskForm({
 		try {
 			updateTask(toTask(data));
 			await saveTask(toTask(data));
+			clearDraft(data);
 		} catch (error) {
 			const status =
 				error instanceof RequestError ? Number(error.statusCode) : 0;
@@ -158,6 +163,11 @@ export default function EditTaskForm({
 			</div>
 
 			<Divider className={styles.divider} />
+			{draftKey && saveTask && (
+				<Text type="secondary">
+					Черновик автоматически сохраняется в этом браузере
+				</Text>
+			)}
 
 			<Form
 				layout="vertical"

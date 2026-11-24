@@ -15,6 +15,7 @@ export default async function AddTaskPage() {
 
 	return (
 		<TaskCreator
+			draftScope={`${user.tenant_id}:${user.user_id}:${user.role}`}
 			canAssign={user.role === TenantRole.OWNER}
 			projectOptions={projects.map(({ id, name }) => ({
 				value: id,
