@@ -13,6 +13,11 @@ hosts. Server requests use the backend URL directly and must forward cookies
 from the incoming request explicitly. Backend 401 and 403 responses pass through
 the API proxy without redirects to the login page.
 
+After login, the current-user API determines the landing page: OWNER opens Home
+(`/`); CLIENT opens `/projects` (the backend limits clients to their own projects); TEAM opens
+`/tasks?user=<current-user-id>` with the assignee filter set to their own tasks.
+Authentication or current-user lookup failures show an error without navigation.
+
 ## Task save errors
 
 Task creation and editing keep form values after a failed save and show a persistent
