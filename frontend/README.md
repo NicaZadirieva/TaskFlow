@@ -226,7 +226,8 @@ activates this dimension. Both levels are integers 1–5; preferred defaults to 
 Unknown levels fail a minimum requirement, but are eligible without one.
 Each addition reports `qualification` with level (omitted if unknown), score
 (decimal string), and risk (`unknown`, `high` below preferred, `low` at/above it).
-Score is `min(level / preferred_level, 1)`, zero for unknown qualification.
+Standard qualification scoring uses `min(level / preferred_level, 1)`, with
+zero for unknown qualification.
 
 Single/pair search minimizes budget deviation, then maximizes average qualification
 score, then uses existing person-count and ID tie breaks. Explicit role counts
@@ -235,8 +236,9 @@ unfillable requests return 422. Rates remain project user/role tariffs or defaul
 user rates. Qualification never multiplies rates or effort. Totals remain planned
 hours and planned hours times rates. Saved/draft assignments remain fixed and are
 not requalified. Risk describes additions only; `exact` still means matching hours
-and budget. Disabling the flag or omitting `qualification` restores legacy
-selection and preview response shape.
+and budget. Disabling the flag restores legacy selection and preview response
+shape. In standard project mode, omitting `qualification` also restores legacy
+selection.
 
 The frontend reads `GET /v1/task/fit-estimate/options` (active owners only) and
 shows qualification controls only when `qualification_enabled` is true. Old or
@@ -246,3 +248,14 @@ and mobile user lists show it. Task creation and editing offer an opt-in
 qualification switch, minimum admission level, preferred level, and per-candidate
 score/risk next to unchanged hours and rates. Changing the policy invalidates the
 preview. Turning the switch off omits the qualification policy from the request.
+
+On the project page, owners can open «Настройки автоподбора» and choose standard
+calculation or calculation by coefficients. The owner-only endpoints
+`GET /v1/project/{id}/qualification-settings` and
+`PUT /v1/project/{id}/qualification-settings` read and replace the project
+settings. The payload has `mode` (`standard` or `coefficients`) and a list of
+`coefficients`, for example `{"role": "Backend", "level": 3, "coefficient": 0.8}`.
+Each pair must be unique. Coefficients range from 0 to 1 with up to three decimal
+places. Coefficient mode applies saved values automatically to matching roles
+and levels on every task preview and uses standard scoring for other pairs.
+Standard mode keeps saved rows available for later use.

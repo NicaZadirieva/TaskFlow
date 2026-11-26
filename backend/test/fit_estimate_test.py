@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.executor.models import Executor
 from app.project.models import ProjectRate
+from app.project.routes import router as project_router
 from app.task.models import Task, TaskActivity
 from app.user.models import User
 from test.task_executor_access_test import api  # noqa: F401
@@ -315,6 +316,86 @@ def test_qualification_breaks_budget_ties_and_reports_unknown(api, monkeypatch):
         ),
     ).json()
     assert result["additions"][0]["qualification"] == {"score": "0", "risk": "unknown"}
+
+
+@pytest.mark.parametrize("mode, expected_score", [("coefficients", 0), ("standard", 1)])
+def test_project_calculation_mode(api, monkeypatch, mode, expected_score):  # noqa: F811
+    from app.shared.settings import settings
+
+    client, _, engine = api
+    client.app.include_router(project_router)
+    url = "/v1/project/1/qualification-settings"
+    assert client.get(url).json() == {"mode": "standard", "coefficients": []}
+    assert (
+        client.put(
+            url,
+            json={
+                "mode": mode,
+                "coefficients": [{"role": "Backend", "level": 5, "coefficient": 0}],
+            },
+        ).status_code
+        == 204
+    )
+    assert client.get(url).json() == {
+        "mode": mode,
+        "coefficients": [{"role": "Backend", "level": 5, "coefficient": "0"}],
+    }
+    prepare_rates(engine)
+    monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", True)
+    with Session(engine) as session:
+        session.get(User, 1).qualification_level = 3
+        session.get(User, 4).qualification_level = 5
+        session.commit()
+
+    response = client.post(
+        "/v1/task/fit-estimate",
+        json=request(
+            role_requirements=[
+                {"role": "executor", "count": 1},
+                {"role": "Backend", "count": 1},
+            ],
+            **({"qualification": {}} if mode == "standard" else {}),
+        ),
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["exact"]
+    assert {
+        item["role_in_task"]: Decimal(item["qualification"]["score"])
+        for item in result["additions"]
+    } == {"executor": Decimal("0.6"), "Backend": Decimal(expected_score)}
+
+
+def test_project_settings_require_owner_in_tenant(api):  # noqa: F811
+    client, actor, _ = api
+    client.app.include_router(project_router)
+    url = "/v1/project/3/qualification-settings"
+    assert client.get(url).status_code == 404
+    assert client.put(url, json={"mode": "standard"}).status_code == 404
+    actor["id"] = 4
+    url = "/v1/project/1/qualification-settings"
+    assert client.get(url).status_code == 403
+    assert client.put(url, json={"mode": "standard"}).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "coefficients",
+    [
+        [{"role": "Backend", "level": 5, "coefficient": 1.1}],
+        [
+            {"role": "Backend", "level": 5, "coefficient": 0},
+            {"role": " Backend ", "level": 5, "coefficient": 1},
+        ],
+    ],
+)
+def test_project_coefficients_validation(api, coefficients):  # noqa: F811
+    client, _, _ = api
+    client.app.include_router(project_router)
+    response = client.put(
+        "/v1/project/1/qualification-settings",
+        json={"mode": "coefficients", "coefficients": coefficients},
+    )
+    assert response.status_code == 422
 
 
 @pytest.mark.parametrize(
