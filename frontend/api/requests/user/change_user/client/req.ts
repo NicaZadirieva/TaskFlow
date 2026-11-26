@@ -21,7 +21,8 @@ export default async function changeUserReq(id: number, user: User) {
 			email: user.email,
 			role: user.role,
 			is_active: user.isActive,
-			hourly_rate: user.hourlyRate
+			hourly_rate: user.hourlyRate,
+			qualification_level: user.qualificationLevel
 		})
 	});
 	if (!response.ok) {

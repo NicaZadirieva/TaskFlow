@@ -213,3 +213,36 @@ opened application, not an installable PWA.
 Срок хранения — 7 дней. Успешное сохранение удаляет черновик, отмена оставляет его.
 Новая серверная версия задачи получает отдельный черновик. Список исполнителей
 и локальные файлы не сохраняются. При запрете localStorage ручное сохранение доступно.
+
+### Qualification in fit-estimate
+
+Apply the backend migration before starting the application. Enable with
+`FIT_ESTIMATE_QUALIFICATION_ENABLED=true` in `backend/.env` and restart the backend
+(default false). Owners set nullable `qualification_level` (integer 1–5) via user
+create/update; omitted on update preserves it, null clears it.
+
+The optional preview field `qualification: {minimum_level: 2, preferred_level: 4}`
+activates this dimension. Both levels are integers 1–5; preferred defaults to 5.
+Unknown levels fail a minimum requirement, but are eligible without one.
+Each addition reports `qualification` with level (omitted if unknown), score
+(decimal string), and risk (`unknown`, `high` below preferred, `low` at/above it).
+Score is `min(level / preferred_level, 1)`, zero for unknown qualification.
+
+Single/pair search minimizes budget deviation, then maximizes average qualification
+score, then uses existing person-count and ID tie breaks. Explicit role counts
+match eligible users in qualification order before existing budget allocation;
+unfillable requests return 422. Rates remain project user/role tariffs or default
+user rates. Qualification never multiplies rates or effort. Totals remain planned
+hours and planned hours times rates. Saved/draft assignments remain fixed and are
+not requalified. Risk describes additions only; `exact` still means matching hours
+and budget. Disabling the flag or omitting `qualification` restores legacy
+selection and preview response shape.
+
+The frontend reads `GET /v1/task/fit-estimate/options` (active owners only) and
+shows qualification controls only when `qualification_enabled` is true. Old or
+unavailable backends keep the controls hidden. No separate frontend flag is
+needed. User creation and editing support an optional level with clearing; desktop
+and mobile user lists show it. Task creation and editing offer an opt-in
+qualification switch, minimum admission level, preferred level, and per-candidate
+score/risk next to unchanged hours and rates. Changing the policy invalidates the
+preview. Turning the switch off omits the qualification policy from the request.

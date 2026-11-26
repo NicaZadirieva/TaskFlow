@@ -7,10 +7,12 @@ const { Text } = Typography;
 
 export default function MobileUserTable({
 	dataSource,
-	onEdit
+	onEdit,
+	qualificationEnabled = false
 }: {
 	dataSource: User[];
 	onEdit?: (item: User) => void;
+	qualificationEnabled?: boolean;
 }) {
 	return (
 		<div className="user-table-mobile">
@@ -42,6 +44,9 @@ export default function MobileUserTable({
 							</Text>
 						</div>
 
+						{qualificationEnabled && (
+							<Text type="secondary">Квалификация: {item.qualificationLevel ?? 'Не указана'}</Text>
+						)}
 						{onEdit && (
 							<Button
 								type="link"

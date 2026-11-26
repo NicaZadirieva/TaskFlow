@@ -10,6 +10,7 @@ import { useState } from 'react';
 import UserEditor from '../../entities/UserEditor';
 import DesktopUserTable from '../../entities/DesktopUserTable';
 import MobileUserTable from '../../entities/MobileUserTable';
+import useQualificationEnabled from '@/hooks/useQualificationEnabled';
 
 export default function UserTable({
 	users,
@@ -18,6 +19,7 @@ export default function UserTable({
 	users: User[];
 	canEdit: boolean;
 }) {
+	const qualificationEnabled = useQualificationEnabled(canEdit);
 	const [editingRecord, setEditingRecord] = useState<User | null>(null);
 	const router = useRouter();
 	const onEdit = (record: User) => {
@@ -54,11 +56,13 @@ export default function UserTable({
 			)}
 
 			<DesktopUserTable
+				qualificationEnabled={qualificationEnabled}
 				onEdit={canEdit ? onEdit : undefined}
 				dataSource={users}
 			/>
 
 			<MobileUserTable
+				qualificationEnabled={qualificationEnabled}
 				onEdit={canEdit ? onEdit : undefined}
 				dataSource={users}
 			/>
@@ -66,6 +70,7 @@ export default function UserTable({
 			{/* Модальное окно редактирования 
 	  TODO: доступно только OWNER*/}
 			<UserEditor
+				qualificationEnabled={qualificationEnabled}
 				onSave={onSave}
 				editingRecord={editingRecord}
 				onReset={onReset}

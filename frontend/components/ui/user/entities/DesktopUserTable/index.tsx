@@ -8,10 +8,12 @@ const { Column } = Table;
 
 export default function DesktopUserTable({
 	onEdit,
-	dataSource
+	dataSource,
+	qualificationEnabled = false
 }: {
 	onEdit?: (record: User) => void;
 	dataSource: User[];
+	qualificationEnabled?: boolean;
 }) {
 	return (
 		<div className="user-table-desktop">
@@ -35,6 +37,10 @@ export default function DesktopUserTable({
 						)
 					}
 				/>
+				{qualificationEnabled && (
+					<Column title="Квалификация" key="qualificationLevel"
+						render={(_, record: User) => record.qualificationLevel ?? 'Не указана'} />
+				)}
 				{onEdit && (
 					<Column
 						title="Редактировать"

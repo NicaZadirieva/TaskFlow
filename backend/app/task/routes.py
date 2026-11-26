@@ -4,11 +4,13 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from app.github_label.schema import GithubLabelOut
+from app.shared.settings import settings
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.task.schema import (
     CreateTaskRequest,
     CreateTaskResponse,
     CsvIntList,
+    FitEstimateOptions,
     FitEstimateRequest,
     FitEstimateResponse,
     TaskActivityOut,
@@ -52,7 +54,23 @@ async def export_tasks(
     )
 
 
-@router.post("/fit-estimate", response_model=FitEstimateResponse)
+@router.get("/fit-estimate/options", response_model=FitEstimateOptions)
+async def get_fit_estimate_options(
+    user: ActiveUserDeps,
+    access: TaskAccessDeps,
+) -> FitEstimateOptions:
+    """Expose preview capabilities to active owners; reject other roles with 403."""
+    access.require_owner()
+    return FitEstimateOptions(
+        qualification_enabled=settings.FIT_ESTIMATE_QUALIFICATION_ENABLED
+    )
+
+
+@router.post(
+    "/fit-estimate",
+    response_model=FitEstimateResponse,
+    response_model_exclude_none=True,
+)
 async def fit_task_estimate(
     dto: FitEstimateRequest,
     user: ActiveUserDeps,

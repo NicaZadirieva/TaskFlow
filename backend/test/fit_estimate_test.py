@@ -47,7 +47,17 @@ def test_preview_matches_project_rates_and_does_not_write(api):  # noqa: F811
         assert list(session.scalars(select(TaskActivity))) == []
 
 
-def test_saved_and_draft_hours_are_fixed_including_history(api):  # noqa: F811
+@pytest.mark.parametrize("qualification_enabled", [False, True])
+def test_saved_and_draft_hours_are_fixed_including_history(
+    api,  # noqa: F811
+    monkeypatch,
+    qualification_enabled,
+):
+    from app.shared.settings import settings
+
+    monkeypatch.setattr(
+        settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", qualification_enabled
+    )
     client, _, engine = api
     prepare_rates(engine)
     with Session(engine) as session:
@@ -59,6 +69,7 @@ def test_saved_and_draft_hours_are_fixed_including_history(api):  # noqa: F811
     response = client.post(
         "/v1/task/fit-estimate",
         json=request(
+            qualification={},
             task_id=2,
             version=version,
             estimated_budget="1855",
@@ -231,3 +242,113 @@ def test_unfillable_or_invalid_role_counts(api, requirements):  # noqa: F811
         "/v1/task/fit-estimate", json=request(role_requirements=requirements)
     )
     assert response.status_code == 422
+
+
+def test_qualification_disabled_and_missing_policy_preserve_legacy(api, monkeypatch):  # noqa: F811
+    from app.shared.settings import settings
+
+    client, _, engine = api
+    prepare_rates(engine)
+    baseline = client.post("/v1/task/fit-estimate", json=request()).json()
+    monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", False)
+    disabled = client.post(
+        "/v1/task/fit-estimate", json=request(qualification={"minimum_level": 5})
+    ).json()
+    assert disabled == baseline
+    monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", True)
+    assert client.post("/v1/task/fit-estimate", json=request()).json() == baseline
+    assert all("qualification" not in item for item in baseline["additions"])
+
+
+def test_qualification_admission_score_rates_and_hours(api, monkeypatch):  # noqa: F811
+    from app.shared.settings import settings
+
+    client, _, engine = api
+    prepare_rates(engine)
+    monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", True)
+    with Session(engine) as session:
+        session.get(User, 4).qualification_level = 3
+        session.get(User, 5).qualification_level = 5
+        session.commit()
+    result = client.post(
+        "/v1/task/fit-estimate",
+        json=request(
+            qualification={"minimum_level": 3, "preferred_level": 4},
+            role_requirements=[{"role": "Backend", "count": 1}],
+        ),
+    ).json()
+    addition = result["additions"][0]
+    assert addition["user_id"] == 4
+    assert addition["qualification"] == {"level": 3, "score": "0.75", "risk": "high"}
+    assert addition["hourly_rate"] == 150
+    assert Decimal(addition["planned"]) == Decimal(result["planned_hours"]) == 10
+    assert Decimal(result["planned_budget"]) == 1500
+    response = client.post(
+        "/v1/task/fit-estimate",
+        json=request(
+            qualification={"minimum_level": 4},
+            role_requirements=[{"role": "Backend", "count": 1}],
+        ),
+    )
+    assert response.status_code == 422
+
+
+def test_qualification_breaks_budget_ties_and_reports_unknown(api, monkeypatch):  # noqa: F811
+    from app.shared.settings import settings
+
+    client, _, engine = api
+    prepare_rates(engine)
+    monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", True)
+    with Session(engine) as session:
+        session.get(User, 5).hourly_rate = 100
+        session.get(User, 5).qualification_level = 5
+        session.commit()
+    result = client.post(
+        "/v1/task/fit-estimate", json=request(estimated_budget="1000", qualification={})
+    ).json()
+    assert [item["user_id"] for item in result["additions"]] == [5]
+    assert result["additions"][0]["qualification"]["risk"] == "low"
+    result = client.post(
+        "/v1/task/fit-estimate",
+        json=request(
+            qualification={}, role_requirements=[{"role": "Backend", "count": 1}]
+        ),
+    ).json()
+    assert result["additions"][0]["qualification"] == {"score": "0", "risk": "unknown"}
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [
+        {"minimum_level": 0},
+        {"preferred_level": 6},
+        {"minimum_level": True},
+        {"preferred_level": 1.5},
+    ],
+)
+def test_qualification_validation(api, policy):  # noqa: F811
+    client, _, _ = api
+    assert (
+        client.post(
+            "/v1/task/fit-estimate", json=request(qualification=policy)
+        ).status_code
+        == 422
+    )
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_fit_options_follow_server_flag(api, monkeypatch, enabled):  # noqa: F811
+    from app.shared.settings import settings
+
+    client, _, _ = api
+    monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", enabled)
+    response = client.get("/v1/task/fit-estimate/options")
+    assert response.status_code == 200
+    assert response.json() == {"qualification_enabled": enabled}
+
+
+@pytest.mark.parametrize("actor_id", [2, 4])
+def test_fit_options_require_owner(api, actor_id):  # noqa: F811
+    client, actor, _ = api
+    actor["id"] = actor_id
+    assert client.get("/v1/task/fit-estimate/options").status_code == 403

@@ -22,6 +22,7 @@ class CreateUserRequest(BaseModel):
     password: str
     tenant_id: int
     role: TenantRole
+    qualification_level: int | None = Field(default=None, ge=1, le=5, strict=True)
     hourly_rate: int | None = None
     is_active: bool = True
 
@@ -45,6 +46,7 @@ class UserDto(BaseModel):
     email: str
     is_active: bool
     hourly_rate: int | None
+    qualification_level: int | None = None
 
 
 class GetUsersResponse(BaseModel):
@@ -65,6 +67,7 @@ class UpdateUserRequest(BaseModel):
     email: str
     role: TenantRole
     is_active: bool
+    qualification_level: int | None = Field(default=None, ge=1, le=5, strict=True)
     hourly_rate: int | None = None
 
 
@@ -80,6 +83,7 @@ def users_response(users: Iterable["User"]) -> GetUsersResponse:
                 role=TenantRole(user.role.value),
                 is_active=user.is_active,
                 hourly_rate=user.hourly_rate,
+                qualification_level=user.qualification_level,
                 login=user.login,
             )
             for user in users

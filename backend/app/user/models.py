@@ -1,6 +1,6 @@
 from enum import Enum as PyEnum
 
-from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String
+from sqlalchemy import Boolean, CheckConstraint, Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.db import Base
@@ -14,6 +14,11 @@ class TenantRole(PyEnum):
 
 class User(Base):
     __tablename__ = "user"
+    __table_args__ = (
+        CheckConstraint(
+            "qualification_level BETWEEN 1 AND 5", name="ck_user_qualification_level"
+        ),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[int] = mapped_column(
         ForeignKey("tenant.id"), nullable=False, index=True
@@ -30,6 +35,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # дефолтное значение для всех ролей текущего юзера и всех задач
     hourly_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    qualification_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     tenant: Mapped["Tenant"] = relationship(back_populates="users")  # type: ignore  # noqa: F821
     executors: Mapped[list["Executor"]] = relationship(  # type: ignore  # noqa: F821
@@ -48,6 +54,7 @@ class User(Base):
         password_hash: str,
         is_active: bool = True,
         hourly_rate: int | None = None,
+        qualification_level: int | None = None,
     ):
         if tenant_id is not None:
             self.tenant_id = tenant_id
@@ -58,3 +65,4 @@ class User(Base):
         self.password_hash = password_hash
         self.is_active = is_active
         self.hourly_rate = hourly_rate
+        self.qualification_level = qualification_level

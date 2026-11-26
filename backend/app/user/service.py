@@ -1,11 +1,12 @@
 from typing import Annotated
 
+from fastapi import Depends, HTTPException
+
 from app.tenant.repository import TenantRepoDeps, TenantRepository
 from app.user.jwt import create_access_token
 from app.user.models import TenantRole, User
 from app.user.schema import CreateUserRequest, UpdateUserRequest, UserLoginRequest
 from app.user.security import get_hashed_password, verify_password
-from fastapi import Depends, HTTPException
 
 from .repository import UserRepoDeps, UserRepository
 
@@ -30,6 +31,7 @@ class UserService:
             password_hash=get_hashed_password(data.password),
             tenant_id=current_user.tenant_id,
             hourly_rate=data.hourly_rate,
+            qualification_level=data.qualification_level,
             is_active=data.is_active,
             role=TenantRole[data.role.value],
         )
@@ -50,9 +52,13 @@ class UserService:
         user.role = TenantRole[data.role.value]
         user.is_active = data.is_active
         user.hourly_rate = None if data.role.value == "CLIENT" else data.hourly_rate
+        if "qualification_level" in data.model_fields_set:
+            user.qualification_level = data.qualification_level
         await self.user_repo.save(user)
 
-    async def change_password(self, user_id: int, new_password: str, current_user: User):
+    async def change_password(
+        self, user_id: int, new_password: str, current_user: User
+    ):
         """Save a password hash; reject inactive/non-owner actors and foreign users."""
         if not current_user.is_active or current_user.role != TenantRole.OWNER:
             raise HTTPException(403, "User not allowed to change passwords")

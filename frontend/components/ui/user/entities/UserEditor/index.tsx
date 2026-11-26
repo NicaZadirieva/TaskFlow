@@ -8,11 +8,13 @@ import { useEffect } from 'react';
 export default function UserEditor({
 	onSave,
 	onReset,
-	editingRecord = null
+	editingRecord = null,
+	qualificationEnabled = false
 }: {
 	onSave: (user: User) => Promise<boolean>;
 	editingRecord: User | null;
 	onReset: () => void;
+	qualificationEnabled?: boolean;
 }) {
 	const [form] = Form.useForm<User>();
 
@@ -23,7 +25,8 @@ export default function UserEditor({
 				email: editingRecord.email,
 				role: editingRecord.role,
 				isActive: editingRecord.isActive,
-				hourlyRate: editingRecord.hourlyRate
+				hourlyRate: editingRecord.hourlyRate,
+				qualificationLevel: editingRecord.qualificationLevel ?? null
 			});
 		}
 	}, [editingRecord, form]);
@@ -36,7 +39,15 @@ export default function UserEditor({
 	const handleSave = async () => {
 		try {
 			const user = await form.validateFields();
-			if (editingRecord && (await onSave({ ...editingRecord, ...user }))) {
+			if (!editingRecord) {
+				return;
+			}
+			const updated = {
+				...editingRecord,
+				...user,
+				qualificationLevel: qualificationEnabled ? (user.qualificationLevel ?? null) : undefined
+			};
+			if (await onSave(updated)) {
 				closeEdit();
 			}
 		} catch {
@@ -68,7 +79,8 @@ export default function UserEditor({
 							email: editingRecord.email,
 							role: editingRecord.role,
 							isActive: editingRecord.isActive,
-							hourlyRate: editingRecord.hourlyRate
+							hourlyRate: editingRecord.hourlyRate,
+							qualificationLevel: editingRecord.qualificationLevel ?? null
 						}
 						: undefined
 				}
@@ -116,6 +128,21 @@ export default function UserEditor({
 					}
 				</Form.Item>
 
+				{qualificationEnabled && (
+					<Form.Item
+						label="Уровень квалификации"
+						name="qualificationLevel"
+						extra="От 1 до 5. Очистите поле, если уровень неизвестен."
+					>
+						<Select
+							allowClear
+							placeholder="Не указан"
+							options={[1, 2, 3, 4, 5].map((value) => ({
+								value, label: `Уровень ${value}`
+							}))}
+						/>
+					</Form.Item>
+				)}
 				<Form.Item label="Активен" name="isActive" valuePropName="checked">
 					<Switch />
 				</Form.Item>

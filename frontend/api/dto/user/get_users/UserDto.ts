@@ -9,4 +9,5 @@ export default interface UserDto {
 	email: string;
 	is_active: boolean;
 	hourly_rate?: number;
+	qualification_level?: number | null;
 }

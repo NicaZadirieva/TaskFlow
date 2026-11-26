@@ -15,12 +15,15 @@ from app.github_label.models import GithubLabel
 from app.github_label.repository import GithubLabelRepoDeps
 from app.project.models import ProjectRate
 from app.project.repository import ProjectRepositoryDeps
+from app.shared.settings import settings
 from app.task.access import require_assignees_in_tenant, require_project_in_tenant
 from app.task.models import Task, TaskActivity
 from app.task.schema import (
     CreateTaskExecutor,
     CreateTaskRequest,
     EstimateExecutorOut,
+    EstimateQualification,
+    EstimateQualificationOut,
     EstimateRoleRequirement,
     FitEstimateRequest,
     FitEstimateResponse,
@@ -134,6 +137,34 @@ def _pair_allocations(
     return choices
 
 
+def _qualified_estimates(
+    estimates: list[EstimateExecutorOut],
+    level: int | None,
+    policy: EstimateQualification,
+) -> list[EstimateExecutorOut]:
+    if policy.minimum_level is not None and (
+        level is None or level < policy.minimum_level
+    ):
+        return []
+    risk = "unknown"
+    if level is not None:
+        risk = "low" if level >= policy.preferred_level else "high"
+    assessment = EstimateQualificationOut(
+        level=level,
+        score=min(Decimal(level or 0) / policy.preferred_level, Decimal(1)),
+        risk=risk,
+    )
+    for estimate in estimates:
+        estimate.qualification = assessment
+    return estimates
+
+
+def _qualification_score(choice: list[EstimateExecutorOut]) -> Decimal:
+    # Normalize across people so adding a person cannot improve the score alone.
+    scores = [item.qualification.score for item in choice if item.qualification]
+    return -sum(scores, Decimal(0)) / len(scores) if scores else Decimal(0)
+
+
 def _best_additions(
     candidates: list[EstimateExecutorOut], hours: Decimal, budget: Decimal
 ) -> list[EstimateExecutorOut]:
@@ -143,6 +174,7 @@ def _best_additions(
     def score(choice: list[EstimateExecutorOut]) -> tuple:
         return (
             abs(_planned_budget(choice) - budget),
+            _qualification_score(choice),
             len(choice),
             tuple((item.user_id, item.role_in_task) for item in choice),
         )
@@ -534,7 +566,20 @@ class TaskService:
         for candidate in await self.task_repo.get_estimate_candidates(user.tenant_id):
             if candidate.id in excluded:
                 continue
-            candidates.extend(_candidate_estimates(candidate, rates))
+            estimates = _candidate_estimates(candidate, rates)
+            if settings.FIT_ESTIMATE_QUALIFICATION_ENABLED and dto.qualification:
+                estimates = _qualified_estimates(
+                    estimates, candidate.qualification_level, dto.qualification
+                )
+            candidates.extend(estimates)
+        if settings.FIT_ESTIMATE_QUALIFICATION_ENABLED and dto.qualification:
+            candidates.sort(
+                key=lambda item: (
+                    _qualification_score([item]),
+                    item.user_id,
+                    item.role_in_task,
+                )
+            )
 
         additions = (
             _required_additions(

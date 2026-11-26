@@ -9,4 +9,5 @@ export interface CreateUserRequest {
 	role: TenantRole;
 	is_active: boolean;
 	hourly_rate?: number;
+	qualification_level?: number | null;
 }

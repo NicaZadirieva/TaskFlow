@@ -17,8 +17,10 @@ import {
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import createUserReq from '@/api/requests/user/create_user/client/req';
+import useQualificationEnabled from '@/hooks/useQualificationEnabled';
 
 export default function UserCreator({ tenantId }: { tenantId: number }) {
+	const qualificationEnabled = useQualificationEnabled();
 	const [saving, setSaving] = useState(false);
 	const router = useRouter();
 
@@ -30,7 +32,11 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 				: user;
 
 		try {
-			await createUserReq({ ...normalized, tenant_id: tenantId });
+			await createUserReq({
+				...normalized,
+				qualification_level: qualificationEnabled ? normalized.qualification_level : undefined,
+				tenant_id: tenantId
+			});
 			router.push('/users');
 			router.refresh();
 			message.success('Пользователь создан');
@@ -119,6 +125,21 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 						}
 					</Form.Item>
 
+					{qualificationEnabled && (
+						<Form.Item
+							label="Уровень квалификации"
+							name="qualification_level"
+							extra="От 1 до 5. Пустое значение — уровень неизвестен. Часы не изменяются."
+						>
+							<Select
+								allowClear
+								placeholder="Не указан"
+								options={[1, 2, 3, 4, 5].map((value) => ({
+									value, label: `Уровень ${value}`
+								}))}
+							/>
+						</Form.Item>
+					)}
 					<Form.Item label="Активен" name="is_active" valuePropName="checked">
 						<Switch />
 					</Form.Item>

@@ -11,5 +11,6 @@ export interface User {
 	role: TenantRole;
 	isActive: boolean;
 	hourlyRate?: number;
+	qualificationLevel?: number | null;
 	login: string;
 }

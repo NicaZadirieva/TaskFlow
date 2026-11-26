@@ -7,9 +7,11 @@ import isMockEnabled from '@/utils/isMockEnabled';
 import type { FitEstimateResponse } from '@/api/requests/task/fit_estimate/types';
 import type { Executor } from '@/entities/executor.interface';
 import { fromTaskOut } from '@/api/dto/task/get_tasks/mapper/fromTaskOut';
+import useQualificationEnabled from '@/hooks/useQualificationEnabled';
 
 vi.mock('@/api/requests/task/fit_estimate/client/req');
 vi.mock('@/utils/isMockEnabled');
+vi.mock('@/hooks/useQualificationEnabled');
 
 const existing: Executor = {
 	id: 10,
@@ -46,7 +48,42 @@ const result: FitEstimateResponse = {
 };
 
 beforeEach(() => {
+	vi.mocked(useQualificationEnabled).mockReturnValue(false);
 	vi.mocked(fitEstimate).mockResolvedValue(result);
+});
+
+it('hides qualification and preserves legacy requests when disabled', async () => {
+	render(<FitEstimate hours={8} budget={1300} assignees={[]} onApply={vi.fn()} />);
+	expect(screen.queryByRole('switch', { name: 'Учитывать квалификацию' })).not.toBeInTheDocument();
+	fireEvent.click(screen.getByRole('button', { name: 'Подобрать исполнителей под план' }));
+	await screen.findByRole('button', { name: 'Применить подбор' });
+	expect(vi.mocked(fitEstimate).mock.lastCall?.[0]).not.toHaveProperty('qualification');
+});
+
+it('sends qualification policy, explains risk and invalidates a preview on policy changes', async () => {
+	vi.mocked(useQualificationEnabled).mockReturnValue(true);
+	vi.mocked(fitEstimate).mockResolvedValue({ ...result, additions: [{
+		...result.additions[0], qualification: { level: 3, score: '0.75', risk: 'high' }
+	}] });
+	render(<FitEstimate hours={8} budget={1300} assignees={[]} onApply={vi.fn()} />);
+	fireEvent.click(screen.getByRole('switch', { name: 'Учитывать квалификацию' }));
+	fireEvent.mouseDown(screen.getByLabelText('Минимальный уровень (допуск)'));
+	fireEvent.click(await screen.findByText('Уровень 2'));
+	fireEvent.mouseDown(screen.getByLabelText('Желательный уровень'));
+	fireEvent.click((await screen.findAllByText('Уровень 4')).at(-1)!);
+	fireEvent.click(screen.getByRole('button', { name: 'Подобрать исполнителей под план' }));
+	await screen.findByRole('button', { name: 'Применить подбор' });
+	expect(fitEstimate).toHaveBeenLastCalledWith(expect.objectContaining({
+		qualification: { minimum_level: 2, preferred_level: 4 },
+		estimated_hours: '8', estimated_budget: '1300'
+	}));
+	expect(screen.getByText('Высокий риск')).toBeVisible();
+	expect(screen.getByText('Квалификация: 3; оценка соответствия: 75%', { exact: false })).toBeVisible();
+	fireEvent.click(screen.getByRole('switch', { name: 'Учитывать квалификацию' }));
+	expect(screen.queryByRole('button', { name: 'Применить подбор' })).not.toBeInTheDocument();
+	fireEvent.click(screen.getByRole('button', { name: 'Подобрать исполнителей под план' }));
+	await screen.findByRole('button', { name: 'Применить подбор' });
+	expect(vi.mocked(fitEstimate).mock.lastCall?.[0]).not.toHaveProperty('qualification');
 });
 
 it('previews and appends new assignees without replacing saved hours', async () => {

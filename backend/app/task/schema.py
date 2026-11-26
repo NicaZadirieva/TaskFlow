@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, Query
 from pydantic import (
@@ -147,7 +147,23 @@ class EstimateRoleRequirement(BaseModel):
     count: int = Field(gt=0, strict=True)
 
 
+class EstimateQualification(BaseModel):
+    minimum_level: int | None = Field(default=None, ge=1, le=5, strict=True)
+    preferred_level: int = Field(default=5, ge=1, le=5, strict=True)
+
+
+class FitEstimateOptions(BaseModel):
+    qualification_enabled: bool
+
+
+class EstimateQualificationOut(BaseModel):
+    level: int | None
+    score: Decimal
+    risk: Literal["low", "high", "unknown"]
+
+
 class FitEstimateRequest(BaseModel):
+    qualification: EstimateQualification | None = None
     project_id: int | None = Field(default=None, gt=0)
     task_id: int | None = Field(default=None, gt=0)
     version: int | None = Field(default=None, ge=1)
@@ -158,6 +174,7 @@ class FitEstimateRequest(BaseModel):
 
 
 class EstimateExecutorOut(CreateTaskExecutor):
+    qualification: EstimateQualificationOut | None = None
     hourly_rate: int
     name: str
     email: str

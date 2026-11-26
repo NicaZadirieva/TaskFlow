@@ -9,6 +9,9 @@ import type {
 } from '@/api/requests/task/fit_estimate/types';
 import type { Executor } from '@/entities/executor.interface';
 import RequestError from '@/api/utils/error';
+import useQualificationEnabled from '@/hooks/useQualificationEnabled';
+import FitQualificationControls from '../FitQualificationControls';
+import FitQualificationSummary from '../FitQualificationSummary';
 
 /** Preview a fit for the current form and append new assignees only after applying. */
 export default function FitEstimate({
@@ -30,6 +33,9 @@ export default function FitEstimate({
 	onApply: (additions: Executor[]) => void;
 	disabled?: boolean;
 }) {
+	const qualificationEnabled = useQualificationEnabled();
+	const [qualification, setQualification] =
+		useState<FitEstimateRequest['qualification']>();
 	const [requirements, setRequirements] = useState<
 		{ role: string; count: number }[]
 	>([]);
@@ -40,6 +46,7 @@ export default function FitEstimate({
 		result: FitEstimateResponse;
 	} | null>(null);
 	const request: FitEstimateRequest = {
+		...(qualificationEnabled && qualification ? { qualification } : {}),
 		role_requirements: requirements.map((item) => ({
 			...item,
 			role: item.role.trim()
@@ -89,7 +96,9 @@ export default function FitEstimate({
 				setError('Задача изменилась — обновите страницу и повторите подбор');
 			} else if (cause instanceof RequestError && cause.statusCode === 422) {
 				setError(
-					'Не хватает исполнителей выбранных ролей или оставшихся часов. Проверьте роль, количество и план'
+					request.qualification
+						? 'Не хватает исполнителей с нужной ролью и квалификацией или оставшихся часов. Проверьте допуск, роли, количество и план'
+						: 'Не хватает исполнителей выбранных ролей или оставшихся часов. Проверьте роль, количество и план'
 				);
 			} else {
 				setError(
@@ -102,6 +111,13 @@ export default function FitEstimate({
 	};
 	return (
 		<Space orientation="vertical">
+			{qualificationEnabled && (
+				<FitQualificationControls
+					value={qualification}
+					onChange={setQualification}
+					disabled={disabled}
+				/>
+			)}
 			{requirements.map((item, index) => (
 				<Space key={index} wrap>
 					<Input
@@ -189,6 +205,9 @@ export default function FitEstimate({
 						<Typography.Text key={item.user_id}>
 							{item.name} · {item.role_in_task}: {Number(item.planned)} ч ×{' '}
 							{item.hourly_rate} ₽/ч
+							{qualificationEnabled && item.qualification && (
+								<FitQualificationSummary value={item.qualification} />
+							)}
 						</Typography.Text>
 					))}
 					{result.additions.length > 0 && (

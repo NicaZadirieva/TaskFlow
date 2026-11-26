@@ -38,6 +38,7 @@ class DatabaseSettings(BaseModel):
 
 
 class Settings(BaseSettings):
+    FIT_ESTIMATE_QUALIFICATION_ENABLED: bool = False
     FRONTEND_URL: str = ""
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587

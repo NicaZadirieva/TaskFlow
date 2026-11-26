@@ -10,6 +10,7 @@ export function fromUserDto(dto: UserDto): User {
 		email: dto.email,
 		role: dto.role,
 		isActive: dto.is_active,
-		hourlyRate: dto.hourly_rate
+		hourlyRate: dto.hourly_rate,
+		qualificationLevel: dto.qualification_level
 	};
 }
