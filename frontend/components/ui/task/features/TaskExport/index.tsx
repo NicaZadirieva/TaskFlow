@@ -28,9 +28,10 @@ export default function TaskExport({
 		}
 	}
 	return (
-		<Space wrap>
+		<Space wrap size={6}>
 			{contextHolder}
 			<Button
+				size="small"
 				loading={loading === 'csv'}
 				disabled={tasks.length === 0 || loading !== null}
 				onClick={() => download('csv')}
@@ -38,6 +39,7 @@ export default function TaskExport({
 				Экспорт CSV
 			</Button>
 			<Button
+				size="small"
 				loading={loading === 'excel'}
 				disabled={tasks.length === 0 || loading !== null}
 				onClick={() => download('excel')}

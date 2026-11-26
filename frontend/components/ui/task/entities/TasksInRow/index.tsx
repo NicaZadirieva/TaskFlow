@@ -14,6 +14,8 @@ import { TenantRole } from '@/api/types/user.types';
 import ClientTaskNotice from '../../../shared/ClientTaskNotice';
 import { Empty } from 'antd';
 import TaskExport from '../../features/TaskExport';
+import React from 'react';
+import { DividerWithMargins } from '@/components/ui/shared';
 
 export default function TasksInRow({
 	currentUser,
@@ -51,6 +53,7 @@ export default function TasksInRow({
 				tasks={visibleTasks(tasks, currentUser.role)}
 				search={search}
 			/>
+			<DividerWithMargins/>
 			{currentUser.role === TenantRole.CLIENT && <ClientTaskNotice />}
 			{visibleTasks(tasks, currentUser.role).length === 0 && (
 				<Empty description="Задачи не найдены. Попробуйте изменить фильтры." />
