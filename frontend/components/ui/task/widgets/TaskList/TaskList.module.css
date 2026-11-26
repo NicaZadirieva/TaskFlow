@@ -1,12 +1,8 @@
-.filters {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 16px;
-	padding: 20px 0 24px;
-}
-
 .page {
 	background: #f5f6f8;
 	min-height: 100vh;
+}
+
+.controls {
+	margin-bottom: 15px;
 }
