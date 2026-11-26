@@ -1,0 +1,16 @@
+.footer {
+	border-top: 1px solid var(--invite-line);
+	color: var(--invite-muted);
+	font-size: 12px;
+}
+.inner {
+	width: min(100% - 40px, 736px);
+	margin: auto;
+	padding: 24px 0;
+}
+.inner p {
+	margin: 0 0 12px;
+}
+.inner :global(.ant-collapse-header) {
+	min-height: 44px;
+}

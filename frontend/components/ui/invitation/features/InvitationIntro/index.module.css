@@ -1,0 +1,58 @@
+.eyebrow {
+	color: var(--invite-accent);
+	font-size: 12px;
+	letter-spacing: 1.4px;
+	font-weight: 700;
+	text-transform: uppercase;
+	margin: 0 0 12px;
+}
+.intro h1 {
+	font-size: clamp(29px, 5vw, 40px);
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: -1.3px;
+	margin: 0 0 18px;
+	max-width: 650px;
+}
+.lead {
+	color: var(--invite-muted);
+	max-width: 570px;
+	margin: 0;
+}
+.card {
+	margin: 28px 0;
+	border-radius: 16px;
+	background: var(--invite-surface);
+	border-color: var(--invite-line);
+}
+.content {
+	display: flex;
+	gap: 18px;
+}
+.content .icon {
+	flex-shrink: 0;
+	color: var(--invite-accent);
+	background: var(--invite-soft);
+	font-size: 23px;
+}
+.content h2 {
+	font-size: 18px;
+	font-weight: 600;
+	line-height: 1.4;
+	margin: 0 0 8px;
+}
+.content p {
+	color: var(--invite-muted);
+	margin: 0;
+}
+.content .recipient {
+	border-top: 1px solid var(--invite-line);
+	margin-top: 16px;
+	padding-top: 16px;
+	font-size: 13px;
+}
+@media (max-width: 400px) {
+	.content {
+		flex-direction: column;
+	}
+}

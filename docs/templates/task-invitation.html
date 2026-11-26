@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Посмотрите задачу и примите приглашение в команду TaskFlow.">
+  <meta property="og:title" content="Приглашение в TaskFlow">
+  <meta property="og:description" content="Ваша следующая задача начинается здесь.">
+  <title>Приглашение в TaskFlow</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#f6f7f9;--surface:#fff;--text:#202532;--muted:#626a79;--line:#dde1e8;--accent:#4947bb;--soft:#eeedf9;--error:#ae263a;--shadow:0 12px 40px #20253206}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}button,input{font:inherit}a{color:var(--accent);text-underline-offset:4px}button,a,input{touch-action:manipulation}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}button,a{min-height:44px}a{display:inline-flex;align-items:center} :focus-visible{outline:3px solid var(--accent);outline-offset:4px}[hidden]{display:none!important}
+    .wrap{max-width:780px;margin:auto;padding:0 22px}header{border-bottom:1px solid var(--line)}.header-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:24px}.logo{display:flex;align-items:center;gap:9px;font-size:20px;font-weight:750;letter-spacing:-.8px}.logo svg{width:30px;height:30px;color:var(--accent)}.badge,.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;padding:3px 9px;font-size:12px;font-weight:550}.expiry{font-size:12px;color:var(--muted);margin-left:auto}main{padding-block:48px}h1{font-size:clamp(29px,5vw,40px);line-height:1.2;letter-spacing:-1.3px;margin:12px 0 18px}h2{font-size:23px;line-height:1.35;letter-spacing:-.5px;margin:8px 0 14px}h3{font-size:14px;margin:0 0 5px}p{margin:8px 0 16px}.muted,small{color:var(--muted)}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:1.5px;font-weight:700;text-transform:uppercase}.inviter{display:flex;gap:12px;align-items:center;margin:24px 0}.avatar{width:44px;height:44px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:650;color:var(--accent);overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}.inviter p{margin:0}.inviter small{display:block}.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;margin:24px 0;box-shadow:var(--shadow)}.chips{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.priority{color:#9b4b0a;background:#fff3e6;border-color:#e8c9a6}.priority[data-priority=LOW]{color:var(--muted);background:var(--bg);border-color:var(--line)}.priority[data-priority=MEDIUM]{color:#245ba4;background:#edf4ff;border-color:#bcd0ef}.priority[data-priority=CRITICAL]{color:#ab293d;background:#ffedf0;border-color:#edbdc6}.facts{display:grid;gap:16px;border-top:1px solid var(--line);padding-top:20px;margin-top:20px}.facts dt{font-size:12px;color:var(--muted)}.facts dd{margin:3px 0 0;font-weight:600}.note{border-left:3px solid var(--accent);background:var(--soft);padding:14px 16px;border-radius:0 8px 8px 0;margin-top:20px;white-space:pre-wrap}.description{white-space:pre-wrap}.gallery{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.thumbnail{padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}.thumbnail img{width:110px;height:76px;object-fit:cover;display:block}.steps{padding:0;list-style:none;counter-reset:step;display:grid;gap:18px;margin:22px 0 32px}.steps li{counter-increment:step;display:flex;gap:12px;align-items:flex-start;color:var(--muted);font-size:14px}.steps li:before{content:counter(step);display:grid;place-items:center;flex-shrink:0;width:26px;height:26px;background:var(--soft);color:var(--accent);border-radius:50%;font-size:12px;font-weight:700}.form-heading{margin-bottom:24px}label{display:block;font-size:13px;font-weight:600;margin-bottom:7px}input:not([type=checkbox]){width:100%;height:48px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:10px 13px}input[readonly]{background:var(--bg);color:var(--muted)}input[aria-invalid=true]{border-color:var(--error)}.field{margin:18px 0}.hint,.error{font-size:12px;margin:5px 0 0}.error{color:var(--error)}.password-row{position:relative}.password-row input{padding-right:82px}.reveal{position:absolute;right:4px;top:2px;background:none;border:0;color:var(--accent);font-size:12px;padding:0 10px;min-height:44px}.consent{display:flex;gap:10px;align-items:flex-start;margin:24px 0;font-size:13px;font-weight:400}.consent input{margin:5px 0;width:18px;height:18px;flex-shrink:0}.consent a{display:inline;min-height:0}.primary,.secondary{display:inline-flex;justify-content:center;align-items:center;gap:10px;min-height:48px;border-radius:8px;padding:12px 18px;font-weight:600;text-decoration:none;border:1px solid var(--line)}.primary{background:var(--accent);color:white;border-color:var(--accent);width:100%;font-size:14px}.secondary{background:var(--surface);color:var(--text)}.center{text-align:center}.footnote{font-size:12px;text-align:center;margin:12px 0 0}.support{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap;font-size:13px}.support p{margin:0}footer{padding:24px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.footer-row{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline}details p{max-width:600px}.skeleton{height:18px;background:var(--line);border-radius:5px;margin:18px 0;animation:pulse 1.4s ease-in-out infinite}.skeleton.large{height:120px}.skeleton.short{width:60%}.state{padding:40px 24px;text-align:center}.state-icon{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 20px;background:var(--soft);color:var(--accent);border-radius:50%;font-size:26px}.actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}.actions .primary{width:auto}.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);padding:14px 20px;background:var(--text);color:var(--surface);border-radius:10px;box-shadow:var(--shadow);z-index:3}.spinner{width:16px;height:16px;border:2px solid #ffffff66;border-top-color:white;border-radius:50%;animation:spin .8s linear infinite}dialog{max-width:min(94vw,1000px);border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);padding:16px}dialog::backdrop{background:#101525bb}dialog img{display:block;max-width:100%;max-height:75vh;object-fit:contain}dialog button{display:block;margin:0 0 12px auto}.legal-text{max-width:600px}meter{width:100%;height:8px;margin-top:10px}@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{opacity:.4}}
+    @media(min-width:600px){.card{padding:32px}.facts{grid-template-columns:repeat(3,1fr)}.steps{grid-template-columns:repeat(3,1fr)}main{padding-block:60px}.form-card{padding:36px 48px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}.pair .field{margin-top:0}}
+    @media(prefers-color-scheme:dark){:root{--bg:#15171d;--surface:#1d2028;--text:#edf0f7;--muted:#a6aebb;--line:#363c49;--accent:#aaa5ff;--soft:#2b2941;--error:#ff9eaf;--shadow:none}.primary{background:#6155d1;border-color:#6155d1;color:#fff}.priority{color:#ffd19e;background:#382c22;border-color:#66503c}.priority[data-priority=MEDIUM]{color:#a9ceff;background:#223049;border-color:#405c83}.priority[data-priority=CRITICAL]{color:#ffadbb;background:#3c242e;border-color:#79404e}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+  <header><div class="wrap header-row"><div class="logo"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="m9 16 5 5 9-11" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>TaskFlow</div><span class="badge">Приглашение на задачу</span><span class="expiry" id="expiry"></span></div></header>
+  <main class="wrap">
+    <div id="loading" aria-busy="true" aria-label="Загрузка приглашения"><div class="skeleton short"></div><div class="skeleton large"></div><div class="card"><div class="skeleton short"></div><div class="skeleton large"></div></div><div class="card"><div class="skeleton short"></div><div class="skeleton large"></div><div class="skeleton large"></div></div></div>
+    <div id="invitation" hidden>
+      <div class="eyebrow">Новый участник · новая задача</div><h1>Хорошая работа начинается<br>с приглашения</h1><p class="muted">Вас приглашают в TaskFlow. Познакомьтесь с задачей<br>и создайте аккаунт, чтобы присоединиться к команде.</p>
+      <div class="inviter"><div class="avatar" id="avatar" aria-hidden="true">TF</div><div><p><strong id="inviter-name"></strong> приглашает вас</p><small id="inviter-meta"></small></div></div>
+      <article class="card" aria-labelledby="task-title"><div class="eyebrow" id="project-name"></div><h2 id="task-title"></h2><p id="description" class="muted description"></p><div class="chips"><span class="chip priority" id="priority"></span><span class="chip" id="task-status"></span><span class="chip" id="due"></span><span id="tags" class="chips" style="margin:0"></span></div><dl class="facts" id="facts"></dl><div class="note" id="note" hidden><h3>Заметка</h3><div id="note-text"></div></div><div class="gallery" id="gallery" aria-label="Вложения задачи"></div><details id="project-details" hidden><summary>О проекте</summary><p id="project-description"></p><p id="project-deadline" class="muted"></p></details></article>
+      <section aria-labelledby="steps-heading"><h3 id="steps-heading">Что будет после регистрации</h3><ol class="steps"><li>Вы укажете имя и создадите пароль</li><li>Получите роль TEAM и назначение на задачу</li><li>Войдёте в аккаунт и приступите к работе</li></ol></section>
+      <section class="card form-card" aria-labelledby="form-title"><div class="form-heading"><h2 id="form-title">Присоединиться к команде</h2><p class="muted">Пара деталей — и можно начинать.</p></div><form id="accept-form" novalidate>
+        <div class="field"><label for="email">Рабочий email</label><input id="email" type="email" readonly autocomplete="email" aria-describedby="email-hint"><p class="hint" id="email-hint">Этот email указан в приглашении</p></div>
+        <div class="field"><label for="name">Ваше имя</label><input id="name" name="name" required minlength="2" maxlength="100" autocomplete="name" placeholder="Как к вам обращаться" aria-describedby="name-error" aria-invalid="false"><p class="error" id="name-error"></p></div>
+        <div class="field"><label for="password">Пароль</label><div class="password-row"><input id="password" name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="password-hint password-strength password-error" aria-invalid="false"><button class="reveal" type="button" data-reveal="password" aria-controls="password" aria-pressed="false">Показать</button></div><p class="hint" id="password-hint">Минимум 8 символов, максимум 72 байта UTF-8 (кириллица обычно занимает 2 байта). Для надёжности сочетайте слова, цифры и символы.</p><meter id="strength" min="0" max="4" value="0" aria-label="Надёжность пароля"></meter><p class="hint" id="password-strength">Введите пароль</p><p class="error" id="password-error"></p></div>
+        <div class="field"><label for="confirmation">Повторите пароль</label><div class="password-row"><input id="confirmation" type="password" required autocomplete="new-password" aria-describedby="confirmation-error" aria-invalid="false"><button class="reveal" type="button" data-reveal="confirmation" aria-controls="confirmation" aria-pressed="false">Показать</button></div><p class="error" id="confirmation-error"></p></div>
+        <label class="consent"><input id="consent" type="checkbox" required><span>Я согласен с <a href="#terms" data-legal="terms">условиями</a> и <a href="#privacy" data-legal="privacy">политикой конфиденциальности</a></span></label>
+        <p id="form-error" class="error" role="alert"></p><button class="primary" id="submit" type="submit" disabled><span class="spinner" id="spinner" hidden aria-hidden="true"></span><span id="submit-label">Принять приглашение и зарегистрироваться</span></button><p class="footnote">Ссылка одноразовая и действует 7 дней</p>
+      </form></section>
+      <aside class="support"><div><strong>Есть вопросы по задаче?</strong><p><a id="contact" href="mailto:">Ответить на письмо</a></p></div><a id="login">Уже есть аккаунт? Войти →</a></aside>
+    </div>
+    <section id="state" class="card state" hidden tabindex="-1"><div class="state-icon" id="state-icon" aria-hidden="true">↗</div><h1 id="state-title"></h1><p id="state-text" class="muted"></p><div class="actions"><a id="state-primary" class="primary"></a><a id="state-login" class="secondary">Войти</a></div></section>
+    <noscript><div class="card">Для принятия приглашения включите JavaScript. Если ссылка не открывается, ответьте на письмо с приглашением.</div></noscript>
+  </main>
+  <footer><div class="wrap"><div class="footer-row"><span>© TaskFlow · Совместная работа без лишнего шума</span><a href="#privacy" data-legal="privacy">Конфиденциальность</a></div><details><summary>Почему я получил это приглашение?</summary><p>Владелец организации указал ваш email при приглашении на задачу. Если вы не ожидали это письмо, не создавайте аккаунт и уточните детали у отправителя, ответив на исходное письмо.</p></details></div></footer>
+  <div id="announcement" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="lightbox" aria-label="Просмотр вложения"><button type="button" class="secondary" data-close="lightbox">Закрыть</button><img id="full-image" alt=""></dialog>
+  <dialog id="legal" aria-labelledby="legal-title"><button type="button" class="secondary" data-close="legal">Закрыть</button><h2 id="legal-title"></h2><p class="legal-text">Это место для юридического текста. До публикации владелец сервиса должен добавить действующий документ и сведения об операторе данных.</p></dialog>
+  <!-- Server must serialize this object as JSON and escape less-than characters as \u003c. -->
+  <script id="invitation-data" type="application/json">
+  {"state":"ready","token":"{{ token }}","email":"{{ email }}","inviter_name":"{{ inviter_name }}","inviter_role":"{{ inviter_role }}","inviter_company":"{{ inviter_company }}","inviter_avatar_url":"","task":{"title":"{{ task.title }}","description":"{{ task.description }}","priority":"HIGH","status":"К выполнению","tags":[],"note":"","due_date":"","deadline":"","estimated_hours":null,"task_images":[]},"project":{"name":"{{ project.name }}","description":"","deadline":""},"role_in_task":"DEV","planned":null,"hourly_rate":null,"currency":"RUB","expires_at":"{{ expires_at }}","task_url":"/tasks","login_url":"/login"}
+  </script>
+  <script>
+    (() => {
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      let data = {}, busy = false, toastTimer;
+      const touched = new Set();
+      const size = (value) => Array.from(value).length;
+      const text = (id, value) => { $(id).textContent = value ?? ''; };
+      const safeUrl = (value, fallback = '#') => {
+        try {
+          const url = new URL(value, location.href);
+          if (url.origin === location.origin && ['http:', 'https:'].includes(url.protocol)) { return url.href; }
+        } catch {}
+        return fallback;
+      };
+      const date = (value) => {
+        if (!value) { return ''; }
+        const parsed = new Date(value);
+        return Number.isNaN(parsed.getTime()) ? 'уточняется' : parsed.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+      };
+      const announce = (message) => {
+        clearTimeout(toastTimer); text('announcement', message); $('announcement').hidden = false;
+        toastTimer = setTimeout(() => { $('announcement').hidden = true; }, 8000);
+      };
+      const showState = (state) => {
+        $('loading').hidden = true; $('invitation').hidden = true; $('state').hidden = false;
+        const success = state === 'success';
+        text('state-icon', success ? '✓' : '↗');
+        text('state-title', success ? 'Готово! Назначение на задачу создано' : 'Приглашение недействительно или истекло');
+        text('state-text', success ? 'Аккаунт создан. Войдите с email из приглашения и вашим паролем, чтобы приступить к работе.' : 'Возможно, ссылка уже использована или заменена новой. Попросите владельца отправить новое приглашение.');
+        text('state-primary', success ? 'Перейти к задаче' : 'Связаться с приглашающим');
+        $('state-primary').href = success ? safeUrl(data.task_url, '/login') : 'mailto:';
+        $('state-login').href = safeUrl(data.login_url, '/login');
+        $('state').focus();
+      };
+      const fact = (label, value) => {
+        if (value === null || value === undefined || value === '') { return; }
+        const group = document.createElement('div'), term = document.createElement('dt'), detail = document.createElement('dd');
+        term.textContent = label; detail.textContent = value; group.append(term, detail); $('facts').append(group);
+      };
+      const render = () => {
+        if (['invalid', 'expired', 'already_used'].includes(data.state) || !data.token) { showState(data.state); return; }
+        if (data.state === 'loading') { return; }
+        if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) { showState('expired'); return; }
+        const task = data.task || {}, project = data.project || {};
+        text('expiry', 'Ссылка действует до ' + date(data.expires_at)); text('inviter-name', data.inviter_name);
+        text('inviter-meta', [data.inviter_role, data.inviter_company].filter(Boolean).join(' · '));
+        if (data.inviter_avatar_url && safeUrl(data.inviter_avatar_url) !== '#') {
+          const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = safeUrl(data.inviter_avatar_url); $('avatar').replaceChildren(img);
+        }
+        text('project-name', project.name); text('task-title', task.title); text('description', task.description);
+        const priorities = { LOW: 'Низкий', MEDIUM: 'Средний', HIGH: 'Высокий', CRITICAL: 'Критический' };
+        const priority = Object.hasOwn(priorities, task.priority) ? task.priority : 'LOW';
+        $('priority').dataset.priority = priority; text('priority', priorities[priority] + ' приоритет'); text('task-status', task.status);
+        $('task-status').hidden = !task.status;
+        text('due', 'Срок: ' + date(task.deadline || task.due_date)); $('due').hidden = !task.deadline && !task.due_date;
+        for (const tag of task.tags || []) { const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = typeof tag === 'string' ? tag : tag.name; $('tags').append(chip); }
+        fact('Ваша роль на задаче', ({ DEV: 'Разработчик · DEV', QA: 'Тестировщик · QA', PM: 'Менеджер · PM', REVIEWER: 'Ревьюер · REVIEWER' })[data.role_in_task] || data.role_in_task);
+        fact('Плановые часы', data.planned != null ? data.planned + ' ч' : null); fact('Оценка задачи', task.estimated_hours != null ? task.estimated_hours + ' ч' : null);
+        fact('Ставка', data.hourly_rate != null ? data.hourly_rate + ' ' + data.currency + '/ч' : null);
+        if (task.deadline && task.due_date) { fact('Плановая дата', date(task.due_date)); }
+        if (task.note) { $('note').hidden = false; text('note-text', task.note); }
+        if (project.description || project.deadline) { $('project-details').hidden = false; text('project-description', project.description); text('project-deadline', project.deadline ? 'Срок проекта: ' + date(project.deadline) : ''); }
+        for (const item of task.task_images || []) {
+          const src = safeUrl(typeof item === 'string' ? item : item.url);
+          if (src === '#') { continue; }
+          const button = document.createElement('button'), img = new Image(); button.type = 'button'; button.className = 'thumbnail';
+          img.src = src; img.alt = item.alt || 'Вложение задачи'; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; button.setAttribute('aria-label', 'Открыть: ' + img.alt); button.append(img);
+          button.addEventListener('click', () => { $('full-image').src = src; $('full-image').alt = img.alt; $('lightbox').showModal(); }); $('gallery').append(button);
+        }
+        $('email').value = data.email || ''; $('login').href = safeUrl(data.login_url, '/login');
+        $('loading').hidden = true; $('invitation').hidden = false;
+      };
+      const validate = () => {
+        const name = $('name').value.trim(), password = $('password').value, confirmation = $('confirmation').value;
+        const errors = { name: size(name) < 2 || size(name) > 100 ? 'Укажите имя: от 2 до 100 символов.' : '', password: size(password) < 8 || new TextEncoder().encode(password).length > 72 ? 'Минимум 8 символов, максимум 72 байта UTF-8.' : '', confirmation: !confirmation || password !== confirmation ? 'Пароли должны совпадать.' : '' };
+        for (const [id, error] of Object.entries(errors)) { text(id + '-error', touched.has(id) ? error : ''); $(id).setAttribute('aria-invalid', String(touched.has(id) && !!error)); }
+        const categories = [password.toLowerCase() !== password, password.toUpperCase() !== password, Array.from(password).some(c => c >= '0' && c <= '9'), Array.from(password).some(c => c.toLowerCase() === c.toUpperCase() && !(c >= '0' && c <= '9'))].filter(Boolean).length;
+        const score = !password ? 0 : Math.max(1, Math.min(4, (size(password) >= 12 ? 2 : size(password) >= 8 ? 1 : 0) + (categories >= 3 ? 2 : categories >= 2 ? 1 : 0)));
+        $('strength').value = score; text('password-strength', ['Введите пароль', 'Низкая надёжность', 'Средняя надёжность', 'Хорошая надёжность', 'Высокая надёжность'][score]);
+        const valid = !Object.values(errors).some(Boolean) && $('consent').checked;
+        $('submit').disabled = busy || !valid;
+        return valid;
+      };
+      for (const id of ['name', 'password', 'confirmation', 'consent']) {
+        $(id).addEventListener('input', validate); $(id).addEventListener('blur', () => { touched.add(id); validate(); });
+      }
+      for (const button of document.querySelectorAll('[data-reveal]')) {
+        button.addEventListener('click', () => { const input = $(button.dataset.reveal), visible = input.type === 'password'; input.type = visible ? 'text' : 'password'; button.textContent = visible ? 'Скрыть' : 'Показать'; button.setAttribute('aria-pressed', String(visible)); });
+      }
+      for (const button of document.querySelectorAll('[data-close]')) { button.addEventListener('click', () => { $(button.dataset.close).close(); }); }
+      for (const link of document.querySelectorAll('[data-legal]')) { link.addEventListener('click', (event) => { event.preventDefault(); text('legal-title', link.dataset.legal === 'terms' ? 'Условия использования' : 'Политика конфиденциальности'); $('legal').showModal(); }); }
+      $('accept-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (busy || !validate()) { return; }
+        busy = true; validate(); $('spinner').hidden = false; $('accept-form').setAttribute('aria-busy', 'true'); text('submit-label', 'Принимаем приглашение…'); text('form-error', '');
+        try {
+          const response = await fetch('/v1/invitation/accept', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: data.token, name: $('name').value.trim(), password: $('password').value }), signal: AbortSignal.timeout(30000) });
+          if (response.status === 204) {
+            data.token = ''; $('password').value = ''; $('confirmation').value = ''; $('invitation-data').textContent = '{}';
+            try { history.replaceState(null, '', new URL(safeUrl(data.login_url, '/login'), location.href).pathname); } catch {}
+            showState('success');
+          } else if ([400, 404, 410].includes(response.status)) { showState('invalid'); }
+          else if (response.status === 409) { text('form-error', 'Аккаунт с этим email уже существует. Войдите и попросите владельца назначить вас на задачу.'); }
+          else if (response.status === 422) {
+            text('form-error', 'Проверьте имя и пароль. Имя: 2–100 символов, пароль: от 8 символов до 72 байт UTF-8. Если данные верны, попросите новое приглашение.');
+            touched.add('name'); touched.add('password'); validate();
+          } else { announce('Не удалось отправить, попробуйте ещё раз'); }
+        } catch { announce('Не удалось отправить, попробуйте ещё раз'); }
+        finally { busy = false; $('spinner').hidden = true; $('accept-form').setAttribute('aria-busy', 'false'); text('submit-label', 'Принять приглашение и зарегистрироваться'); validate(); }
+      });
+      try { data = JSON.parse($('invitation-data').textContent); render(); } catch { showState('invalid'); }
+    })();
+  </script>
+</body>
+</html>

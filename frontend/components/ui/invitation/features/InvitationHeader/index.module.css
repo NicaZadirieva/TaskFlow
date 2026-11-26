@@ -1,0 +1,36 @@
+.header {
+	border-bottom: 1px solid var(--invite-line);
+}
+.inner {
+	width: min(100% - 40px, 736px);
+	margin: auto;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 14px;
+	padding: 24px 0;
+}
+.logo {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	font-size: 20px;
+	font-weight: 750;
+	letter-spacing: -0.8px;
+}
+.logo svg {
+	width: 30px;
+	height: 30px;
+	color: var(--invite-button);
+}
+.expiry {
+	margin-left: auto;
+	color: var(--invite-muted);
+	font-size: 12px;
+}
+@media (max-width: 480px) {
+	.expiry {
+		flex-basis: 100%;
+		margin-left: 0;
+	}
+}

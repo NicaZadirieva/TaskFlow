@@ -1,0 +1,11 @@
+.loading {
+	width: min(100% - 40px, 736px);
+	margin: 48px auto;
+	display: grid;
+	gap: 28px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.loading :global(.ant-skeleton) *::after {
+		animation: none !important;
+	}
+}

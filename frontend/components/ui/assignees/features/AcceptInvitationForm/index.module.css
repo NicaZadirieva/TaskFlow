@@ -1,0 +1,95 @@
+.card {
+	border-radius: 16px;
+	background: var(--invite-surface);
+	border-color: var(--invite-line);
+	margin: 28px 0;
+}
+.card :global(.ant-card-body) {
+	padding: 24px;
+}
+.card h2 {
+	font-size: 23px;
+	line-height: 1.35;
+	font-weight: 650;
+	letter-spacing: -0.5px;
+	margin: 0 0 8px;
+}
+.lead {
+	color: var(--invite-muted);
+	margin: 0 0 28px;
+}
+.card :global(.ant-input),
+.card :global(.ant-input-affix-wrapper) {
+	min-height: 48px;
+}
+.card :global(.ant-input-affix-wrapper .ant-input) {
+	min-height: auto;
+}
+.card :global(.ant-input-password-icon) {
+	display: grid;
+	place-items: center;
+	min-width: 44px;
+	min-height: 44px;
+}
+.card :global(.ant-input-affix-wrapper) {
+	padding-block: 0;
+}
+.consent {
+	margin: 24px 0;
+}
+.consent :global(.ant-form-item) {
+	margin-bottom: 0;
+}
+.consent :global(.ant-checkbox-wrapper) {
+	min-height: 44px;
+	align-items: center;
+}
+.legalLinks {
+	display: flex;
+	flex-wrap: wrap;
+}
+.legalLinks button {
+	min-height: 44px;
+	height: auto;
+	padding: 4px 0;
+	margin-right: 14px;
+	font-size: 12px;
+	white-space: normal;
+}
+.submit {
+	min-height: 48px;
+	height: auto;
+	padding: 12px 16px;
+	white-space: normal;
+	line-height: 1.5;
+}
+.error {
+	margin-bottom: 20px;
+}
+.footnote {
+	text-align: center;
+	color: var(--invite-muted);
+	font-size: 12px;
+	margin: 12px 0 0;
+}
+.support {
+	display: flex;
+	gap: 16px;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	font-size: 13px;
+}
+.support p {
+	margin: 4px 0 0;
+	color: var(--invite-muted);
+}
+.support a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+}
+@media (min-width: 600px) {
+	.card :global(.ant-card-body) {
+		padding: 36px 48px;
+	}
+}

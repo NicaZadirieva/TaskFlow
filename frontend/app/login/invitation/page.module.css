@@ -1,4 +1,58 @@
+.page {
+	--invite-bg: #f6f7f9;
+	--invite-surface: #fff;
+	--invite-text: #202532;
+	--invite-muted: #626a79;
+	--invite-line: #dde1e8;
+	--invite-accent: #4947bb;
+	--invite-button: #4947bb;
+	--invite-soft: #eeedf9;
+	--invite-error: #ae263a;
+	min-height: 100vh;
+	background: var(--invite-bg);
+	color: var(--invite-text);
+	font:
+		15px/1.6 system-ui,
+		-apple-system,
+		'Segoe UI',
+		sans-serif;
+	color-scheme: light;
+}
+.page * {
+	box-sizing: border-box;
+}
+.page :is(button, input, a, summary):focus-visible {
+	outline: 3px solid var(--invite-accent);
+	outline-offset: 4px;
+}
+.page a:not(:global(.ant-btn)) {
+	color: var(--invite-accent);
+	text-underline-offset: 4px;
+}
+.page :is(a, button, input, summary) {
+	touch-action: manipulation;
+}
 .container {
-	width: min(100% - 32px, 480px);
-	margin: 64px auto;
+	width: min(100% - 40px, 736px);
+	margin: 0 auto;
+	padding: 48px 0;
+}
+@media (min-width: 600px) {
+	.container {
+		padding: 60px 0;
+	}
+}
+@media (prefers-color-scheme: dark) {
+	.page {
+		--invite-bg: #15171d;
+		--invite-surface: #1d2028;
+		--invite-text: #edf0f7;
+		--invite-muted: #a6aebb;
+		--invite-line: #363c49;
+		--invite-accent: #b8b2ff;
+		--invite-button: #6155d1;
+		--invite-soft: #2b2941;
+		--invite-error: #ff9eaf;
+		color-scheme: dark;
+	}
 }

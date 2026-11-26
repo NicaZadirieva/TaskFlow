@@ -1,0 +1,32 @@
+.card {
+	border-radius: 16px;
+	border-color: var(--invite-line);
+	background: var(--invite-surface);
+}
+.card h1 {
+	font-size: clamp(26px, 5vw, 34px);
+	line-height: 1.25;
+	font-weight: 700;
+	letter-spacing: -0.8px;
+	margin: 0;
+}
+.card :global(.ant-result) {
+	padding: 24px 0;
+}
+.actions {
+	display: flex;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.actions a {
+	min-height: 48px;
+	height: auto;
+	white-space: normal;
+}
+.hint {
+	color: var(--invite-muted);
+	font-size: 12px;
+	text-align: center;
+	margin: 0;
+}
