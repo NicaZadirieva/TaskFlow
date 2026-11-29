@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TasksInKanban from '@/components/ui/task/entities/TasksInKanban';
 import TasksInRow from '@/components/ui/task/entities/TasksInRow';
 import StatusTaskFilter from '@/components/ui/task/entities/StatusTaskFilter';
+import StatusTag from '@/components/ui/shared/StatusTag';
+import updateTaskStatus from '@/api/requests/task/update_status/client/req';
 import getTasks from '@/api/requests/task/get_tasks/client/req';
 import getUsers from '@/api/requests/user/get_users/client/get_users.req';
 import createExecutor from '@/api/requests/executor/create/client/create.req';
@@ -24,6 +26,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/api/requests/task/get_tasks/client/req');
 vi.mock('@/api/requests/user/get_users/client/get_users.req');
 vi.mock('@/api/requests/executor/create/client/create.req');
+vi.mock('@/api/requests/task/update_status/client/req');
 
 const specialist = {
 	id: 2,
@@ -34,6 +37,20 @@ const specialist = {
 	isActive: true,
 	hourlyRate: 1500
 };
+
+it('keeps status read-only without change permission', () => {
+	render(<StatusTag status="DONE" />);
+	expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+	expect(screen.getByText('done')).toBeInTheDocument();
+});
+
+it('allows returning a completed task to OPEN through the status tag', async () => {
+	const onChange = vi.fn();
+	render(<ConfigProvider virtual={false}><StatusTag status="DONE" onChange={onChange} /></ConfigProvider>);
+	await userEvent.click(screen.getByRole('combobox'));
+	await userEvent.click(await screen.findByText('OPEN'));
+	expect(onChange).toHaveBeenCalledWith('OPEN', expect.anything());
+});
 
 function task(overrides: Partial<TaskOut> = {}): TaskOut {
 	return {
@@ -137,7 +154,7 @@ describe('task visibility by role', () => {
 					screen.queryByText('Вы не можете создавать задачи')
 				).not.toBeInTheDocument();
 			}
-			await user.click(screen.getByRole('combobox'));
+			await user.click(screen.getByRole('combobox', { name: '' }));
 			const options = screen.getAllByRole('option');
 			expect(options.map((option) => option.textContent)).toEqual(
 				isClient
@@ -153,6 +170,48 @@ describe('task visibility by role', () => {
 			);
 		}
 	);
+});
+
+describe.each([false, true])('card status changes (list=%s)', (list) => {
+	const assignment = {
+		id: 10,
+		user_id: 1,
+		name: 'Исполнитель',
+		login: 'executor',
+		email: 'executor@example.test',
+		role_in_task: 'Backend',
+		is_active: true,
+		removed: false
+	};
+
+	it.each([TenantRole.OWNER, TenantRole.TEAM])('saves status for %s and updates the card', async (role) => {
+		const initial = task({ executors: role === TenantRole.TEAM ? [assignment] : [] });
+		renderBoard([initial], role, list);
+		vi.mocked(updateTaskStatus).mockResolvedValue(4);
+		vi.mocked(getTasks).mockResolvedValue({ items: [{ ...initial, status: 'DONE', version: 4 }], total: 1, limit: 50, offset: 0 });
+		await userEvent.click(screen.getByRole('combobox', { name: 'Изменить статус задачи' }));
+		await userEvent.click(await screen.findByText('done'));
+		await waitFor(() => expect(updateTaskStatus).toHaveBeenCalledWith(1, 3, 'DONE'));
+		await waitFor(() => expect(screen.getByText('done', { selector: '.ant-select-content .ant-tag' })).toBeVisible());
+	});
+
+	it.each([
+		[TenantRole.CLIENT, true, false],
+		[TenantRole.TEAM, false, false],
+		[TenantRole.TEAM, true, true]
+	] as const)('keeps status read-only for %s (active=%s, removed=%s)', (role, active, removed) => {
+		renderBoard([task({ executors: [{ ...assignment, is_active: active, removed }] })], role, list);
+		expect(screen.queryByRole('combobox', { name: 'Изменить статус задачи' })).not.toBeInTheDocument();
+	});
+
+	it('preserves the current status when saving fails', async () => {
+		renderBoard([task()], TenantRole.OWNER, list);
+		vi.mocked(updateTaskStatus).mockRejectedValue(new Error('Конфликт версии'));
+		await userEvent.click(screen.getByRole('combobox', { name: 'Изменить статус задачи' }));
+		await userEvent.click(await screen.findByText('done'));
+		await waitFor(() => expect(screen.getByText('Конфликт версии')).toBeVisible());
+		expect(screen.getByText('OPEN', { selector: '.ant-select-content .ant-tag' })).toBeVisible();
+	});
 });
 
 describe('OWNER assignment', () => {

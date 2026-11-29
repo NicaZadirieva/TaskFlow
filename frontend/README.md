@@ -112,7 +112,10 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 Password changes are restricted to active OWNER users. The settings page and menu restrict access by role; `PATCH /v1/user/{user_id}/password` accepts `{ "new_password": "..." }` and enforces OWNER access and tenant isolation in the backend. Passwords require at least 6 characters and at most 72 UTF-8 bytes.
 
 TEAM users see task assignees directly in lists and Kanban, with read-only
-roles, actual and planned hours, assignment status, and removal reasons. Only OWNER can add,
+roles, actual and planned hours, assignment status, and removal reasons. OWNER and active task
+assignees can change the task status directly in the task header and in TaskRow and
+TaskInKanban cards, including returning to OPEN.
+Only OWNER can add,
 remove, or restore assignees; the API enforces the same restriction.
 
 For TEAM, unassigned tasks display only 0 without an executor layout. The
