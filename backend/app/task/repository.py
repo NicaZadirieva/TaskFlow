@@ -20,7 +20,9 @@ class TaskRepository:
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
 
-    async def get_statistics(self, user: User, now: datetime, project_id: int | None = None):
+    async def get_statistics(
+        self, user: User, now: datetime, project_id: int | None = None
+    ):
         """Aggregate visible tasks in the selected project, retaining historical costs."""
         actuals = (
             select(
@@ -140,7 +142,7 @@ class TaskRepository:
                 conds.append(
                     and_(
                         Task.due_date.is_not(None),
-                        Task.due_date < now,
+                        Task.due_date < start_of_today,
                         Task.status != Status.DONE,
                     )
                 )
