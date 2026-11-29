@@ -1,42 +1,45 @@
 .card {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 4px;
-	min-width: 0;
+	display: block;
 	padding: 8px 10px;
 	font-size: 12px;
 	line-height: 1.4;
-	overflow-wrap: anywhere;
 	border: 1px solid var(--ant-color-border, #d9d9d9);
 	border-radius: 8px;
 }
 
-.title {
+/* Заголовок — обычный блок во всю ширину, текст переносится */
+.title,
+.title.ant-btn {
+	display: block !important;
+	width: 100%;
 	min-width: 0;
-	max-width: 100%;
+	height: fit-content !important;
 	padding: 0;
-	white-space: normal;
-	height: auto;
+	margin: 0;
 	font-size: 13px;
 	line-height: 1.4;
 	text-align: left;
-	justify-content: flex-start;
-}
-
-.title > span {
-	min-width: 0;
+	white-space: normal;
 	overflow-wrap: anywhere;
+	word-break: break-word;
 }
 
-.card > button:last-child:not(.title) {
-	justify-self: start;
-}
-
-.content {
-	width: 100%;
-}
-
-.description {
-	white-space: pre-wrap;
+/* antd span внутри кнопки тоже должен переноситься */
+.title>span,
+.title.ant-btn>span {
+	white-space: normal;
 	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+/* Нижняя строка: часы + кнопка */
+.footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.footer .ant-btn {
+    display: block !important;
 }
