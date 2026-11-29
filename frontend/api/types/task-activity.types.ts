@@ -3,6 +3,7 @@ export interface TaskActivity {
 	actor_id: number;
 	actor_name: string;
 	kind:
+		| 'planned_hours_review'
 		| 'hours_added'
 		| 'hours_corrected'
 		| 'estimation_failed'
@@ -12,6 +13,8 @@ export interface TaskActivity {
 		| 'removed'
 		| 'reassigned';
 	details: {
+		base?: string;
+		status?: 'pending' | 'accepted' | 'meeting';
 		hours?: string;
 		edit_allowed?: boolean;
 		from?: string | null;
