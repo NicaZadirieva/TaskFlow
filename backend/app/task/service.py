@@ -18,6 +18,7 @@ from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import ProjectQualificationSettings
 from app.shared.settings import settings
 from app.task.access import require_assignees_in_tenant, require_project_in_tenant
+from app.task.deadline_warnings import planned_hours_warning
 from app.task.models import Task, TaskActivity
 from app.task.schema import (
     CreateTaskExecutor,
@@ -28,6 +29,7 @@ from app.task.schema import (
     EstimateRoleRequirement,
     FitEstimateRequest,
     FitEstimateResponse,
+    TaskDeadlineWarning,
     TaskFilters,
     TaskOut,
     TasksOut,
@@ -315,6 +317,19 @@ class TaskService:
             writer.writerows([[_csv_text(cell) for cell in row] for row in rows])
             return output.getvalue().encode("utf-8-sig")
         return _xlsx_workbook(rows)
+
+    async def get_deadline_warnings(self, user: User) -> list[TaskDeadlineWarning]:
+        """Return project and remaining-effort conflicts for the user's visible tasks."""
+        warnings = [
+            TaskDeadlineWarning.model_validate(row)
+            for row in await self.task_repo.get_deadline_warnings(user)
+        ]
+        now = datetime.now(UTC)
+        for row in await self.task_repo.get_planned_hours_candidates(user):
+            warning = planned_hours_warning(row, now)
+            if warning is not None:
+                warnings.append(warning)
+        return warnings
 
     async def get_statistics(
         self, user: User, project_id: int | None = None

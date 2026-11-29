@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Card, message } from 'antd';
 import updateTaskStatus from '@/api/requests/task/update_status/client/req';
 import { useRouter } from 'next/navigation';
@@ -38,6 +39,7 @@ export default function TaskEditor({
 	users: User[];
 }) {
 	const router = useRouter();
+	const queryClient = useQueryClient();
 	const [version, setVersion] = useState(task.version);
 	const [saving, setSaving] = useState(false);
 	const saveTask = async (updated: Task) => {
@@ -48,6 +50,7 @@ export default function TaskEditor({
 		try {
 			const nextVersion = await updateTaskRequest(updated, version);
 			setVersion(nextVersion);
+			void queryClient.invalidateQueries({ queryKey: ['deadline-warnings'] });
 			message.success('Задача сохранена');
 			router.refresh();
 		} finally {
@@ -149,6 +152,7 @@ export default function TaskEditor({
 					setSaving(true);
 					try {
 						setVersion(await updateTaskStatus(task.id, version, status));
+						void queryClient.invalidateQueries({ queryKey: ['deadline-warnings'] });
 						updateTask({ status });
 						message.success('Статус задачи изменён');
 						router.refresh();

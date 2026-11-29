@@ -1,0 +1,10 @@
+.notifications {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: 16px;
+}
+
+.list {
+	display: grid;
+	gap: 12px;
+}

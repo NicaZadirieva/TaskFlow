@@ -74,6 +74,7 @@ export default function TaskActivity({
 				queryKey: ['task-activity', taskId]
 			});
 			void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+			void queryClient.invalidateQueries({ queryKey: ['deadline-warnings'] });
 			void queryClient.invalidateQueries({ queryKey: ['task', taskId] });
 			router.refresh();
 		} catch (failure) {

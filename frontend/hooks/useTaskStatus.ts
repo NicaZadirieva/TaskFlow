@@ -22,6 +22,7 @@ export function useTaskStatus(task: Task, currentUser: GetCurrentUserResponse) {
 			return updateTaskStatus(task.id, task.version, status);
 		},
 		onSuccess: (version, status) => {
+			void queryClient.invalidateQueries({ queryKey: ['deadline-warnings'] });
 			queryClient.setQueriesData<Task[]>({ queryKey: ['tasks'] }, (tasks) =>
 				tasks?.map((current) => current.id === task.id &&
 					(current.version ?? 0) <= version
