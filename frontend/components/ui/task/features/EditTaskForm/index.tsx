@@ -38,6 +38,7 @@ const { Title, Text } = Typography;
 const { TextArea } = Input;
 
 const STATUS_OPTIONS = [
+	{ value: 'BACKLOG', label: 'Бэклог' },
 	{ value: 'OPEN', label: 'К выполнению' },
 	{ value: 'IN_PROGRESS', label: 'В работе' },
 	{ value: 'DONE', label: 'Завершена' }

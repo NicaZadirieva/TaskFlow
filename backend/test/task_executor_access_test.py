@@ -130,6 +130,36 @@ def test_statistics_excludes_done_counts_and_handles_empty_scope(api):
     )
 
 
+@pytest.mark.parametrize("actor_id", [1, 4])
+@pytest.mark.parametrize("status", ["IN_PROGRESS", "DONE", "BACKLOG"])
+def test_owner_and_team_change_open_task_status(api, actor_id, status):
+    client, actor, engine = api
+    actor["id"] = actor_id
+    original = client.get("/v1/task/1").json()
+    payload = {"version": original["version"], "status": status}
+    response = client.patch("/v1/task/1/status", json=payload)
+    assert response.status_code == 200
+    assert response.json()["version"] == original["version"] + 1
+    updated = client.get("/v1/task/1").json()
+    assert updated["status"] == status
+    assert updated["title"] == original["title"]
+    assert client.patch("/v1/task/1/status", json=payload).status_code == 409
+    with Session(engine) as session:
+        activity = session.scalar(select(TaskActivity).where(TaskActivity.task_id == 1))
+        assert activity.actor_id == actor_id
+        assert activity.details == {"from": "OPEN", "to": status}
+
+
+@pytest.mark.parametrize(("actor_id", "task_id", "expected"), [(2, 1, 403), (4, 2, 404), (1, 4, 404)])
+def test_status_change_preserves_role_assignment_and_tenant_access(api, actor_id, task_id, expected):
+    client, actor, _ = api
+    actor["id"] = actor_id
+    response = client.patch(
+        f"/v1/task/{task_id}/status", json={"version": 1, "status": "DONE"}
+    )
+    assert response.status_code == expected
+
+
 def test_update_task_fields_authorization_and_conflict(api):
     client, actor, _ = api
     actor["id"] = 1

@@ -33,6 +33,7 @@ from app.task.schema import (
     TasksOut,
     TaskStatisticsOut,
     UpdateTaskRequest,
+    UpdateTaskStatusRequest,
     UserShortOut,
 )
 from app.user.models import TenantRole, User
@@ -334,6 +335,40 @@ class TaskService:
         self.project_repo = project_repo
 
     # ---------- write ----------
+
+    async def update_status(
+        self, task_id: int, user: User, dto: UpdateTaskStatusRequest
+    ) -> int:
+        """Change OPEN status and record history; reject forbidden or stale writes."""
+        if user.role not in (TenantRole.OWNER, TenantRole.TEAM):
+            raise HTTPException(403, "Owner or team access required")
+        session = self.task_repo.db_session
+        task = await self.task_repo.get_by_id(task_id, user, for_update=True)
+        if task is None:
+            raise HTTPException(404, "Task not found")
+        if task.version != dto.version:
+            raise HTTPException(409, "Task version is out of date")
+        if task.status.value != "OPEN":
+            raise HTTPException(409, "Only OPEN tasks can use this transition")
+        try:
+            session.add(
+                TaskActivity(
+                    task_id=task.id,
+                    tenant_id=user.tenant_id,
+                    actor_id=user.id,
+                    kind="status",
+                    details={"from": task.status.value, "to": dto.status.value},
+                )
+            )
+            task.status = dto.status
+            task.updated_at = datetime.now(UTC)
+            await self.task_repo.save(task, commit=False)
+            version = task.version
+            await session.commit()
+            return version
+        except Exception:
+            await session.rollback()
+            raise
 
     async def update_task(
         self, task_id: int, user: User, dto: UpdateTaskRequest

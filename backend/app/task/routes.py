@@ -21,6 +21,7 @@ from app.task.schema import (
     TaskStatisticsOut,
     UpdateTaskProjectRequest,
     UpdateTaskRequest,
+    UpdateTaskStatusRequest,
     UserShortOut,
 )
 from app.task.service import TaskServiceDeps
@@ -104,6 +105,17 @@ async def update_task(
     await access.require_task(task_id)
     version = await service.update_task(task_id, user, dto)
     return {"version": version}
+
+
+@router.patch("/{task_id}/status")
+async def update_task_status(
+    task_id: int,
+    dto: UpdateTaskStatusRequest,
+    service: TaskServiceDeps,
+    user: ActiveUserDeps,
+) -> dict[str, int]:
+    """Change an accessible OPEN task's status for an owner or team member."""
+    return {"version": await service.update_status(task_id, user, dto)}
 
 
 @router.patch("/{task_id}/project", status_code=204)

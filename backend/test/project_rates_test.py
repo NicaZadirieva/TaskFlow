@@ -8,7 +8,7 @@ from app.user.models import User
 from test.task_executor_access_test import api  # noqa: F401
 
 
-def test_project_rates_are_scoped_and_assignment_keeps_snapshot(api):  # noqa: F811
+def test_project_rates_are_scoped_and_recalculate_assignments(api):  # noqa: F811
     client, actor, engine = api
     client.app.include_router(router)
     with Session(engine) as session:
@@ -45,7 +45,14 @@ def test_project_rates_are_scoped_and_assignment_keeps_snapshot(api):  # noqa: F
         ).status_code
         == 204
     )
-    assert client.get("/v1/task/2").json()["executors_actual_budget"] == "2400.00"
+    task = client.get("/v1/task/2").json()
+    assert task["executors_actual_budget"] == "4000.00"
+    assert task["executors_estimated_budget"] == "6000.00"
+    assert client.get("/v1/project/1").json()["preliminary_estimate"] == "6000.00"
+    assert client.put("/v1/project/1/rates", json=[]).status_code == 204
+    task = client.get("/v1/task/2").json()
+    assert task["executors_estimated_budget"] == "2100.00"
+    assert client.get("/v1/project/1").json()["preliminary_estimate"] == "2100.00"
 
     fallback = client.post(
         "/v1/executor/create",
@@ -98,11 +105,12 @@ def test_unstarted_project_allows_assignee_rate_changes(api, status):  # noqa: F
 
 
 @pytest.mark.parametrize("assignment", ["none", "inactive", "removed", "other_tenant"])
-def test_started_project_allows_rates_without_active_assignment(api, assignment):  # noqa: F811
+@pytest.mark.parametrize("status", [Status.IN_PROGRESS, Status.DONE])
+def test_started_project_allows_rates_without_active_assignment(api, assignment, status):  # noqa: F811
     client, _, engine = api
     client.app.include_router(router)
     with Session(engine) as session:
-        session.get(Task, 6).status = Status.IN_PROGRESS
+        session.get(Task, 6).status = status
         if assignment != "none":
             session.add(
                 Executor(
@@ -119,7 +127,13 @@ def test_started_project_allows_rates_without_active_assignment(api, assignment)
     assert client.put("/v1/project/4/rates", json=[rate]).status_code == 204
     rate["hourly_rate"] = 2000
     assert client.put("/v1/project/4/rates", json=[rate]).status_code == 204
-    assert client.put("/v1/project/4/rates", json=[]).status_code == 204
+    expected = 409 if assignment in {"inactive", "removed"} else 204
+    assert client.put("/v1/project/4/rates", json=[]).status_code == expected
+    if expected == 409:
+        saved = client.get("/v1/project/4/rates").json()
+        assert len(saved) == 1
+        assert saved[0]["user_id"] == 5
+        assert saved[0]["hourly_rate"] == 2000
 
 
 def test_other_tenant_task_does_not_start_project(api):  # noqa: F811

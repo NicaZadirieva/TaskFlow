@@ -47,14 +47,53 @@ class ProjectRepository:
             )
         )
 
-    async def replace_project_rates(self, project_id: int, rates) -> None:
+    async def replace_project_rates(
+        self, project_id: int, rates, tenant_id: int, changed_keys: set[tuple[int, str]]
+    ) -> None:
+        """Save rates and refresh affected active assignments in one transaction."""
         await self.db_session.execute(
             delete(ProjectRate).where(ProjectRate.project_id == project_id)
         )
         self.db_session.add_all(
             [ProjectRate(project_id=project_id, **rate.model_dump()) for rate in rates]
         )
+        await self.db_session.flush()
+        if changed_keys:
+            assignments = await self.db_session.scalars(
+                select(Executor)
+                .join(Task, Task.id == Executor.task_id)
+                .where(
+                    Task.project_id == project_id,
+                    Task.tenant_id == tenant_id,
+                    Executor.tenant_id == tenant_id,
+                    Executor.user_id.in_({user_id for user_id, _ in changed_keys}),
+                    Executor.is_active.is_(True),
+                    Executor.removed.is_(False),
+                )
+            )
+            for assignment in assignments:
+                if (assignment.user_id, assignment.role_in_task) in changed_keys:
+                    assignment.hourly_rate = await self.get_hourly_rate(
+                        tenant_id, project_id, assignment.user_id, assignment.role_in_task
+                    )
         await self.db_session.commit()
+
+    async def get_started_task_assignee_ids(
+        self, project_id: int, tenant_id: int
+    ) -> set[int]:
+        """Return assignees with started or completed tasks, including history."""
+        return set(
+            await self.db_session.scalars(
+                select(Executor.user_id)
+                .join(Task, Task.id == Executor.task_id)
+                .where(
+                    Task.project_id == project_id,
+                    Task.tenant_id == tenant_id,
+                    Executor.tenant_id == tenant_id,
+                    Task.status.in_([Status.IN_PROGRESS, Status.DONE]),
+                )
+            )
+        )
 
     async def get_rate_locked_user_ids(
         self, project_id: int, tenant_id: int

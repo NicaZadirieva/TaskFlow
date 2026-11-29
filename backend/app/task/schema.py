@@ -16,6 +16,11 @@ from pydantic import (
 from app.task.models import Priority, Status
 
 
+class UpdateTaskStatusRequest(BaseModel):
+    version: int = Field(gt=0)
+    status: Literal[Status.IN_PROGRESS, Status.DONE, Status.BACKLOG]
+
+
 class AdminGetAllTasksResponse(BaseModel):
     project_id: int | None = None
 

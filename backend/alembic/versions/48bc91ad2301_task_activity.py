@@ -1,8 +1,9 @@
 """Persist task comments, status and assignment history."""
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
+
+from alembic import op
 
 revision = "48bc91ad2301"
 down_revision = "37aa38292145"

@@ -67,19 +67,34 @@ class ProjectService:
         )
         previous = {(rate.user_id, rate.role): rate.hourly_rate for rate in existing}
         updated = {(rate.user_id, rate.role): rate.hourly_rate for rate in rates}
-        changed_user_ids = {
-            user_id
+        removed_user_ids = {rate.user_id for rate in existing} - {
+            rate.user_id for rate in rates
+        }
+        if removed_user_ids:
+            started_assignee_ids = await self.repository.get_started_task_assignee_ids(
+                project_id, user.tenant_id
+            )
+            if removed_user_ids & started_assignee_ids:
+                raise HTTPException(
+                    409,
+                    "Нельзя удалить исполнителя из проекта: у него есть задачи "
+                    "в статусе IN_PROGRESS или DONE",
+                )
+        changed_keys = {
+            (user_id, role)
             for user_id, role in previous.keys() | updated.keys()
             if previous.get((user_id, role)) != updated.get((user_id, role))
         }
         locked_user_ids = await self.repository.get_rate_locked_user_ids(
             project_id, user.tenant_id
         )
-        if changed_user_ids & locked_user_ids:
+        if {user_id for user_id, _ in changed_keys} & locked_user_ids:
             raise HTTPException(
                 409, "Cannot change rates for active assignees in a started project"
             )
-        await self.repository.replace_project_rates(project_id, rates)
+        await self.repository.replace_project_rates(
+            project_id, rates, user.tenant_id, changed_keys
+        )
 
     async def create_project(self, user: User, dto: CreateProjectRequest) -> Project:
         if user.role != TenantRole.OWNER:

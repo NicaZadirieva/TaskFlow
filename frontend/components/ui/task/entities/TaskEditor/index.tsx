@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { Card, message } from 'antd';
+import { Card, Select, message } from 'antd';
+import updateTaskStatus from '@/api/requests/task/update_status/client/req';
 import { useRouter } from 'next/navigation';
 import dayjs from 'dayjs';
 import updateTaskRequest from '@/api/requests/task/update_task/client/req';
@@ -27,11 +28,13 @@ export default function TaskEditor({
 	task,
 	draftScope,
 	canEdit,
+	canChangeStatus = false,
 	users
 }: {
 	task: Task;
 	draftScope?: string;
 	canEdit: boolean;
+	canChangeStatus?: boolean;
 	users: User[];
 }) {
 	const router = useRouter();
@@ -136,6 +139,34 @@ export default function TaskEditor({
 	return (
 		<>
 			<TaskHeader {...editedTask} />
+			{canChangeStatus && task.status === 'OPEN' && (
+				<Select
+					aria-label="Изменить статус задачи"
+					placeholder="Изменить статус задачи"
+					disabled={saving || version == null}
+					loading={saving}
+					options={[
+						{ value: 'IN_PROGRESS', label: 'В работе' },
+						{ value: 'DONE', label: 'Завершена' },
+						{ value: 'BACKLOG', label: 'Бэклог' }
+					]}
+					onChange={async (status: 'IN_PROGRESS' | 'DONE' | 'BACKLOG') => {
+						if (version == null || saving) {
+							return;
+						}
+						setSaving(true);
+						try {
+							setVersion(await updateTaskStatus(task.id, version, status));
+							message.success('Статус задачи изменён');
+							router.refresh();
+						} catch (error) {
+							message.error(error instanceof Error ? error.message : 'Не удалось изменить статус');
+						} finally {
+							setSaving(false);
+						}
+					}}
+				/>
+			)}
 			<TaskDetails task={task} version={version} />
 			<div className={styles.grid}>
 				<EditTaskForm

@@ -2,14 +2,15 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
 from app.shared import models  # noqa: F401
 from app.user.jwt import create_access_token
 from app.user.models import TenantRole
 from app.user.routes import router
 from app.user.security import get_hashed_password, verify_password
 from app.user.service import UserService, get_user_service
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 
 @pytest.mark.parametrize(
@@ -48,8 +49,9 @@ def test_password_change_access(role, active, tenant, status):
 
 @pytest.mark.parametrize("password", ["short", "a" * 73, "я" * 37])
 def test_invalid_password_rejected(password):
-    from app.user.schema import ChangePasswordRequest
     from pydantic import ValidationError
+
+    from app.user.schema import ChangePasswordRequest
 
     with pytest.raises(ValidationError):
         ChangePasswordRequest(new_password=password)

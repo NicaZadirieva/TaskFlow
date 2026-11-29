@@ -73,6 +73,7 @@ export default async function TaskPage({ params }: TaskPageParams) {
 				key={`${mapped.id}-${mapped.version}`}
 				task={mapped}
 				canEdit={canEdit}
+				canChangeStatus={canEdit || user.role === TenantRole.TEAM}
 				users={users}
 			/>
 		</>

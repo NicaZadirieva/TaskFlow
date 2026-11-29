@@ -1,5 +1,7 @@
 import logging
 
+from fastapi import APIRouter, HTTPException
+
 from app.user.current_user import CurrentUserDeps
 from app.user.schema import (
     ChangePasswordRequest,
@@ -13,7 +15,6 @@ from app.user.schema import (
     users_response,
 )
 from app.user.service import UserServiceDeps
-from fastapi import APIRouter, HTTPException
 
 router = APIRouter(prefix="/v1/user", tags=["User"])
 logger = logging.getLogger(__name__)
