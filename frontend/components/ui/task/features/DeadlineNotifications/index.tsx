@@ -6,11 +6,14 @@ import { Alert, Badge, Button, Drawer, Empty, Spin } from 'antd';
 import Link from 'next/link';
 import { useState } from 'react';
 import getDeadlineWarningsReq from '@/api/requests/task/get_deadline_warnings/client/req';
+import getHoursNotificationsReq from '@/api/requests/executor/planned_hours/notifications/client/req';
+import HoursNotification from '../HoursNotification';
 import styles from './index.module.css';
 
-/** Displays live deadline conflicts and links to each accessible task. */
+/** Displays live deadline warnings and estimate reviews for accessible tasks. */
 export default function DeadlineNotifications() {
 	const [open, setOpen] = useState(false);
+	const hours = useQuery({ queryKey: ['hours-notifications'], queryFn: getHoursNotificationsReq, refetchInterval: 30000 });
 	const warnings = useQuery({
 		queryKey: ['deadline-warnings'],
 		queryFn: getDeadlineWarningsReq,
@@ -18,10 +21,11 @@ export default function DeadlineNotifications() {
 	});
 	return (
 		<div className={styles.notifications}>
-			<Badge count={warnings.data?.length ?? 0} overflowCount={999}>
+			<Badge count={(warnings.data?.length ?? 0) + (hours.data?.length ?? 0)} overflowCount={999}>
 				<Button aria-label="Уведомления" icon={<BellOutlined />} onClick={() => {
 					setOpen(true);
 					void warnings.refetch();
+					void hours.refetch();
 				}}>
 					Уведомления
 				</Button>
@@ -29,8 +33,11 @@ export default function DeadlineNotifications() {
 			<Drawer title="Уведомления" open={open} onClose={() => setOpen(false)}>
 				{warnings.isPending && <Spin aria-label="Загрузка уведомлений" />}
 				{warnings.isError && <Alert type="error" title="Не удалось загрузить уведомления" action={<Button onClick={() => void warnings.refetch()}>Повторить</Button>} />}
-				{warnings.isSuccess && warnings.data.length === 0 && <Empty description="Нет предупреждений о сроках" />}
+				{hours.isPending && <Spin aria-label="Загрузка согласований часов" />}
+				{hours.isError && <Alert type="error" title="Не удалось загрузить согласования часов" action={<Button onClick={() => void hours.refetch()}>Повторить</Button>} />}
+				{warnings.isSuccess && hours.isSuccess && warnings.data.length === 0 && hours.data.length === 0 && <Empty description="Нет уведомлений" />}
 				<div className={styles.list}>
+					{hours.data?.map((item) => <HoursNotification key={item.assignment_id} item={item} />)}
 					{warnings.data?.map((warning) => (
 						<Alert key={`${warning.task_id}:${warning.kind ?? 'project_deadline'}`} type="warning" showIcon title={warning.kind === 'planned_hours' ? 'Плановые часы не помещаются до дедлайна' : 'Задача выходит за срок проекта'} description={
 							<div>

@@ -10,6 +10,7 @@ import type { Task } from '@/entities/task.interface';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/api/requests/task/get_deadline_warnings/client/req');
+vi.mock('@/api/requests/executor/planned_hours/notifications/client/req', () => ({ default: async () => [] }));
 vi.mock('@/api/requests/task/update_task/client/req');
 vi.mock('@/components/ui/task/features/EditTaskForm', () => ({
 	default: ({ saveTask }: { saveTask: (patch: Partial<Task>) => Promise<void> }) => (
@@ -53,7 +54,7 @@ it.each(['project_deadline', 'planned_hours'] as const)('removes the %s warning 
 	await userEvent.click(screen.getByRole('button', { name: 'Уведомления' }));
 	expect(await screen.findByRole('link', { name: warning.title })).toBeVisible();
 	await userEvent.click(screen.getByRole('button', { name: 'Исправить срок' }));
-	expect(await screen.findByText('Нет предупреждений о сроках')).toBeVisible();
+	expect(await screen.findByText('Нет уведомлений')).toBeVisible();
 	expect(screen.queryByRole('link', { name: warning.title })).not.toBeInTheDocument();
 	await waitFor(() => expect(updateTaskRequest).toHaveBeenCalledWith(
 		expect.objectContaining({ dueDate: new Date('2026-12-01T10:00:00') }), 1

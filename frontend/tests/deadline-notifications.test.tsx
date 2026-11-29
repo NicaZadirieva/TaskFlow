@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import DeadlineNotifications from '@/components/ui/task/features/DeadlineNotifications';
 import getDeadlineWarningsReq from '@/api/requests/task/get_deadline_warnings/client/req';
+vi.mock('@/api/requests/executor/planned_hours/notifications/client/req', () => ({ default: async () => [] }));
 
 vi.mock('@/api/requests/task/get_deadline_warnings/client/req');
 

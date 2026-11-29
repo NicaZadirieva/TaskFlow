@@ -715,6 +715,7 @@ class TaskService:
                 ),
             )
             for event, name in rows
+            if not (user.role == TenantRole.CLIENT and event.kind == "planned_hours_review")
             if not (
                 user.role == TenantRole.CLIENT
                 and event.kind == "status"
