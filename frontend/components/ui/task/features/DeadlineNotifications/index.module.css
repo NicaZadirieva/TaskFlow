@@ -6,5 +6,33 @@
 
 .list {
 	display: grid;
-	gap: 12px;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+}
+
+.drawer .body:global(.ant-drawer-body) {
+	padding: 12px;
+	overflow-x: hidden;
+}
+
+.list :global(.ant-alert) {
+	min-width: 0;
+	padding: 8px 10px;
+	font-size: 12px;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+.list :global(.ant-alert-title) {
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.list :global(.ant-alert-description) {
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+.list :global(.ant-alert-content) {
+	min-width: 0;
 }

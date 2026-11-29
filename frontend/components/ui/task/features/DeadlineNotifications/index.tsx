@@ -30,7 +30,7 @@ export default function DeadlineNotifications() {
 					Уведомления
 				</Button>
 			</Badge>
-			<Drawer title="Уведомления" open={open} onClose={() => setOpen(false)}>
+			<Drawer title="Уведомления" rootClassName={styles.drawer} classNames={{ body: styles.body }} open={open} onClose={() => setOpen(false)}>
 				{warnings.isPending && <Spin aria-label="Загрузка уведомлений" />}
 				{warnings.isError && <Alert type="error" title="Не удалось загрузить уведомления" action={<Button onClick={() => void warnings.refetch()}>Повторить</Button>} />}
 				{hours.isPending && <Spin aria-label="Загрузка согласований часов" />}

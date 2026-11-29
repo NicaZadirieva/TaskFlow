@@ -35,7 +35,7 @@ export default function HoursNotification({ item }: { item: Notification }) {
 		<div className={styles.card}>
 			<Button type="link" className={styles.title} onClick={() => setOpen(true)}>{item.title} — {statuses[item.status]}</Button>
 			<div>{item.user_name} · {item.role_in_task} · {amount(item.planned)} ч</div>
-			{item.can_dispute && <Button onClick={() => { setOpen(true); setDisputing(true) }}>Оспорить часы</Button>}
+			{item.can_dispute && <Button size="small" onClick={() => { setOpen(true); setDisputing(true) }}>Оспорить часы</Button>}
 		</div>
 		<Modal title={item.title} open={open} onCancel={() => { setOpen(false); setDisputing(false) }} footer={null}>
 			<Space orientation="vertical" className={styles.content}>
