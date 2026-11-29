@@ -10,6 +10,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { buildMenuItems, buildSelection } from './helper/builders';
 import { NAV_ITEMS } from './nav_items_content';
+import DeadlineNotifications from '@/components/ui/task/features/DeadlineNotifications';
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
@@ -151,7 +152,10 @@ export default function SideMenu({
 
 			<Layout className={cn('side-menu-content', styles.mainLayout)}>
 				<div className="side-menu-mobile-spacer" />
-				<Content className={styles.mainContent}>{children}</Content>
+				<Content className={styles.mainContent}>
+					<DeadlineNotifications />
+					{children}
+				</Content>
 			</Layout>
 		</Layout>
 	);

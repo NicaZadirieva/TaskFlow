@@ -9,6 +9,7 @@ from sqlalchemy.types import Numeric
 
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
+from app.project.models import Project
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Priority, Status, Task, TaskActivity
@@ -19,6 +20,28 @@ from app.user.models import TenantRole, User
 class TaskRepository:
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
+
+    async def get_deadline_warnings(self, user: User):
+        """Return every visible task scheduled after its tenant project's deadline."""
+        stmt = (
+            select(
+                Task.id.label("task_id"),
+                Task.title,
+                Task.due_date,
+                Project.id.label("project_id"),
+                Project.name.label("project_name"),
+                Project.deadline.label("project_deadline"),
+            )
+            .join(
+                Project,
+                and_(
+                    Project.id == Task.project_id, Project.tenant_id == Task.tenant_id
+                ),
+            )
+            .where(task_scope(user), Task.due_date > Project.deadline)
+            .order_by(Project.id, Task.due_date, Task.id)
+        )
+        return (await self.db_session.execute(stmt)).mappings().all()
 
     async def get_statistics(
         self, user: User, now: datetime, project_id: int | None = None

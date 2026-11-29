@@ -16,6 +16,15 @@ from pydantic import (
 from app.task.models import Priority, Status
 
 
+class TaskDeadlineWarning(BaseModel):
+    task_id: int
+    title: str
+    due_date: datetime
+    project_id: int
+    project_name: str
+    project_deadline: datetime
+
+
 class UpdateTaskStatusRequest(BaseModel):
     version: int = Field(gt=0)
     status: Status

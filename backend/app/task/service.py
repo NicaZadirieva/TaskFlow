@@ -316,6 +316,10 @@ class TaskService:
             return output.getvalue().encode("utf-8-sig")
         return _xlsx_workbook(rows)
 
+    async def get_deadline_warnings(self, user: User):
+        """Return deadline conflicts restricted to the active user's visible tasks."""
+        return await self.task_repo.get_deadline_warnings(user)
+
     async def get_statistics(
         self, user: User, project_id: int | None = None
     ) -> TaskStatisticsOut:
