@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -31,6 +32,9 @@ class Project(Base):
     )  # бюджет в часах
     budget: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
     deadline: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    qualification_settings: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
 
     tenant: Mapped["Tenant"] = relationship(back_populates="projects")  # type: ignore  # noqa: F821
     tasks: Mapped[list["Task"]] = relationship(  # type: ignore  # noqa: F821

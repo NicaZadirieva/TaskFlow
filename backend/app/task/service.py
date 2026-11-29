@@ -15,6 +15,7 @@ from app.github_label.models import GithubLabel
 from app.github_label.repository import GithubLabelRepoDeps
 from app.project.models import ProjectRate
 from app.project.repository import ProjectRepositoryDeps
+from app.project.schema import ProjectQualificationSettings
 from app.shared.settings import settings
 from app.task.access import require_assignees_in_tenant, require_project_in_tenant
 from app.task.models import Task, TaskActivity
@@ -141,6 +142,7 @@ def _qualified_estimates(
     estimates: list[EstimateExecutorOut],
     level: int | None,
     policy: EstimateQualification,
+    coefficients: dict[tuple[str, int | None], Decimal],
 ) -> list[EstimateExecutorOut]:
     if policy.minimum_level is not None and (
         level is None or level < policy.minimum_level
@@ -149,13 +151,13 @@ def _qualified_estimates(
     risk = "unknown"
     if level is not None:
         risk = "low" if level >= policy.preferred_level else "high"
-    assessment = EstimateQualificationOut(
-        level=level,
-        score=min(Decimal(level or 0) / policy.preferred_level, Decimal(1)),
-        risk=risk,
-    )
+    default_score = min(Decimal(level or 0) / policy.preferred_level, Decimal(1))
     for estimate in estimates:
-        estimate.qualification = assessment
+        estimate.qualification = EstimateQualificationOut(
+            level=level,
+            score=coefficients.get((estimate.role_in_task, level), default_score),
+            risk=risk,
+        )
     return estimates
 
 
@@ -529,8 +531,9 @@ class TaskService:
                 raise HTTPException(409, "Task version is out of date")
             project_id = task.project_id
             saved = task.executors
+        project = None
         if project_id is not None:
-            await require_project_in_tenant(
+            project = await require_project_in_tenant(
                 self.task_repo.db_session, project_id, user.tenant_id
             )
 
@@ -558,6 +561,27 @@ class TaskService:
 
         remaining = dto.estimated_hours - hours
         candidates = []
+        qualification = (
+            dto.qualification if settings.FIT_ESTIMATE_QUALIFICATION_ENABLED else None
+        )
+        coefficients: dict[tuple[str, int | None], Decimal] = {}
+        if (
+            settings.FIT_ESTIMATE_QUALIFICATION_ENABLED
+            and project is not None
+            and project.qualification_settings
+        ):
+            project_settings = ProjectQualificationSettings.model_validate(
+                project.qualification_settings
+            )
+            if (
+                project_settings.mode == "coefficients"
+                and project_settings.coefficients
+            ):
+                qualification = qualification or EstimateQualification()
+                coefficients = {
+                    (entry.role, entry.level): entry.coefficient
+                    for entry in project_settings.coefficients
+                }
         rates = (
             await self.project_repo.list_project_rates(project_id)
             if project_id is not None
@@ -567,12 +591,15 @@ class TaskService:
             if candidate.id in excluded:
                 continue
             estimates = _candidate_estimates(candidate, rates)
-            if settings.FIT_ESTIMATE_QUALIFICATION_ENABLED and dto.qualification:
+            if qualification:
                 estimates = _qualified_estimates(
-                    estimates, candidate.qualification_level, dto.qualification
+                    estimates,
+                    candidate.qualification_level,
+                    qualification,
+                    coefficients,
                 )
             candidates.extend(estimates)
-        if settings.FIT_ESTIMATE_QUALIFICATION_ENABLED and dto.qualification:
+        if qualification:
             candidates.sort(
                 key=lambda item: (
                     _qualification_score([item]),

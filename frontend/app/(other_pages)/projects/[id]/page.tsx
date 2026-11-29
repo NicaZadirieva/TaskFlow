@@ -5,6 +5,7 @@ import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server
 import { TenantRole } from '@/api/types/user.types';
 import ProjectBudgetEditor from '@/components/ui/project/widgets/ProjectBudgetEditor';
 import ProjectRatesEditor from '@/components/ui/project/widgets/ProjectRatesEditor';
+import ProjectQualificationEditor from '@/components/ui/project/widgets/ProjectQualificationEditor';
 import getAllGithubLabelsReq from '@/api/requests/github_label/server/get_all.req';
 import getProjectServerReq from '@/api/requests/project/get_project/server/req';
 import styles from '@/components/ui/project/index.module.css';
@@ -62,6 +63,7 @@ export default async function ProjectTasksPage({
 						</div>
 						<ProjectBudgetEditor project={project} />
 						<ProjectRatesEditor projectId={project.id} />
+						<ProjectQualificationEditor projectId={project.id} />
 					</section>
 				)}
 			</ProjectTasksView>

@@ -69,14 +69,17 @@ ActiveUserDeps = Annotated[User, Depends(require_active_user)]
 
 async def require_project_in_tenant(
     session: AsyncSession, project_id: int, tenant_id: int
-) -> None:
+) -> Project:
+    """Return the project with a shared lock or raise 404 outside the tenant."""
     stmt = (
-        select(Project.id)
+        select(Project)
         .where(Project.id == project_id, Project.tenant_id == tenant_id)
         .with_for_update(read=True)
     )
-    if await session.scalar(stmt) is None:
+    project = await session.scalar(stmt)
+    if project is None:
         raise HTTPException(404, "Project not found")
+    return project
 
 
 async def require_assignees_in_tenant(

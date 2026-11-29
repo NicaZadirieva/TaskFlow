@@ -1,7 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from app.task.models import Status
 
@@ -75,3 +76,28 @@ class ProjectRateIn(BaseModel):
 class ProjectRateOut(ProjectRateIn):
     id: int
     model_config = {"from_attributes": True}
+
+
+class ProjectQualificationCoefficient(BaseModel):
+    role: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=15)
+    ]
+    level: int = Field(ge=1, le=5, strict=True)
+    coefficient: Decimal = Field(ge=0, le=1, decimal_places=3)
+
+
+class ProjectQualificationSettings(BaseModel):
+    mode: Literal["standard", "coefficients"] = "standard"
+    coefficients: list[ProjectQualificationCoefficient] = Field(default_factory=list)
+
+    @field_validator("coefficients")
+    @classmethod
+    def validate_unique_coefficients(
+        cls, coefficients: list[ProjectQualificationCoefficient]
+    ) -> list[ProjectQualificationCoefficient]:
+        """Reject ambiguous weights for the same role and level."""
+        if len({(entry.role, entry.level) for entry in coefficients}) != len(
+            coefficients
+        ):
+            raise ValueError("Each role and qualification level must be unique")
+        return coefficients

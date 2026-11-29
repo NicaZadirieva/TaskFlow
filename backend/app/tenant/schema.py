@@ -1,11 +1,11 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CreateTenantRequest(BaseModel):
     name: str
     slug: str
     admin_email: str
-    admin_password: str
+    admin_password: str = Field(min_length=6)
     admin_login: str | None = None
     admin_name: str = "Owner"
 

@@ -4,6 +4,7 @@ from app.project.schema import (
     CreateProjectRequest,
     CreateProjectResponse,
     ProjectOut,
+    ProjectQualificationSettings,
     ProjectRateIn,
     ProjectRateOut,
     UpdateProjectBudgetRequest,
@@ -12,6 +13,25 @@ from app.project.service import ProjectServiceDeps
 from app.task.access import ActiveUserDeps
 
 router = APIRouter(prefix="/v1/project", tags=["Projects"])
+
+
+@router.get("/{project_id}/qualification-settings")
+async def get_project_qualification_settings(
+    project_id: int, service: ProjectServiceDeps, user: ActiveUserDeps
+) -> ProjectQualificationSettings:
+    """Read the project-wide assignment qualification settings."""
+    return await service.get_qualification_settings(user, project_id)
+
+
+@router.put("/{project_id}/qualification-settings", status_code=204)
+async def save_project_qualification_settings(
+    project_id: int,
+    dto: ProjectQualificationSettings,
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
+) -> None:
+    """Replace the project-wide assignment qualification settings."""
+    await service.save_qualification_settings(user, project_id, dto)
 
 
 @router.get("/{project_id}/rates", response_model=list[ProjectRateOut])

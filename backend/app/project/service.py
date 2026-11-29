@@ -8,6 +8,7 @@ from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import (
     CreateProjectRequest,
     ProjectOut,
+    ProjectQualificationSettings,
     ProjectTaskOut,
     UpdateProjectBudgetRequest,
 )
@@ -23,6 +24,31 @@ class ProjectService:
     ):
         self.repository = repository
         self.task_repository = task_repository
+
+    async def _get_owned_project(self, user: User, project_id: int) -> Project:
+        if user.role != TenantRole.OWNER:
+            raise HTTPException(403, "Owner access required")
+        projects = await self.repository.list_accessible_projects(user, project_id)
+        if not projects:
+            raise HTTPException(404, "Project not found")
+        return projects[0]
+
+    async def get_qualification_settings(
+        self, user: User, project_id: int
+    ) -> ProjectQualificationSettings:
+        """Return saved settings or standard mode for an accessible project."""
+        project = await self._get_owned_project(user, project_id)
+        return ProjectQualificationSettings.model_validate(
+            project.qualification_settings or {}
+        )
+
+    async def save_qualification_settings(
+        self, user: User, project_id: int, settings: ProjectQualificationSettings
+    ) -> None:
+        """Replace the settings for a project owned by the caller's tenant."""
+        project = await self._get_owned_project(user, project_id)
+        project.qualification_settings = settings.model_dump(mode="json")
+        await self.repository.save_project(project)
 
     async def get_project_rates(self, user: User, project_id: int):
         if user.role != TenantRole.OWNER:
