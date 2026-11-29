@@ -131,23 +131,46 @@ def test_statistics_excludes_done_counts_and_handles_empty_scope(api):
 
 
 @pytest.mark.parametrize("actor_id", [1, 4])
-@pytest.mark.parametrize("status", ["IN_PROGRESS", "DONE", "BACKLOG"])
-def test_owner_and_team_change_open_task_status(api, actor_id, status):
+@pytest.mark.parametrize("initial_status", list(Status))
+@pytest.mark.parametrize("status", ["OPEN", "IN_PROGRESS", "DONE", "BACKLOG"])
+def test_owner_and_assignee_change_task_status(api, actor_id, initial_status, status):
     client, actor, engine = api
+    with Session(engine) as session:
+        session.get(Task, 1).status = initial_status
+        session.commit()
     actor["id"] = actor_id
     original = client.get("/v1/task/1").json()
     payload = {"version": original["version"], "status": status}
     response = client.patch("/v1/task/1/status", json=payload)
     assert response.status_code == 200
-    assert response.json()["version"] == original["version"] + 1
+    changed = initial_status.value != status
+    assert response.json()["version"] == original["version"] + int(changed)
     updated = client.get("/v1/task/1").json()
     assert updated["status"] == status
     assert updated["title"] == original["title"]
-    assert client.patch("/v1/task/1/status", json=payload).status_code == 409
+    assert client.patch("/v1/task/1/status", json=payload).status_code == (409 if changed else 200)
     with Session(engine) as session:
         activity = session.scalar(select(TaskActivity).where(TaskActivity.task_id == 1))
-        assert activity.actor_id == actor_id
-        assert activity.details == {"from": "OPEN", "to": status}
+        if changed:
+            assert activity.actor_id == actor_id
+            assert activity.details == {"from": initial_status.value, "to": status}
+        else:
+            assert activity is None
+
+
+@pytest.mark.parametrize(("active", "removed"), [(True, True), (False, False), (True, False)])
+def test_task_creator_needs_active_assignment_to_change_status(api, active, removed):
+    client, actor, engine = api
+    with Session(engine) as session:
+        session.get(Task, 1).created_by = 4
+        executor = session.scalar(select(Executor).where(Executor.task_id == 1, Executor.user_id == 4))
+        executor.is_active = active
+        executor.removed = removed
+        session.commit()
+    actor["id"] = 4
+    original = client.get("/v1/task/1").json()
+    response = client.patch("/v1/task/1/status", json={"version": original["version"], "status": "DONE"})
+    assert response.status_code == (200 if active and not removed else 403)
 
 
 @pytest.mark.parametrize(("actor_id", "task_id", "expected"), [(2, 1, 403), (4, 2, 404), (1, 4, 404)])

@@ -339,17 +339,25 @@ class TaskService:
     async def update_status(
         self, task_id: int, user: User, dto: UpdateTaskStatusRequest
     ) -> int:
-        """Change OPEN status and record history; reject forbidden or stale writes."""
+        """Change status for owners or active assignees; reject stale writes."""
         if user.role not in (TenantRole.OWNER, TenantRole.TEAM):
             raise HTTPException(403, "Owner or team access required")
         session = self.task_repo.db_session
         task = await self.task_repo.get_by_id(task_id, user, for_update=True)
         if task is None:
             raise HTTPException(404, "Task not found")
+        if user.role != TenantRole.OWNER and not any(
+            executor.user_id == user.id
+            and executor.tenant_id == user.tenant_id
+            and executor.is_active
+            and not executor.removed
+            for executor in task.executors
+        ):
+            raise HTTPException(403, "Owner or active assignee access required")
         if task.version != dto.version:
             raise HTTPException(409, "Task version is out of date")
-        if task.status.value != "OPEN":
-            raise HTTPException(409, "Only OPEN tasks can use this transition")
+        if task.status == dto.status:
+            return task.version
         try:
             session.add(
                 TaskActivity(

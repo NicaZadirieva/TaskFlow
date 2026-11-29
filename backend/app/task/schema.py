@@ -18,7 +18,7 @@ from app.task.models import Priority, Status
 
 class UpdateTaskStatusRequest(BaseModel):
     version: int = Field(gt=0)
-    status: Literal[Status.IN_PROGRESS, Status.DONE, Status.BACKLOG]
+    status: Status
 
 
 class AdminGetAllTasksResponse(BaseModel):

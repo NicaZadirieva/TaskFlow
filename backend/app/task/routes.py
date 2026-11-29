@@ -114,7 +114,7 @@ async def update_task_status(
     service: TaskServiceDeps,
     user: ActiveUserDeps,
 ) -> dict[str, int]:
-    """Change an accessible OPEN task's status for an owner or team member."""
+    """Change an accessible task's status for an owner or active assignee."""
     return {"version": await service.update_status(task_id, user, dto)}
 
 

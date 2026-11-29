@@ -34,6 +34,7 @@ import GetCurrentUserResponse from '@/api/dto/user/get_current_user/GetCurrentUs
 import { useRemoveAssignee } from '@/hooks/useRemoveAssignee';
 import { useAddAssignee } from '@/hooks/useAddAssignee';
 import { useReassignAssignee } from '@/hooks/useReassignAssignee';
+import { useTaskStatus } from '@/hooks/useTaskStatus';
 
 const { Text } = Typography;
 
@@ -46,6 +47,7 @@ export default function TaskRow({
 	currentUser: GetCurrentUserResponse;
 }) {
 	const canManageAssignees = currentUser.role === TenantRole.OWNER;
+	const statusControl = useTaskStatus(task, currentUser);
 	const [showTimeEditor, setShowTimeEditor] = useState<boolean>(false);
 	const showTimeCostsEditor = () => setShowTimeEditor(true);
 	const hideTimeCostsEditor = () => setShowTimeEditor(false);
@@ -122,7 +124,7 @@ export default function TaskRow({
 						<div className={styles.priority__wrapper}>
 							<PriorityBadge priority={task.priority} />
 						</div>
-						<StatusTag status={task.status} />
+						<StatusTag status={task.status} {...statusControl} />
 						<FailedEstimation
 							taskId={task.id}
 							failed={task.estimationFailed}

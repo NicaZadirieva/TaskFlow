@@ -45,6 +45,11 @@ export default async function TaskPage({ params }: TaskPageParams) {
 	const canEdit = user.role === TenantRole.OWNER;
 
 	const mapped = fromTaskOut(task);
+	const canChangeStatus = canEdit || (
+		user.role === TenantRole.TEAM && mapped.assignees.some(
+			(assignee) => assignee.userId === user.user_id && assignee.isActive && !assignee.removed
+		)
+	);
 
 	const [projects, users] = canEdit
 		? await Promise.all([
@@ -73,7 +78,7 @@ export default async function TaskPage({ params }: TaskPageParams) {
 				key={`${mapped.id}-${mapped.version}`}
 				task={mapped}
 				canEdit={canEdit}
-				canChangeStatus={canEdit || user.role === TenantRole.TEAM}
+				canChangeStatus={canChangeStatus}
 				users={users}
 			/>
 		</>

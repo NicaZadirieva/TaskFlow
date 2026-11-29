@@ -10,7 +10,12 @@ export default function TaskHeader(props: TaskHeaderProps) {
 	return (
 		<Card classNames={{ body: cn(styles.card, styles['task-header']) }}>
 			<div className={styles['task-header__top']}>
-				<StatusTag status={props.status} />
+				<StatusTag
+					status={props.status}
+					onChange={props.onStatusChange}
+					disabled={props.statusDisabled}
+					loading={props.statusSaving}
+				/>
 				<div className={styles['task-header__id']}>id {props.id}</div>
 				<PriorityBadge priority={props.priority} />
 			</div>
