@@ -285,6 +285,47 @@ def test_deadline_warnings_boundaries_and_refresh(api):
     assert client.get("/v1/task/deadline-warnings").status_code == 403
 
 
+@pytest.mark.parametrize(("actor_id", "expected"), [(1, [1, 2, 3, 5, 6]), (2, [1, 2]), (4, [1]), (6, [4])])
+def test_planned_hours_warnings_scope_and_correction(api, actor_id, expected):
+    from datetime import UTC, datetime, timedelta
+
+    client, actor, engine = api
+    with Session(engine) as session:
+        for task in session.scalars(select(Task)):
+            task.due_date = datetime.now(UTC) + timedelta(hours=1)
+            task.estimated_hours = 10
+        session.commit()
+    actor["id"] = actor_id
+    response = client.get("/v1/task/deadline-warnings")
+    assert response.status_code == 200
+    data = response.json()
+    assert sorted(item["task_id"] for item in data) == expected
+    assert all(item["kind"] == "planned_hours" for item in data)
+    with Session(engine) as session:
+        for task in session.scalars(select(Task)):
+            task.estimated_hours = 0.5
+        session.commit()
+    assert client.get("/v1/task/deadline-warnings").json() == []
+
+
+def test_planned_hours_warnings_use_actual_hours_and_ignore_done(api):
+    from datetime import UTC, datetime, timedelta
+
+    client, _, engine = api
+    with Session(engine) as session:
+        task = session.get(Task, 1)
+        task.due_date = datetime.now(UTC) + timedelta(minutes=30)
+        task.estimated_hours = 3
+        session.commit()
+    data = client.get("/v1/task/deadline-warnings").json()
+    assert len(data) == 1
+    assert float(data[0]["remaining_hours"]) == 1
+    with Session(engine) as session:
+        session.get(Task, 1).status = Status.DONE
+        session.commit()
+    assert client.get("/v1/task/deadline-warnings").json() == []
+
+
 @pytest.fixture
 def api():
     engine = create_engine(

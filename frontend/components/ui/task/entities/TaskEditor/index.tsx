@@ -152,6 +152,7 @@ export default function TaskEditor({
 					setSaving(true);
 					try {
 						setVersion(await updateTaskStatus(task.id, version, status));
+						void queryClient.invalidateQueries({ queryKey: ['deadline-warnings'] });
 						updateTask({ status });
 						message.success('Статус задачи изменён');
 						router.refresh();

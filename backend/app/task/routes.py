@@ -32,7 +32,7 @@ router = APIRouter(prefix="/v1/task", tags=["Tasks"])
 
 @router.get("/deadline-warnings", response_model=list[TaskDeadlineWarning])
 async def get_deadline_warnings(user: ActiveUserDeps, service: TaskServiceDeps):
-    """List accessible tasks whose deadlines exceed their project's deadline."""
+    """List accessible tasks with project deadline or remaining-effort conflicts."""
     return await service.get_deadline_warnings(user)
 
 

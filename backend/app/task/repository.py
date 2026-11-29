@@ -43,6 +43,32 @@ class TaskRepository:
         )
         return (await self.db_session.execute(stmt)).mappings().all()
 
+    async def get_planned_hours_candidates(self, user: User):
+        """Load visible unfinished tasks with a deadline and a positive manager estimate."""
+        actual_hours = (
+            select(func.coalesce(func.sum(Executor.hours), 0))
+            .where(Executor.task_id == Task.id, Executor.tenant_id == user.tenant_id)
+            .correlate(Task)
+            .scalar_subquery()
+        )
+        stmt = (
+            select(
+                Task.id.label("task_id"),
+                Task.title,
+                Task.due_date,
+                Task.estimated_hours,
+                actual_hours.label("actual_hours"),
+            )
+            .where(
+                task_scope(user),
+                Task.status != Status.DONE,
+                Task.due_date.is_not(None),
+                Task.estimated_hours > 0,
+            )
+            .order_by(Task.due_date, Task.id)
+        )
+        return (await self.db_session.execute(stmt)).mappings().all()
+
     async def get_statistics(
         self, user: User, now: datetime, project_id: int | None = None
     ):

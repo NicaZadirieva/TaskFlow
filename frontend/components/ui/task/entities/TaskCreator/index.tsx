@@ -91,6 +91,7 @@ export default function TaskCreator({
 		},
 
 		onSuccess: () => {
+			void queryClient.invalidateQueries({ queryKey: ['deadline-warnings'] });
 			queryClient.invalidateQueries({ queryKey: ['tasks'] });
 			queryClient.invalidateQueries({ queryKey: ['filter-tags'] });
 

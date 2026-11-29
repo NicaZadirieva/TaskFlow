@@ -25,8 +25,10 @@ vi.mock('@/components/ui/task/features/FitEstimate', () => ({ default: () => nul
 vi.mock('@/components/ui/assignees/features/DraftAssigneeDialogs', () => ({ default: () => null }));
 vi.mock('@/components/ui/assignees/features/TaskAssignees', () => ({ default: () => null }));
 
-it('removes the warning immediately after saving a corrected task deadline', async () => {
+it.each(['project_deadline', 'planned_hours'] as const)('removes the %s warning immediately after saving a corrected task deadline', async (kind) => {
 	const warning = {
+		kind, planned_hours: '10', remaining_hours: '8', available_hours: '2',
+		expected_finish: '2026-12-02T18:00:00Z',
 		task_id: 1, title: 'Поздняя задача', due_date: '2026-12-02T12:00:00',
 		project_id: 7, project_name: 'Проект', project_deadline: '2026-12-01T12:00:00'
 	};

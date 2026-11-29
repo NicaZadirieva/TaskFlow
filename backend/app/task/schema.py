@@ -17,12 +17,17 @@ from app.task.models import Priority, Status
 
 
 class TaskDeadlineWarning(BaseModel):
+    kind: Literal["project_deadline", "planned_hours"] = "project_deadline"
     task_id: int
     title: str
     due_date: datetime
-    project_id: int
-    project_name: str
-    project_deadline: datetime
+    project_id: int | None = None
+    project_name: str | None = None
+    project_deadline: datetime | None = None
+    planned_hours: Decimal | None = None
+    remaining_hours: Decimal | None = None
+    available_hours: Decimal | None = None
+    expected_finish: datetime | None = None
 
 
 class UpdateTaskStatusRequest(BaseModel):
