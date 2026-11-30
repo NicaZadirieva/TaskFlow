@@ -13,6 +13,39 @@ class ProjectTaskOut(BaseModel):
     status: Status
 
 
+class ProjectClientIn(BaseModel):
+    user_id: int = Field(gt=0)
+    importance: Literal["primary", "secondary"]
+    job_title: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=150)] | None
+    ) = None
+    contact_topics: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None
+    ) = None
+    phone: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None
+    ) = None
+    contact_time: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=250)] | None
+    ) = None
+
+
+class ProjectClientOut(ProjectClientIn):
+    name: str
+
+
+class ProjectClientsRequest(BaseModel):
+    clients: list[ProjectClientIn] = Field(default_factory=list)
+
+    @field_validator("clients")
+    @classmethod
+    def unique_clients(cls, value: list[ProjectClientIn]) -> list[ProjectClientIn]:
+        """Reject assigning the same client more than once."""
+        if len({entry.user_id for entry in value}) != len(value):
+            raise ValueError("Each client must be unique")
+        return value
+
+
 class ProjectOut(BaseModel):
     id: int
     name: str
@@ -21,10 +54,11 @@ class ProjectOut(BaseModel):
     deadline: datetime | None
     tasks: list[ProjectTaskOut]
     progress: int
+    clients: list[ProjectClientOut] = Field(default_factory=list)
     preliminary_estimate: Decimal
 
 
-class CreateProjectRequest(BaseModel):
+class CreateProjectRequest(ProjectClientsRequest):
     name: str = Field(min_length=1, max_length=100)
     description: str | None = None
     budget_hours: Decimal | None = Field(

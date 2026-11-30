@@ -1,10 +1,10 @@
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, or_, select
 
 from app.executor.models import Executor
-from app.project.models import Project, ProjectRate
+from app.project.models import Project, ProjectClient, ProjectRate
 from app.shared.db import DbSessionDeps
 from app.task.access import active_assignment, task_scope
 from app.task.models import Status, Task
@@ -74,7 +74,10 @@ class ProjectRepository:
             for assignment in assignments:
                 if (assignment.user_id, assignment.role_in_task) in changed_keys:
                     assignment.hourly_rate = await self.get_hourly_rate(
-                        tenant_id, project_id, assignment.user_id, assignment.role_in_task
+                        tenant_id,
+                        project_id,
+                        assignment.user_id,
+                        assignment.role_in_task,
                     )
         await self.db_session.commit()
 
@@ -150,7 +153,15 @@ class ProjectRepository:
         if project_id is not None:
             stmt = stmt.where(Project.id == project_id)
         if user.role == TenantRole.CLIENT:
-            stmt = stmt.where(Project.client_id == user.id)
+            stmt = stmt.where(
+                or_(
+                    Project.client_id == user.id,
+                    exists().where(
+                        ProjectClient.project_id == Project.id,
+                        ProjectClient.user_id == user.id,
+                    ),
+                )
+            )
         elif user.role == TenantRole.TEAM:
             stmt = stmt.where(
                 exists().where(
