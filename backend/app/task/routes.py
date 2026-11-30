@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from app.github_label.schema import GithubLabelOut
+from app.overtime.schema import ProjectOvertimeWarning
 from app.shared.settings import settings
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.task.schema import (
@@ -28,6 +29,12 @@ from app.task.schema import (
 from app.task.service import TaskServiceDeps
 
 router = APIRouter(prefix="/v1/task", tags=["Tasks"])
+
+
+@router.get("/overtime-warnings", response_model=list[ProjectOvertimeWarning])
+async def get_overtime_warnings(user: ActiveUserDeps, service: TaskServiceDeps):
+    """Return project-level overtime totals above zero for internal users only."""
+    return await service.get_overtime_warnings(user)
 
 
 @router.get("/deadline-warnings", response_model=list[TaskDeadlineWarning])

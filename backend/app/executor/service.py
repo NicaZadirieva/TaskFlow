@@ -14,6 +14,7 @@ from app.executor.schema import (
     RemoveUserFromTaskRequest,
 )
 from app.overtime.schema import AssignmentScheduleRequest
+from app.overtime.service import mark_overtime_estimates
 from app.project.repository import ProjectRepositoryDeps
 from app.task.models import TaskActivity
 from app.user.models import TenantRole, User
@@ -108,6 +109,8 @@ class ExecutorService:
                 raise HTTPException(404, "Hours entry not found")
             if entry.details.get("user_id") != user.id:
                 raise HTTPException(403, "Cannot correct another assignee's hours")
+            if entry.details.get("local_started_at"):
+                await repo.lock_work_tasks(user.tenant_id, user.id)
             assignment = await repo.get_by_task_and_user(
                 task_id, user.id, user.tenant_id, for_update=True
             )
@@ -151,6 +154,9 @@ class ExecutorService:
                     },
                 )
             )
+            if entry.details.get("local_started_at"):
+                await session.flush()
+                await mark_overtime_estimates(repo, user.id, user.tenant_id, user.id)
             await repo.save(assignment)
         except Exception:
             await session.rollback()

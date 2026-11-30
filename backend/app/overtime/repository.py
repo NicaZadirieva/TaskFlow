@@ -2,16 +2,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.executor.models import Executor
-from app.overtime.service import summarize_overtime
+from app.overtime.service import project_overtime_warnings, summarize_overtime
 from app.task.access import task_scope
 from app.task.models import Task, TaskActivity
 from app.user.models import TenantRole, User
 
 
-async def get_overtime_statistics(session, user: User, project_id: int | None):
-    """Return internal analytics scoped to visible current assignments and their tenant."""
-    if user.role == TenantRole.CLIENT:
-        return None
+def _assignments_query(user: User, project_id: int | None = None):
     query = (
         select(Executor)
         .join(Task, Task.id == Executor.task_id)
@@ -29,11 +26,13 @@ async def get_overtime_statistics(session, user: User, project_id: int | None):
     )
     if project_id is not None:
         query = query.where(Task.project_id == project_id)
-    assignments = list(await session.scalars(query))
-    if not assignments:
-        return summarize_overtime([], [])
+    return query
+
+
+async def _entries_for_assignments(session, user: User, assignments: list):
     user_ids = {assignment.user_id for assignment in assignments}
-    # Daily totals must include the same specialist's other tasks and projects.
+    if not user_ids:
+        return []
     events = await session.scalars(
         select(TaskActivity)
         .where(
@@ -43,9 +42,26 @@ async def get_overtime_statistics(session, user: User, project_id: int | None):
         )
         .order_by(TaskActivity.id)
     )
-    entries = [
-        {**event.details, "id": event.id}
-        for event in events
-        if event.details.get("user_id") in user_ids
-    ]
+    return [{**event.details, "id": event.id} for event in events]
+
+
+async def get_project_overtime_warnings(session, user: User):
+    """Load only visible internal assignments; clients receive no overtime warnings."""
+    if user.role == TenantRole.CLIENT:
+        return []
+    query = _assignments_query(user).options(
+        selectinload(Executor.task).selectinload(Task.project)
+    )
+    assignments = list(await session.scalars(query))
+    entries = await _entries_for_assignments(session, user, assignments)
+    return project_overtime_warnings(assignments, entries)
+
+
+async def get_overtime_statistics(session, user: User, project_id: int | None):
+    """Return internal analytics scoped to visible current assignments and their tenant."""
+    if user.role == TenantRole.CLIENT:
+        return None
+    assignments = list(await session.scalars(_assignments_query(user, project_id)))
+    # Daily totals include the same specialist's other tasks and projects.
+    entries = await _entries_for_assignments(session, user, assignments)
     return summarize_overtime(assignments, entries)

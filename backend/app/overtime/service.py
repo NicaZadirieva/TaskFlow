@@ -2,7 +2,12 @@ from collections import defaultdict
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
-from app.overtime.schema import OvertimeMember, OvertimeStatistics, WorkSchedule
+from app.overtime.schema import (
+    OvertimeMember,
+    OvertimeStatistics,
+    ProjectOvertimeWarning,
+    WorkSchedule,
+)
 
 
 def calculate_overtime(entries: list[dict]) -> dict[int, tuple[Decimal, Decimal]]:
@@ -76,8 +81,10 @@ def summarize_overtime(assignments: list, entries: list[dict]) -> OvertimeStatis
         member.cost += cost
         if hours > 0:
             member.assignments += 1
+            member.task_ids.append(assignment.task_id)
             count += 1
     for member in members.values():
+        member.task_ids = sorted(set(member.task_ids))
         member.hours = member.hours.quantize(Decimal("0.01"))
         member.cost = member.cost.quantize(Decimal("0.01"))
     return OvertimeStatistics(
@@ -90,3 +97,47 @@ def summarize_overtime(assignments: list, entries: list[dict]) -> OvertimeStatis
         if members
         else Decimal(0),
     )
+
+
+async def mark_overtime_estimates(
+    repo, user_id: int, tenant_id: int, actor_id: int
+) -> None:
+    """Mark affected current tasks, including later entries displaced by a backdated correction."""
+    entries = await repo.get_work_entries(tenant_id, user_id)
+    totals = calculate_overtime(entries)
+    for assignment in await repo.get_work_assignments(tenant_id, user_id):
+        hours, _ = totals.get(assignment.id, (Decimal(0), Decimal(0)))
+        if hours > 0:
+            await repo.record_overtime_estimation(
+                assignment.task_id, tenant_id, actor_id, user_id, hours
+            )
+
+
+def project_overtime_warnings(
+    assignments: list, entries: list[dict]
+) -> list[ProjectOvertimeWarning]:
+    """Aggregate visible current assignments into one live warning per project above zero hours."""
+    totals = calculate_overtime(entries)
+    warnings = {}
+    for assignment in assignments:
+        project = assignment.task.project
+        hours, cost = totals.get(assignment.id, (Decimal(0), Decimal(0)))
+        if project is None or hours <= 0:
+            continue
+        warning = warnings.setdefault(
+            project.id,
+            ProjectOvertimeWarning(
+                project_id=project.id,
+                project_name=project.name,
+                hours=Decimal(0),
+                cost=Decimal(0),
+            ),
+        )
+        warning.hours += hours
+        warning.cost += cost
+        warning.task_ids.append(assignment.task_id)
+    for warning in warnings.values():
+        warning.hours = warning.hours.quantize(Decimal("0.01"))
+        warning.cost = warning.cost.quantize(Decimal("0.01"))
+        warning.task_ids = sorted(set(warning.task_ids))
+    return sorted(warnings.values(), key=lambda warning: warning.project_id)

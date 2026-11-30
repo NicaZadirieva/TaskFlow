@@ -9,7 +9,10 @@ from sqlalchemy.types import Numeric
 
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
-from app.overtime.repository import get_overtime_statistics
+from app.overtime.repository import (
+    get_overtime_statistics,
+    get_project_overtime_warnings,
+)
 from app.project.models import Project
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
@@ -19,6 +22,10 @@ from app.user.models import TenantRole, User
 
 
 class TaskRepository:
+    async def get_overtime_warnings(self, user: User):
+        """Load project overtime warnings within the caller's tenant and visible tasks."""
+        return await get_project_overtime_warnings(self.db_session, user)
+
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
 

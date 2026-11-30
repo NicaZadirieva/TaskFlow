@@ -14,7 +14,11 @@ const actions: Record<string, string> = {
 /** Format a persisted activity event for display. */
 export default function eventText(event: Activity): string {
 	if (event.kind === 'planned_hours_review') {
-		const decisions: Record<string, string> = { pending: 'Оспорены плановые часы', accepted: 'Часы приняты', meeting: 'Нужна совместная встреча' };
+		const decisions: Record<string, string> = {
+			pending: 'Оспорены плановые часы',
+			accepted: 'Часы приняты',
+			meeting: 'Нужна совместная встреча'
+		};
 		return `${decisions[String(event.details.status)] ?? 'Согласование часов'}: ${event.details.base} → ${event.details.hours} ч · Исполнитель #${event.details.user_id} — ${event.details.reason}`;
 	}
 	if (event.kind === 'hours_added') {
@@ -24,7 +28,7 @@ export default function eventText(event: Activity): string {
 		return `Исправлены часы: ${event.details.from} → ${event.details.to}`;
 	}
 	if (event.kind === 'estimation_failed') {
-		return 'Отмечена неудачная оценка';
+		return `Отмечена неудачная оценка${event.details.reason ? ` — ${event.details.reason}` : ''}`;
 	}
 	if (event.kind === 'comment') {
 		return event.details.text ?? '';

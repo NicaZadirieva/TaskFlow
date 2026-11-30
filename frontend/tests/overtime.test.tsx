@@ -112,7 +112,16 @@ it('shows each member cost and the unbounded assignments-per-member indicator', 
 						name: 'Анна',
 						hours: '4.00',
 						cost: '6000.00',
-						assignments: 3
+						assignments: 3,
+						task_ids: [11, 22, 33]
+					},
+					{
+						user_id: 2,
+						name: 'Борис',
+						hours: '1.00',
+						cost: '1500.50',
+						assignments: 0,
+						task_ids: []
 					}
 				]
 			}}
@@ -122,5 +131,20 @@ it('shows each member cost and the unbounded assignments-per-member indicator', 
 		screen.getByText('6 назначений с переработкой / 3 текущих исполнителей.')
 	).toBeVisible();
 	expect(screen.getByText('Анна')).toBeVisible();
+	expect(screen.getByRole('link', { name: 'Анна' })).toHaveAttribute(
+		'href',
+		'/tasks?view=list&ids=11,22,33'
+	);
 	expect(screen.getByText('6000.00')).toBeVisible();
+	expect(screen.getByText('Общая стоимость переработок')).toBeVisible();
+	expect(screen.getByRole('link', { name: 'Борис' })).toHaveAttribute(
+		'href',
+		'/tasks?view=list&ids=0'
+	);
+	expect(screen.getByText('7 500')).toBeVisible();
+	const table = screen.getByRole('table');
+	const total = screen.getByText('Общая стоимость переработок');
+	expect(
+		table.compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
 });

@@ -364,10 +364,20 @@ def test_overtime_local_schedule_cost_access_and_current_participants(api):
     member = next(item for item in result["members"] if item["user_id"] == 4)
     assert float(member["hours"]) == 2
     assert float(member["cost"]) == 3000
+    assert member["task_ids"] == [1]
+    assert client.get("/v1/task/1").json()["estimation_failed"] is True
+    warnings = client.get("/v1/task/overtime-warnings").json()
+    assert len(warnings) == 1
+    assert warnings[0]["task_ids"] == [1]
+    assert float(warnings[0]["cost"]) == 3000
+    events = client.get("/v1/task/1/activity").json()
+    assert any(event["kind"] == "estimation_failed" and event["details"].get("reason") == "Переработка" for event in events)
     actor["id"] = 2
+    assert client.get("/v1/task/overtime-warnings").json() == []
     assert client.get("/v1/task/statistics?project_id=1").json()["overtime"] is None
     assert client.put("/v1/executor/work-schedule", json={"task_id": 1, "user_id": 4}).status_code == 403
     actor["id"] = 6
+    assert client.get("/v1/task/overtime-warnings").json() == []
     assert client.put("/v1/executor/work-schedule", json={"task_id": 1, "user_id": 4}).status_code == 404
     assert client.get("/v1/task/statistics?project_id=1").json()["overtime"]["participants"] == 0
     actor["id"] = 1

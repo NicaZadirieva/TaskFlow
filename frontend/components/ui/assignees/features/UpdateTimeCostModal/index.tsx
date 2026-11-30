@@ -84,6 +84,7 @@ export default function UpdateTimeCostModal({
 			});
 			void queryClient.invalidateQueries({ queryKey: ['tasks'] });
 			void queryClient.invalidateQueries({ queryKey: ['deadline-warnings'] });
+			void queryClient.invalidateQueries({ queryKey: ['overtime-warnings'] });
 			void queryClient.invalidateQueries({ queryKey: ['task', taskId] });
 			message.success(`Добавлено: ${hours} ч ${minutes} мин`);
 			onClose();

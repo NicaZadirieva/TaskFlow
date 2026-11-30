@@ -34,6 +34,7 @@ class OvertimeMember(BaseModel):
     hours: Decimal
     cost: Decimal
     assignments: int
+    task_ids: list[int] = Field(default_factory=list)
 
 
 class OvertimeStatistics(BaseModel):
@@ -41,3 +42,11 @@ class OvertimeStatistics(BaseModel):
     assignments: int = 0
     participants: int = 0
     indicator: Decimal = Decimal(0)
+
+
+class ProjectOvertimeWarning(BaseModel):
+    project_id: int
+    project_name: str
+    hours: Decimal
+    cost: Decimal
+    task_ids: list[int] = Field(default_factory=list)

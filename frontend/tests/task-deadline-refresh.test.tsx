@@ -10,6 +10,7 @@ import type { Task } from '@/entities/task.interface';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/api/requests/task/get_deadline_warnings/client/req');
+vi.mock('@/api/requests/task/get_overtime_warnings/client/req', () => ({ default: async () => [] }));
 vi.mock('@/api/requests/executor/planned_hours/notifications/client/req', () => ({ default: async () => [] }));
 vi.mock('@/api/requests/task/update_task/client/req');
 vi.mock('@/components/ui/task/features/EditTaskForm', () => ({
