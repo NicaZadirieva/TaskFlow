@@ -66,7 +66,6 @@ export default async function ProjectTasksPage({
 							</p>
 						</div>
 						<ProjectClientsEditor project={project} options={clientOptions} />
-						<ProjectClientsEditor project={project} options={clientOptions} />
 						<ProjectBudgetEditor project={project} />
 						<ProjectRatesEditor projectId={project.id} />
 						<ProjectQualificationEditor projectId={project.id} />
