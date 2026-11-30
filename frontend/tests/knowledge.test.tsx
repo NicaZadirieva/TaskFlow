@@ -8,10 +8,13 @@ import KnowledgeSettings from '@/components/ui/knowledge/features/KnowledgeSetti
 import KnowledgeNotification from '@/components/ui/task/features/KnowledgeNotification';
 import ProjectTaskList from '@/components/ui/project/entities/ProjectTaskList';
 import markKnowledgeViewed from '@/api/requests/knowledge/mark_viewed/client/req';
-import { knowledgePreview } from '@/utils/knowledgePreview';
+import { knowledgePreview, awaitsKnowledgeResolution } from '@/utils/knowledgePreview';
 import updateKnowledge from '@/api/requests/knowledge/update_knowledge/client/req';
 import readKnowledgeEvent from '@/api/requests/knowledge/read_event/client/req';
 import KnowledgeEventNotification from '@/components/ui/task/features/KnowledgeEventNotification';
+import getOwnKnowledgeTasks from '@/api/requests/knowledge/get_own_tasks/client/req';
+import saveOwnKnowledgeTasks from '@/api/requests/knowledge/save_own_tasks/client/req';
+import KnowledgeTaskLinks from '@/components/ui/knowledge/features/KnowledgeTaskLinks';
 import getKnowledge from '@/api/requests/knowledge/get_knowledge/client/req';
 import getTaskKnowledge from '@/api/requests/knowledge/get_task_knowledge/client/req';
 import saveTaskKnowledge from '@/api/requests/knowledge/save_task_knowledge/client/req';
@@ -24,6 +27,8 @@ import type { Knowledge } from '@/api/types/knowledge.types';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/api/requests/knowledge/get_knowledge/client/req');
+vi.mock('@/api/requests/knowledge/get_own_tasks/client/req', () => ({ default: vi.fn(async () => []) }));
+vi.mock('@/api/requests/knowledge/save_own_tasks/client/req');
 vi.mock('@/api/requests/knowledge/update_knowledge/client/req');
 vi.mock('@/api/requests/knowledge/read_event/client/req');
 vi.mock('@/api/requests/knowledge/mark_viewed/client/req', () => ({ default: vi.fn(async () => undefined) }));
@@ -81,6 +86,37 @@ describe('project knowledge', () => {
 		expect(screen.getByRole('link', { name: 'Оплата' })).toHaveAttribute('href', '/projects/7/knowledge#knowledge-1');
 		await userEvent.click(screen.getByRole('button', { name: 'Прочитано' }));
 		await waitFor(() => expect(readKnowledgeEvent).toHaveBeenCalledWith(5, expect.anything()));
+	});
+
+	it('shows summary as a form above questions and keeps non-author content read-only', async () => {
+		vi.mocked(getKnowledge).mockResolvedValue([entry]);
+		renderQuery(<ProjectKnowledge projectId={7} userId={5} role={TenantRole.TEAM} />);
+		await userEvent.click(await screen.findByRole('button', { name: 'Раскрыть' }));
+		expect(screen.getByLabelText('Общее саммари знания')).toHaveValue('Правила оплаты');
+		expect(screen.getByLabelText('Общее саммари знания')).toBeDisabled();
+		expect(screen.getByText('Вопросы и ответы')).toBeVisible();
+		expect(screen.queryByRole('button', { name: 'Сохранить знание' })).not.toBeInTheDocument();
+	});
+	it('links the executor own tasks from the knowledge entry', async () => {
+		vi.mocked(getOwnKnowledgeTasks).mockResolvedValue([{ id: 2, title: 'Моя задача', linked: true }]);
+		vi.mocked(saveOwnKnowledgeTasks).mockResolvedValue(undefined);
+		renderQuery(<KnowledgeTaskLinks projectId={7} knowledgeId={1} userId={4} />);
+		await userEvent.click(await screen.findByRole('button', { name: 'Сохранить связи с задачами' }));
+		await waitFor(() => expect(saveOwnKnowledgeTasks).toHaveBeenCalledWith(7, 1, [2]));
+	});
+
+	it('filters knowledge with answered but unresolved OWNER questions', async () => {
+		const ownerEntry = { ...entry, title: 'Вопрос OWNER', questions: [{ ...entry.questions[0], created_by: 1 }] };
+		const solvedEntry = { ...entry, id: 2, title: 'Решённое знание', questions: [{ ...entry.questions[0], resolved: true, accepted_answer_id: 8 }] };
+		vi.mocked(getKnowledge).mockResolvedValue([ownerEntry, solvedEntry]);
+		renderQuery(<ProjectKnowledge projectId={7} userId={1} role={TenantRole.OWNER} />);
+		expect(await screen.findByText('Решённое знание')).toBeVisible();
+		await userEvent.click(screen.getByRole('combobox', { name: 'Статус знания' }));
+		await userEvent.click(screen.getByText('Ожидает решения', { selector: '.ant-select-item-option-content' }));
+		await waitFor(() => expect(screen.queryByText('Решённое знание')).not.toBeInTheDocument());
+		expect(screen.getByText('Вопрос OWNER')).toBeVisible();
+		expect(awaitsKnowledgeResolution(ownerEntry)).toBe(true);
+		expect(awaitsKnowledgeResolution(solvedEntry)).toBe(false);
 	});
 	it('shows client attribution and lets the question author resolve with a reason', async () => {
 		vi.mocked(getKnowledge).mockResolvedValue([entry]);

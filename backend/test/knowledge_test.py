@@ -476,3 +476,59 @@ def test_noop_updates_and_revoked_access_do_not_expose_events(knowledge_api):
         client.post(f"/v1/knowledge/events/{events[0]['id']}/read").status_code == 404
     )
     assert client.put(endpoint, json=payload).status_code == 404
+
+
+def test_executor_links_own_tasks_from_knowledge(knowledge_api):
+    client, actor, _ = knowledge_api
+    actor["id"] = 4
+    create_question(client)
+    knowledge_id = client.get("/v1/project/1/knowledge").json()[0]["id"]
+    endpoint = f"/v1/project/1/knowledge/{knowledge_id}/tasks"
+    assert [item["id"] for item in client.get(endpoint).json()] == [1]
+    assert client.put(endpoint, json={"task_ids": [1]}).status_code == 204
+    assert client.get(endpoint).json()[0]["linked"] is True
+    assert client.get("/v1/task/1/knowledge").json()["knowledge_ids"] == [knowledge_id]
+    for task_ids in [[2], [3], [4], [999]]:
+        assert client.put(endpoint, json={"task_ids": task_ids}).status_code == 404
+    assert client.put(endpoint, json={"task_ids": [1, 1]}).status_code == 422
+    actor["id"] = 5
+    assert client.put(endpoint, json={"task_ids": [1]}).status_code == 204
+    actor["id"] = 4
+    assert client.put(endpoint, json={"task_ids": []}).status_code == 204
+    assert client.get("/v1/task/1/knowledge").json()["knowledge_ids"] == []
+    actor["id"] = 5
+    assert client.get("/v1/task/1/knowledge").json()["knowledge_ids"] == [knowledge_id]
+    actor["id"] = 2
+    assert client.put(endpoint, json={"task_ids": []}).status_code == 403
+    actor["id"] = 6
+    assert client.get(endpoint).status_code == 404
+
+
+def test_owner_question_answer_requires_explicit_resolution(knowledge_api):
+    client, actor, _ = knowledge_api
+    question_id = create_question(client)
+    knowledge_id = client.get("/v1/project/1/knowledge").json()[0]["id"]
+    actor["id"] = 4
+    assert (
+        client.put(
+            "/v1/task/1/knowledge", json={"knowledge_ids": [knowledge_id]}
+        ).status_code
+        == 204
+    )
+    answer = client.post(
+        f"/v1/project/1/knowledge/questions/{question_id}/answers",
+        json={"text": "Confirmed"},
+    )
+    assert answer.status_code == 201
+    question = client.get("/v1/project/1/knowledge").json()[0]["questions"][0]
+    assert question["created_by"] == 1 and question["resolved"] is False
+    assert client.get("/v1/task/1").json()["missing_knowledge_count"] == 1
+    actor["id"] = 1
+    assert (
+        client.post(
+            f"/v1/project/1/knowledge/questions/{question_id}/resolve",
+            json={"accepted_answer_id": answer.json()["id"]},
+        ).status_code
+        == 204
+    )
+    assert client.get("/v1/task/1").json()["missing_knowledge_count"] == 0

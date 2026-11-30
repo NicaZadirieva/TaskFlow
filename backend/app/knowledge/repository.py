@@ -150,6 +150,57 @@ class KnowledgeRepository:
             )
         )
 
+    async def own_project_tasks(self, user, project_id: int):
+        """Lock only tasks currently assigned to this executor in the same tenant/project."""
+        return list(
+            await self.session.scalars(
+                select(Task)
+                .where(
+                    Task.project_id == project_id,
+                    Task.tenant_id == user.tenant_id,
+                    active_assignment(user.id),
+                )
+                .order_by(Task.id)
+                .with_for_update()
+            )
+        )
+
+    async def own_knowledge_task_ids(self, user_id: int, knowledge_id: int):
+        """Read one executor's existing task links for this knowledge."""
+        return set(
+            await self.session.scalars(
+                select(TaskKnowledgeNeed.task_id).where(
+                    TaskKnowledgeNeed.user_id == user_id,
+                    TaskKnowledgeNeed.knowledge_id == knowledge_id,
+                )
+            )
+        )
+
+    async def replace_knowledge_tasks(
+        self,
+        user_id: int,
+        knowledge_id: int,
+        available_ids: set[int],
+        selected_ids: list[int],
+    ):
+        """Replace personal links for active tasks without changing other executors or other knowledge."""
+        await self.session.execute(
+            delete(TaskKnowledgeNeed).where(
+                TaskKnowledgeNeed.user_id == user_id,
+                TaskKnowledgeNeed.knowledge_id == knowledge_id,
+                TaskKnowledgeNeed.task_id.in_(available_ids),
+            )
+        )
+        self.session.add_all(
+            [
+                TaskKnowledgeNeed(
+                    user_id=user_id, knowledge_id=knowledge_id, task_id=task_id
+                )
+                for task_id in selected_ids
+            ]
+        )
+        await self.session.commit()
+
     async def replace_selection(
         self, task_id: int, user_id: int, knowledge_ids: list[int]
     ):

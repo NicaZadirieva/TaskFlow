@@ -164,6 +164,33 @@ class KnowledgeService:
             question=question,
         )
 
+    async def knowledge_tasks(self, user, project_id: int, knowledge_id: int):
+        """List the executor's active tasks with personal selection state for this knowledge."""
+        await self.authorize(user, project_id, internal=True)
+        if await self.repository.entry(project_id, knowledge_id) is None:
+            raise HTTPException(404, "Knowledge not found")
+        tasks = await self.repository.own_project_tasks(user, project_id)
+        selected = await self.repository.own_knowledge_task_ids(user.id, knowledge_id)
+        return [
+            {"id": task.id, "title": task.title, "linked": task.id in selected}
+            for task in tasks
+        ]
+
+    async def save_knowledge_tasks(
+        self, user, project_id: int, knowledge_id: int, task_ids: list[int]
+    ):
+        """Link knowledge only to the caller's active assignments in this project; reject all other IDs."""
+        await self.authorize(user, project_id, internal=True)
+        if await self.repository.entry(project_id, knowledge_id) is None:
+            raise HTTPException(404, "Knowledge not found")
+        tasks = await self.repository.own_project_tasks(user, project_id)
+        available_ids = {task.id for task in tasks}
+        if not set(task_ids).issubset(available_ids):
+            raise HTTPException(404, "Assigned task not found")
+        await self.repository.replace_knowledge_tasks(
+            user.id, knowledge_id, available_ids, task_ids
+        )
+
     async def _executor_task(self, user, task_id: int):
         if user.role == TenantRole.CLIENT:
             raise HTTPException(403, "Executor or owner access required")

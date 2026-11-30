@@ -20,6 +20,7 @@ export default function KnowledgeInfo({ knowledge, onClose }: { knowledge: Knowl
 				{preview.answer.is_client && <p><Tag>client</Tag>{preview.answer.client_name}{preview.answer.client_job_title && ` — ${preview.answer.client_job_title}`}</p>}
 				{preview.question.accepted_answer_id === preview.answer.id && <Tag color="green">Принятый ответ</Tag>}
 			</blockquote>}
+			{preview.answer && !preview.question.resolved && <Tag color="orange">Ожидает решения</Tag>}
 			{!preview.answer && <p>Ответа пока нет.</p>}
 			{preview.question.resolution_reason && <p>Решение: {preview.question.resolution_reason}</p>}
 		</section>}

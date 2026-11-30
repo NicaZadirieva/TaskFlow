@@ -7,6 +7,8 @@ from app.knowledge.schema import (
     KnowledgeIn,
     KnowledgeNotification,
     KnowledgeOut,
+    KnowledgeTaskOut,
+    KnowledgeTasksIn,
     QuestionIn,
     QuestionOut,
     ResolutionIn,
@@ -143,3 +145,26 @@ async def read_knowledge_event(
 ):
     """Acknowledge one event belonging to the authenticated recipient."""
     await service.read_event(user, event_id)
+
+
+@router.get("/{knowledge_id}/tasks", response_model=list[KnowledgeTaskOut])
+async def own_knowledge_tasks(
+    project_id: int,
+    knowledge_id: int,
+    service: KnowledgeServiceDeps,
+    user: ActiveUserDeps,
+):
+    """List only the caller's active project tasks for linking knowledge."""
+    return await service.knowledge_tasks(user, project_id, knowledge_id)
+
+
+@router.put("/{knowledge_id}/tasks", status_code=204)
+async def link_knowledge_tasks(
+    project_id: int,
+    knowledge_id: int,
+    dto: KnowledgeTasksIn,
+    service: KnowledgeServiceDeps,
+    user: ActiveUserDeps,
+):
+    """Replace this executor's task links without affecting others' selections."""
+    await service.save_knowledge_tasks(user, project_id, knowledge_id, dto.task_ids)

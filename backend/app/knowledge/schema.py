@@ -122,3 +122,20 @@ class KnowledgeEventOut(BaseModel):
     executor_name: str | None
     question_id: int | None
     created_at: datetime
+
+
+class KnowledgeTaskOut(BaseModel):
+    id: int
+    title: str
+    linked: bool
+
+
+class KnowledgeTasksIn(BaseModel):
+    task_ids: list[Annotated[int, Field(gt=0)]] = Field(max_length=200)
+
+    @model_validator(mode="after")
+    def unique_tasks(self):
+        """Reject repeated task IDs before replacing personal links."""
+        if len(set(self.task_ids)) != len(self.task_ids):
+            raise ValueError("Duplicate tasks")
+        return self

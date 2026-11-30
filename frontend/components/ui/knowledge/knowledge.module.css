@@ -1,5 +1,5 @@
 .base { display: grid; gap: 16px; margin-block: 24px; min-width: 0; }
-.entry { border: 1px solid #d9d9d9; border-radius: 8px; padding: 16px; min-width: 0; }
+.entry { background-color: #fff; border: 1px solid #d9d9d9; border-radius: 8px; padding: 16px; min-width: 0; }
 .summary { display: flex; align-items: flex-start; gap: 12px; }
 .summaryLink { display: block; flex: 1; min-width: 0; color: inherit; }
 .summaryLink h3 { margin: 0 0 6px; font-size: 16px; overflow-wrap: anywhere; }
@@ -28,3 +28,7 @@
 .formActions { composes: actions from '../task/features/EditTaskForm/index.module.css'; }
 .formDivider { composes: divider from '../task/features/EditTaskForm/index.module.css'; }
 .question > :global(.ant-card) + :global(.ant-card) { margin-top: 16px; }
+
+.formCard { background-color: #fff; }
+
+.fullForm > * { min-width: 0; }
