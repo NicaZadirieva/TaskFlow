@@ -5,6 +5,13 @@ import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server
 import { TenantRole } from '@/api/types/user.types';
 import RequestError from '@/api/utils/error';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+
+/** Ends the browser session and redirects to the login page. */
+export async function logoutAction() {
+	(await cookies()).delete('jwt');
+	redirect('/login');
+}
 
 /** Starts a session and returns the landing page for the authenticated role, or a login error. */
 export async function loginAction(email: string, password: string) {

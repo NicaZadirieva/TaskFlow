@@ -5,6 +5,7 @@ export async function getCurrentUserMock(): Promise<GetCurrentUserResponse> {
 	return {
 		user_id: 0,
 		tenant_id: 0,
+		tenant_slug: 'demo',
 		role: 'OWNER' as TenantRole
 	};
 }

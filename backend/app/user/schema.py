@@ -60,6 +60,7 @@ class GetCurrentUserResponse(BaseModel):
     user_id: int
     role: TenantRole
     tenant_id: int
+    tenant_slug: str
 
 
 class UpdateUserRequest(BaseModel):
