@@ -4,6 +4,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.tenant.repository import get_tenant_repository
 from app.user.current_user import get_current_user
 from app.user.routes import router
 from app.user.schema import (
@@ -38,6 +39,33 @@ def client(mock_service, mock_current_user):
     app.dependency_overrides[get_user_service] = lambda: mock_service
     app.dependency_overrides[get_current_user] = lambda: mock_current_user
     return TestClient(app)
+
+
+@pytest.mark.parametrize("role", list(TenantRole))
+def test_current_user_returns_authenticated_tenant_slug(client, mock_current_user, role):
+    mock_current_user.role = role
+    tenant_repo = AsyncMock()
+    tenant_repo.get_by_id.return_value = MagicMock(slug="acme")
+    client.app.dependency_overrides[get_tenant_repository] = lambda: tenant_repo
+
+    response = client.get("/v1/user/current")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "user_id": 100,
+        "tenant_id": 1,
+        "role": role.value,
+        "tenant_slug": "acme",
+    }
+    tenant_repo.get_by_id.assert_awaited_once_with(1)
+
+
+def test_current_user_rejects_missing_tenant(client):
+    tenant_repo = AsyncMock()
+    tenant_repo.get_by_id.return_value = None
+    client.app.dependency_overrides[get_tenant_repository] = lambda: tenant_repo
+
+    assert client.get("/v1/user/current").status_code == 403
 
 
 # ---------- Тесты схем ----------

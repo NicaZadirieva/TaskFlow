@@ -34,7 +34,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
 					key={`${currentUser.tenant_id}:${currentUser.user_id}:${currentUser.role}`}
 				>
 					<AntdRegistry>
-						<SideMenu role={currentUser.role}>{children}</SideMenu>
+						<SideMenu role={currentUser.role} tenantSlug={currentUser.tenant_slug}>{children}</SideMenu>
 					</AntdRegistry>
 				</Providers>
 			</body>

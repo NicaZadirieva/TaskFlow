@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
+from app.tenant.repository import TenantRepoDeps
 from app.user.current_user import CurrentUserDeps
 from app.user.schema import (
     ChangePasswordRequest,
@@ -67,11 +68,16 @@ async def get_users(current_user: CurrentUserDeps, service: UserServiceDeps):
 
 
 @router.get("/current", response_model=GetCurrentUserResponse, status_code=200)
-async def get_current_user(current_user: CurrentUserDeps, service: UserServiceDeps):
+async def get_current_user(current_user: CurrentUserDeps, tenant_repo: TenantRepoDeps):
+    """Return the authenticated user's identity and tenant slug; reject missing tenants."""
+    tenant = await tenant_repo.get_by_id(current_user.tenant_id)
+    if tenant is None:
+        raise HTTPException(403, "Tenant not exists")
     return GetCurrentUserResponse(
         user_id=current_user.id,
         role=TenantRole[current_user.role.value],
         tenant_id=current_user.tenant_id,
+        tenant_slug=tenant.slug,
     )
 
 

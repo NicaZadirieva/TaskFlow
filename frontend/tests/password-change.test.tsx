@@ -18,6 +18,7 @@ it.each([TenantRole.CLIENT, TenantRole.TEAM])(
 		vi.mocked(getCurrentUserServerReq).mockResolvedValue({
 			user_id: 1,
 			tenant_id: 1,
+			tenant_slug: 'acme',
 			role
 		});
 		render(await ChangePasswordPage());
@@ -32,6 +33,7 @@ it.each([true, false])(
 		vi.mocked(getCurrentUserServerReq).mockResolvedValue({
 			user_id: 1,
 			tenant_id: 1,
+			tenant_slug: 'acme',
 			role: TenantRole.OWNER
 		});
 		vi.mocked(getServerUsersReq).mockResolvedValue({

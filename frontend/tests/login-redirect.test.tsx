@@ -1,21 +1,33 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { logInReq } from '@/api/requests';
 import getCurrentUserServerReq from '@/api/requests/user/get_current_user/server/get_current_user.req';
 import { TenantRole } from '@/api/types/user.types';
 import RequestError from '@/api/utils/error';
-import { loginAction } from '@/app/login/api/actions';
+import { loginAction, logoutAction } from '@/app/login/api/actions';
 import { parseFilters } from '@/lib/taskFiltersUrl';
 
 vi.mock('next/headers');
+vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('@/api/requests', () => ({ logInReq: vi.fn() }));
 vi.mock('@/api/requests/user/get_current_user/server/get_current_user.req');
 
 const setCookie = vi.fn();
+const deleteCookie = vi.fn();
 
 beforeEach(() => {
-	vi.mocked(cookies).mockResolvedValue({ set: setCookie } as unknown as Awaited<ReturnType<typeof cookies>>);
+	vi.mocked(cookies).mockResolvedValue({ set: setCookie, delete: deleteCookie } as unknown as Awaited<ReturnType<typeof cookies>>);
 	vi.mocked(logInReq).mockResolvedValue('session-token');
+});
+
+it('deletes the session before redirecting to login on logout', async () => {
+	vi.mocked(redirect).mockImplementation(() => {
+		expect(deleteCookie).toHaveBeenCalledWith('jwt');
+		throw new Error('redirect');
+	});
+	await expect(logoutAction()).rejects.toThrow('redirect');
+	expect(redirect).toHaveBeenCalledWith('/login');
 });
 
 it.each([
@@ -25,7 +37,7 @@ it.each([
 ])('returns the landing page for %s after establishing the session', async (role, redirectTo) => {
 	vi.mocked(getCurrentUserServerReq).mockImplementation(async () => {
 		expect(setCookie).toHaveBeenCalledWith(expect.objectContaining({ name: 'jwt', value: 'session-token', httpOnly: true }));
-		return { role, user_id: 42, tenant_id: 7 };
+		return { role, user_id: 42, tenant_id: 7, tenant_slug: 'acme' };
 	});
 	const result = await loginAction('user@example.com', 'password');
 	expect(result).toEqual({ success: true, redirectTo });

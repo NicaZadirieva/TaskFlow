@@ -92,7 +92,7 @@ function renderBoard(items: TaskOut[], role = TenantRole.CLIENT, list = false) {
 			<ConfigProvider virtual={false}>
 				<StatusTaskFilter role={role} />
 				<TasksView
-					currentUser={{ user_id: 1, tenant_id: 1, role }}
+					currentUser={{ user_id: 1, tenant_id: 1, tenant_slug: 'acme', role }}
 					initialTasks={items.map(fromTaskOut)}
 					initialUsers={[specialist]}
 					search=""

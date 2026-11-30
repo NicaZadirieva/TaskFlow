@@ -14,6 +14,7 @@ it('explains creation restrictions before loading form data for a CLIENT', async
 	vi.mocked(getCurrentUserServerReq).mockResolvedValue({
 		user_id: 1,
 		tenant_id: 1,
+		tenant_slug: 'acme',
 		role: TenantRole.CLIENT
 	});
 	render(await AddTaskPage());

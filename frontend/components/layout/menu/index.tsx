@@ -1,5 +1,6 @@
 'use client';
 import { TenantRole } from '@/api/types/user.types';
+import { logoutAction } from '@/app/login/api/actions';
 import './responsive.css';
 import styles from './index.module.css';
 import cn from 'classnames';
@@ -20,10 +21,12 @@ const MOBILE_BREAKPOINT = 576; // совпадает с sm в antd
 
 export default function SideMenu({
 	children,
-	role
+	role,
+	tenantSlug
 }: {
 	children: React.ReactNode;
 	role: TenantRole;
+	tenantSlug: string;
 }) {
 	const pathname = usePathname();
 	const [mobileOpen, setMobileOpen] = useState(false);
@@ -98,16 +101,19 @@ export default function SideMenu({
 					<Text type="secondary" className={styles.companyLabel}>
 						Компания
 					</Text>
-					<div className={styles.companyName}>Моя компания</div>
-					<Button
-						type="primary"
-						size="small"
-						block
-						icon={<LogoutOutlined />}
-						className={styles.logoutButton}
-					>
-						Выход
-					</Button>
+					<div className={styles.companyName}>{tenantSlug}</div>
+					<form action={logoutAction}>
+						<Button
+							htmlType="submit"
+							type="primary"
+							size="small"
+							block
+							icon={<LogoutOutlined />}
+							className={styles.logoutButton}
+						>
+							Выход
+						</Button>
+					</form>
 				</div>
 			</div>
 		</div>
