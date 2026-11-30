@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -105,3 +105,20 @@ class KnowledgeNotification(BaseModel):
     executor_id: int
     executor_name: str
     knowledge: list[KnowledgeReference]
+
+
+class KnowledgeEventOut(BaseModel):
+    id: int
+    project_id: int
+    knowledge_id: int
+    knowledge_title: str
+    kind: Literal[
+        "knowledge_created",
+        "knowledge_updated",
+        "question_created",
+        "question_resolved",
+    ]
+    actor_name: str
+    executor_name: str | None
+    question_id: int | None
+    created_at: datetime

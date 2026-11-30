@@ -369,3 +369,110 @@ def test_linked_tasks_exclude_tasks_the_executor_cannot_access(knowledge_api):
         "name": "User 1",
         "role": "OWNER",
     }
+
+
+def test_durable_knowledge_events_and_executor_updates(knowledge_api):
+    client, actor, _ = knowledge_api
+    actor["id"] = 4
+    question_id = create_question(client)
+    entry_id = client.get("/v1/project/1/knowledge").json()[0]["id"]
+    assert (
+        client.put(
+            "/v1/task/1/knowledge", json={"knowledge_ids": [entry_id]}
+        ).status_code
+        == 204
+    )
+    assert client.post(f"/v1/project/1/knowledge/{entry_id}/view").status_code == 204
+    actor["id"] = 1
+    events = client.get("/v1/knowledge/events").json()
+    assert {item["kind"] for item in events} == {
+        "knowledge_created",
+        "question_created",
+    }
+    assert all(item["actor_name"] == "User 4" for item in events)
+    assert (
+        client.post(f"/v1/knowledge/events/{events[0]['id']}/read").status_code == 204
+    )
+    assert len(client.get("/v1/knowledge/events").json()) == 1
+    assert (
+        client.put(
+            f"/v1/project/1/knowledge/{entry_id}",
+            json={"title": "Updated", "description": "Clarified"},
+        ).status_code
+        == 204
+    )
+    actor["id"] = 4
+    assert client.get("/v1/project/1/knowledge").json()[0]["viewed"] is False
+    events = client.get("/v1/knowledge/events").json()
+    assert len(events) == 1 and events[0]["kind"] == "knowledge_updated"
+    actor["id"] = 5
+    assert client.get("/v1/knowledge/events").json() == []
+    assert (
+        client.post(f"/v1/knowledge/events/{events[0]['id']}/read").status_code == 404
+    )
+    assert (
+        client.put(
+            f"/v1/project/1/knowledge/{entry_id}",
+            json={"title": "Hijack", "description": "No"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.put(
+            "/v1/task/1/knowledge", json={"knowledge_ids": [entry_id]}
+        ).status_code
+        == 204
+    )
+    actor["id"] = 1
+    assert (
+        client.post(
+            f"/v1/project/1/knowledge/questions/{question_id}/resolve",
+            json={"reason": "Explained"},
+        ).status_code
+        == 204
+    )
+    events = client.get("/v1/knowledge/events").json()
+    resolved = next(item for item in events if item["kind"] == "question_resolved")
+    assert resolved["executor_name"] == "User 4"
+    actor["id"] = 5
+    assert client.get("/v1/knowledge/events").json()[0]["kind"] == "knowledge_updated"
+    actor["id"] = 4
+    assert len(client.get("/v1/knowledge/events").json()) == 2
+    assert client.post(f"/v1/project/1/knowledge/{entry_id}/view").status_code == 204
+    assert client.get("/v1/knowledge/events").json() == []
+    actor["id"] = 6
+    assert client.get("/v1/knowledge/events").json() == []
+    assert client.post(f"/v1/knowledge/events/{resolved['id']}/read").status_code == 404
+    actor["id"] = 2
+    assert client.get("/v1/knowledge/events").json() == []
+    assert (
+        client.put(
+            f"/v1/project/1/knowledge/{entry_id}",
+            json={"title": "Client edit", "description": "No"},
+        ).status_code
+        == 403
+    )
+
+
+def test_noop_updates_and_revoked_access_do_not_expose_events(knowledge_api):
+    client, actor, engine = knowledge_api
+    actor["id"] = 4
+    create_question(client)
+    entry_id = client.get("/v1/project/1/knowledge").json()[0]["id"]
+    actor["id"] = 1
+    payload = {"title": "Changed", "description": "Details"}
+    endpoint = f"/v1/project/1/knowledge/{entry_id}"
+    assert client.put(endpoint, json=payload).status_code == 204
+    assert client.put(endpoint, json=payload).status_code == 204
+    actor["id"] = 4
+    events = client.get("/v1/knowledge/events").json()
+    assert len(events) == 1
+    with Session(engine) as session:
+        assignment = session.query(Executor).filter_by(task_id=1, user_id=4).one()
+        assignment.removed = True
+        session.commit()
+    assert client.get("/v1/knowledge/events").json() == []
+    assert (
+        client.post(f"/v1/knowledge/events/{events[0]['id']}/read").status_code == 404
+    )
+    assert client.put(endpoint, json=payload).status_code == 404

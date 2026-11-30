@@ -51,3 +51,16 @@ export interface KnowledgeNotification {
 	executor_name: string;
 	knowledge: { id: number; title: string }[];
 }
+
+
+export interface KnowledgeEvent {
+	id: number;
+	project_id: number;
+	knowledge_id: number;
+	knowledge_title: string;
+	kind: 'knowledge_created' | 'knowledge_updated' | 'question_created' | 'question_resolved';
+	actor_name: string;
+	executor_name: string | null;
+	question_id: number | null;
+	created_at: string;
+}

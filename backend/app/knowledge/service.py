@@ -3,7 +3,12 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 
-from app.knowledge.models import Knowledge, KnowledgeAnswer, KnowledgeQuestion
+from app.knowledge.models import (
+    Knowledge,
+    KnowledgeAnswer,
+    KnowledgeEvent,
+    KnowledgeQuestion,
+)
 from app.knowledge.repository import (
     KnowledgeRepositoryDeps,
     get_owner_knowledge_notifications,
@@ -29,6 +34,63 @@ class KnowledgeService:
     async def notifications(self, user):
         """Read owner-only knowledge requests; other roles receive an empty list."""
         return await get_owner_knowledge_notifications(self.repository.session, user)
+
+    async def events(self, user):
+        """Read the recipient's durable knowledge notifications within current project access."""
+        return await self.repository.list_events(user)
+
+    async def read_event(self, user, event_id: int):
+        """Acknowledge a personal notification, hiding inaccessible events with 404."""
+        if not await self.repository.read_event(user, event_id):
+            raise HTTPException(404, "Notification not found")
+
+    async def _save_change(
+        self, item, knowledge, actor, owner_kind=None, question=None
+    ):
+        await self.repository.stage(item)
+        executor_name = None
+        if question is not None:
+            executor_name = await self.repository.executor_name(
+                question.created_by, actor.tenant_id
+            )
+        recipients = {}
+        if owner_kind is not None:
+            for owner_id in await self.repository.owners(actor.tenant_id):
+                recipients[owner_id] = owner_kind
+        for executor_id in await self.repository.interested_executors(
+            knowledge, actor.tenant_id
+        ):
+            if executor_id != actor.id:
+                recipients[executor_id] = "knowledge_updated"
+        events = [
+            KnowledgeEvent(
+                knowledge_id=knowledge.id,
+                recipient_id=recipient_id,
+                kind=kind,
+                actor_name=actor.name,
+                executor_name=executor_name,
+                question_id=question.id if question is not None else None,
+            )
+            for recipient_id, kind in recipients.items()
+        ]
+        await self.repository.commit_events(knowledge.id, actor.id, events)
+        return item
+
+    async def update_entry(
+        self, user, project_id: int, knowledge_id: int, dto: KnowledgeIn
+    ):
+        """Let an owner or the executor author edit an entry; notify affected executors on changes."""
+        await self.authorize(user, project_id, internal=True)
+        entry = await self.repository.lock_entry(project_id, knowledge_id)
+        if entry is None:
+            raise HTTPException(404, "Knowledge not found")
+        if user.role != TenantRole.OWNER and entry.created_by != user.id:
+            raise HTTPException(403, "Knowledge author or owner access required")
+        if entry.title == dto.title and entry.description == dto.description:
+            return
+        entry.title = dto.title
+        entry.description = dto.description
+        await self._save_change(entry, entry, user)
 
     async def authorize(self, user, project_id: int, internal: bool = False):
         """Require project membership; internal writes exclude client users."""
@@ -65,7 +127,9 @@ class KnowledgeService:
             questions=[],
             **dto.model_dump(),
         )
-        return await self.repository.save(entry)
+        return await self._save_change(
+            entry, entry, user, owner_kind="knowledge_created"
+        )
 
     async def mark_viewed(self, user, project_id: int, knowledge_id: int):
         """Mark an accessible knowledge as viewed for this user only; otherwise raise 404."""
@@ -79,7 +143,8 @@ class KnowledgeService:
     ):
         """Ask a question; optional task links require an active assignment."""
         await self.authorize(user, project_id, internal=True)
-        if not await self.repository.entry(project_id, knowledge_id):
+        entry = await self.repository.lock_entry(project_id, knowledge_id)
+        if entry is None:
             raise HTTPException(404, "Knowledge not found")
         if dto.task_id is not None and not await self.repository.assigned_task(
             user, project_id, dto.task_id
@@ -91,7 +156,13 @@ class KnowledgeService:
             answers=[],
             **dto.model_dump(),
         )
-        return await self.repository.save(question)
+        return await self._save_change(
+            question,
+            entry,
+            user,
+            owner_kind="question_created" if user.role == TenantRole.TEAM else None,
+            question=question,
+        )
 
     async def _executor_task(self, user, task_id: int):
         if user.role == TenantRole.CLIENT:
@@ -131,7 +202,8 @@ class KnowledgeService:
 
     async def answer(self, user, project_id: int, question_id: int, dto: AnswerIn):
         """Append an attributed answer; client accounts always answer as themselves."""
-        await self._question(user, project_id, question_id)
+        question = await self._question(user, project_id, question_id)
+        entry = await self.repository.entry(project_id, question.knowledge_id)
         values = dto.model_dump()
         if user.role == TenantRole.CLIENT:
             values.update(is_client=True, client_name=user.name, client_job_title=None)
@@ -140,7 +212,7 @@ class KnowledgeService:
                 if client.user_id == user.id:
                     values["client_job_title"] = client.job_title
         answer = KnowledgeAnswer(question_id=question_id, created_by=user.id, **values)
-        return await self.repository.save(answer)
+        return await self._save_change(answer, entry, user, question=question)
 
     async def resolve(self, user, project_id: int, question_id: int, dto: ResolutionIn):
         """Close a question as its author or owner; accepted answers must belong to it."""
@@ -158,7 +230,17 @@ class KnowledgeService:
         question.accepted_answer_id = dto.accepted_answer_id
         question.resolved_by = user.id
         question.resolved_at = datetime.now(UTC)
-        await self.repository.save(question)
+        entry = await self.repository.entry(project_id, question.knowledge_id)
+        executor_name = await self.repository.executor_name(
+            question.created_by, user.tenant_id
+        )
+        await self._save_change(
+            question,
+            entry,
+            user,
+            owner_kind="question_resolved" if executor_name is not None else None,
+            question=question,
+        )
 
 
 KnowledgeServiceDeps = Annotated[KnowledgeService, Depends(KnowledgeService)]

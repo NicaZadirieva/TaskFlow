@@ -95,3 +95,25 @@ class KnowledgeView(Base):
     viewed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
+
+
+class KnowledgeEvent(Base):
+    __tablename__ = "knowledge_event"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    knowledge_id: Mapped[int] = mapped_column(
+        ForeignKey("knowledge.id", ondelete="CASCADE"), index=True
+    )
+    recipient_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(30))
+    actor_name: Mapped[str] = mapped_column(String(200))
+    executor_name: Mapped[str | None] = mapped_column(String(200))
+    question_id: Mapped[int | None] = mapped_column(
+        ForeignKey("knowledge_question.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

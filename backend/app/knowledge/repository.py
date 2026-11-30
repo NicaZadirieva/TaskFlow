@@ -1,14 +1,17 @@
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import delete, exists, func, or_, select
+from sqlalchemy import delete, exists, func, or_, select, update
 
 from app.knowledge.models import (
     Knowledge,
+    KnowledgeEvent,
     KnowledgeQuestion,
     KnowledgeView,
     TaskKnowledgeNeed,
 )
+from app.project.models import Project
 from app.shared.db import DbSessionDeps
 from app.task.access import active_assignment, task_scope
 from app.task.models import Task
@@ -82,6 +85,15 @@ class KnowledgeRepository:
         viewed = await self.session.get(KnowledgeView, (knowledge_id, user_id))
         if viewed is None:
             self.session.add(KnowledgeView(knowledge_id=knowledge_id, user_id=user_id))
+        await self.session.execute(
+            update(KnowledgeEvent)
+            .where(
+                KnowledgeEvent.knowledge_id == knowledge_id,
+                KnowledgeEvent.recipient_id == user_id,
+                KnowledgeEvent.read_at.is_(None),
+            )
+            .values(read_at=datetime.now(UTC))
+        )
         await self.session.commit()
 
     async def entry(self, project_id: int, knowledge_id: int):
@@ -157,6 +169,152 @@ class KnowledgeRepository:
             ]
         )
         await self.session.commit()
+
+    async def lock_entry(self, project_id: int, knowledge_id: int):
+        """Lock a knowledge entry in its authorized project before editing it."""
+        return await self.session.scalar(
+            select(Knowledge)
+            .where(Knowledge.id == knowledge_id, Knowledge.project_id == project_id)
+            .with_for_update()
+        )
+
+    async def stage(self, item):
+        """Flush a change so its generated ID can be used by events in the same transaction."""
+        self.session.add(item)
+        await self.session.flush()
+
+    async def owners(self, tenant_id: int):
+        """Return active owners in the current tenant only."""
+        return list(
+            await self.session.scalars(
+                select(User.id).where(
+                    User.tenant_id == tenant_id,
+                    User.role == TenantRole.OWNER,
+                    User.is_active.is_(True),
+                )
+            )
+        )
+
+    async def executor_name(self, user_id: int, tenant_id: int):
+        """Identify a question's executor without exposing users outside the tenant."""
+        return await self.session.scalar(
+            select(User.name).where(
+                User.id == user_id,
+                User.tenant_id == tenant_id,
+                User.role == TenantRole.TEAM,
+            )
+        )
+
+    async def interested_executors(self, knowledge, tenant_id: int):
+        """Find current project executors who authored, questioned or selected this knowledge."""
+        question_author = (
+            exists()
+            .where(
+                KnowledgeQuestion.knowledge_id == knowledge.id,
+                KnowledgeQuestion.created_by == User.id,
+            )
+            .correlate(User)
+        )
+        selected = (
+            exists()
+            .where(
+                TaskKnowledgeNeed.knowledge_id == knowledge.id,
+                TaskKnowledgeNeed.user_id == User.id,
+            )
+            .correlate(User)
+        )
+        assigned = (
+            exists()
+            .where(
+                Task.project_id == knowledge.project_id,
+                Task.tenant_id == tenant_id,
+                active_assignment(User.id).correlate(Task, User),
+            )
+            .correlate(User)
+        )
+        return list(
+            await self.session.scalars(
+                select(User.id).where(
+                    User.tenant_id == tenant_id,
+                    User.is_active.is_(True),
+                    User.role == TenantRole.TEAM,
+                    assigned,
+                    or_(User.id == knowledge.created_by, question_author, selected),
+                )
+            )
+        )
+
+    async def commit_events(self, knowledge_id: int, actor_id: int, events):
+        """Commit content and notifications atomically and invalidate other users' views."""
+        await self.session.execute(
+            delete(KnowledgeView).where(
+                KnowledgeView.knowledge_id == knowledge_id,
+                KnowledgeView.user_id != actor_id,
+            )
+        )
+        self.session.add_all(events)
+        await self.session.commit()
+
+    def _event_scope(self, user):
+        stmt = (
+            select(KnowledgeEvent)
+            .join(Knowledge)
+            .join(Project, Project.id == Knowledge.project_id)
+            .where(
+                KnowledgeEvent.recipient_id == user.id,
+                Project.tenant_id == user.tenant_id,
+            )
+        )
+        if user.role == TenantRole.TEAM:
+            stmt = stmt.where(
+                exists()
+                .where(
+                    Task.project_id == Project.id,
+                    Task.tenant_id == Project.tenant_id,
+                    active_assignment(user.id),
+                )
+                .correlate(Project)
+            )
+        return stmt
+
+    async def list_events(self, user):
+        """List unread events only while the recipient can still access their project."""
+        if user.role == TenantRole.CLIENT:
+            return []
+        stmt = (
+            self._event_scope(user)
+            .add_columns(Knowledge.project_id, Knowledge.title)
+            .where(KnowledgeEvent.read_at.is_(None))
+            .order_by(KnowledgeEvent.id.desc())
+        )
+        rows = await self.session.execute(stmt)
+        return [
+            {
+                "id": event.id,
+                "project_id": project_id,
+                "knowledge_id": event.knowledge_id,
+                "knowledge_title": title,
+                "kind": event.kind,
+                "actor_name": event.actor_name,
+                "executor_name": event.executor_name,
+                "question_id": event.question_id,
+                "created_at": event.created_at,
+            }
+            for event, project_id, title in rows.all()
+        ]
+
+    async def read_event(self, user, event_id: int):
+        """Acknowledge only an event owned by this accessible recipient; return whether found."""
+        if user.role == TenantRole.CLIENT:
+            return False
+        event = await self.session.scalar(
+            self._event_scope(user).where(KnowledgeEvent.id == event_id)
+        )
+        if event is None:
+            return False
+        event.read_at = datetime.now(UTC)
+        await self.session.commit()
+        return True
 
     async def save(self, item):
         """Commit a validated entry, question or answer and return it."""

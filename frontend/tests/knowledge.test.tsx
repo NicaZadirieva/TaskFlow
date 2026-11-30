@@ -9,6 +9,9 @@ import KnowledgeNotification from '@/components/ui/task/features/KnowledgeNotifi
 import ProjectTaskList from '@/components/ui/project/entities/ProjectTaskList';
 import markKnowledgeViewed from '@/api/requests/knowledge/mark_viewed/client/req';
 import { knowledgePreview } from '@/utils/knowledgePreview';
+import updateKnowledge from '@/api/requests/knowledge/update_knowledge/client/req';
+import readKnowledgeEvent from '@/api/requests/knowledge/read_event/client/req';
+import KnowledgeEventNotification from '@/components/ui/task/features/KnowledgeEventNotification';
 import getKnowledge from '@/api/requests/knowledge/get_knowledge/client/req';
 import getTaskKnowledge from '@/api/requests/knowledge/get_task_knowledge/client/req';
 import saveTaskKnowledge from '@/api/requests/knowledge/save_task_knowledge/client/req';
@@ -21,6 +24,8 @@ import type { Knowledge } from '@/api/types/knowledge.types';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/api/requests/knowledge/get_knowledge/client/req');
+vi.mock('@/api/requests/knowledge/update_knowledge/client/req');
+vi.mock('@/api/requests/knowledge/read_event/client/req');
 vi.mock('@/api/requests/knowledge/mark_viewed/client/req', () => ({ default: vi.fn(async () => undefined) }));
 vi.mock('@/api/requests/knowledge/get_task_knowledge/client/req');
 vi.mock('@/api/requests/knowledge/save_task_knowledge/client/req');
@@ -58,6 +63,24 @@ describe('project knowledge', () => {
 		const question = { ...entry.questions[0], resolved: true, accepted_answer_id: 8, resolution_reason: 'Согласовано', resolved_at: '2026-11-30T10:00:00Z', answers: [...entry.questions[0].answers, { ...entry.questions[0].answers[0], id: 9, text: 'Не принято' }] };
 		expect(knowledgePreview({ ...entry, questions: [question] })?.answer?.id).toBe(8);
 		expect(knowledgePreview({ ...entry, questions: [] })).toBeUndefined();
+	});
+
+	it('lets the executor author edit knowledge using the task-style form', async () => {
+		vi.mocked(getKnowledge).mockResolvedValue([entry]);
+		vi.mocked(updateKnowledge).mockResolvedValue(undefined);
+		renderQuery(<ProjectKnowledge projectId={7} userId={4} role={TenantRole.TEAM} />);
+		await userEvent.click(await screen.findByRole('button', { name: 'Раскрыть' }));
+		fireEvent.change(screen.getByLabelText('Название знания'), { target: { value: 'Обновлённая оплата' } });
+		await userEvent.click(screen.getByRole('button', { name: 'Сохранить знание' }));
+		await waitFor(() => expect(updateKnowledge).toHaveBeenCalledWith(7, 1, { title: 'Обновлённая оплата', description: 'Правила оплаты' }));
+	});
+	it.each(['knowledge_created', 'knowledge_updated', 'question_created', 'question_resolved'] as const)('shows and acknowledges a %s notification', async (kind) => {
+		vi.mocked(readKnowledgeEvent).mockResolvedValue(undefined);
+		renderQuery(<KnowledgeEventNotification item={{ id: 5, project_id: 7, knowledge_id: 1, knowledge_title: 'Оплата', kind, actor_name: 'Иван', executor_name: 'Мария', question_id: 5, created_at: '2026-11-30T12:00:00Z' }} onOpen={() => {}} />);
+		expect(screen.getByText('Исполнитель: Мария')).toBeVisible();
+		expect(screen.getByRole('link', { name: 'Оплата' })).toHaveAttribute('href', '/projects/7/knowledge#knowledge-1');
+		await userEvent.click(screen.getByRole('button', { name: 'Прочитано' }));
+		await waitFor(() => expect(readKnowledgeEvent).toHaveBeenCalledWith(5, expect.anything()));
 	});
 	it('shows client attribution and lets the question author resolve with a reason', async () => {
 		vi.mocked(getKnowledge).mockResolvedValue([entry]);

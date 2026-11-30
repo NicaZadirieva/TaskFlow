@@ -5,6 +5,6 @@ import markKnowledgeViewed from '@/api/requests/knowledge/mark_viewed/client/req
 export default function useKnowledgeView(projectId: number) {
 	const client = useQueryClient();
 	return useMutation({ mutationFn: (id: number) => markKnowledgeViewed(projectId, id), onSuccess: async () => {
-		await client.invalidateQueries({ queryKey: ['knowledge', projectId] });
+		await Promise.all([client.invalidateQueries({ queryKey: ['knowledge', projectId] }), client.invalidateQueries({ queryKey: ['knowledge-events'] })]);
 	} });
 }

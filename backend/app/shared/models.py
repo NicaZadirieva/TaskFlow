@@ -11,6 +11,7 @@ from app.invitation.models import TaskInvitation
 from app.knowledge.models import (
     Knowledge,
     KnowledgeAnswer,
+    KnowledgeEvent,
     KnowledgeQuestion,
     KnowledgeView,
     TaskKnowledgeNeed,
@@ -25,6 +26,7 @@ __all__ = [
     "GithubLabel",
     "Knowledge",
     "KnowledgeAnswer",
+    "KnowledgeEvent",
     "KnowledgeQuestion",
     "KnowledgeView",
     "Project",

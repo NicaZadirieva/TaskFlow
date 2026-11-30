@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.knowledge.schema import (
     AnswerIn,
     AnswerOut,
+    KnowledgeEventOut,
     KnowledgeIn,
     KnowledgeNotification,
     KnowledgeOut,
@@ -116,3 +117,29 @@ async def mark_knowledge_viewed(
 ):
     """Persist the current participant's view without modifying other users' state."""
     await service.mark_viewed(user, project_id, knowledge_id)
+
+
+@router.put("/{knowledge_id}", status_code=204)
+async def update_knowledge(
+    project_id: int,
+    knowledge_id: int,
+    dto: KnowledgeIn,
+    service: KnowledgeServiceDeps,
+    user: ActiveUserDeps,
+):
+    """Edit knowledge as its author or owner and notify affected executors."""
+    await service.update_entry(user, project_id, knowledge_id, dto)
+
+
+@notification_router.get("/events", response_model=list[KnowledgeEventOut])
+async def knowledge_events(service: KnowledgeServiceDeps, user: ActiveUserDeps):
+    """Read personal unread knowledge events for owners and executors."""
+    return await service.events(user)
+
+
+@notification_router.post("/events/{event_id}/read", status_code=204)
+async def read_knowledge_event(
+    event_id: int, service: KnowledgeServiceDeps, user: ActiveUserDeps
+):
+    """Acknowledge one event belonging to the authenticated recipient."""
+    await service.read_event(user, event_id)
