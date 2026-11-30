@@ -268,8 +268,8 @@ def test_qualification_admission_score_rates_and_hours(api, monkeypatch):  # noq
     prepare_rates(engine)
     monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", True)
     with Session(engine) as session:
-        session.get(User, 4).qualification_level = 3
-        session.get(User, 5).qualification_level = 5
+        session.get(User, 4).qualifications = [{"role": "Backend", "level": 3}]
+        session.get(User, 5).qualifications = [{"role": "executor", "level": 5}]
         session.commit()
     result = client.post(
         "/v1/task/fit-estimate",
@@ -302,7 +302,7 @@ def test_qualification_breaks_budget_ties_and_reports_unknown(api, monkeypatch):
     monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", True)
     with Session(engine) as session:
         session.get(User, 5).hourly_rate = 100
-        session.get(User, 5).qualification_level = 5
+        session.get(User, 5).qualifications = [{"role": "executor", "level": 5}]
         session.commit()
     result = client.post(
         "/v1/task/fit-estimate", json=request(estimated_budget="1000", qualification={})
@@ -316,6 +316,47 @@ def test_qualification_breaks_budget_ties_and_reports_unknown(api, monkeypatch):
         ),
     ).json()
     assert result["additions"][0]["qualification"] == {"score": "0", "risk": "unknown"}
+
+
+def test_qualification_is_specific_to_the_assignment_role(api, monkeypatch):  # noqa: F811
+    from app.shared.settings import settings
+
+    client, _, engine = api
+    prepare_rates(engine)
+    monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", True)
+    with Session(engine) as session:
+        candidate = session.get(User, 4)
+        candidate.qualifications = [
+            {"role": "Backend", "level": 4},
+            {"role": "QA", "level": 2},
+        ]
+        candidate.qualification_level = 5
+        session.add(ProjectRate(project_id=1, user_id=4, role="QA", hourly_rate=150))
+        session.add(
+            ProjectRate(project_id=1, user_id=4, role="Design", hourly_rate=150)
+        )
+        session.commit()
+    for role, level in (("Backend", 4), ("QA", 2), ("Design", None)):
+        response = client.post(
+            "/v1/task/fit-estimate",
+            json=request(
+                estimated_budget="1500",
+                qualification={},
+                role_requirements=[{"role": role, "count": 1}],
+            ),
+        )
+        assert response.status_code == 200
+        addition = response.json()["additions"][0]
+        assert addition["user_id"] == 4
+        assert addition["qualification"].get("level") == level
+    response = client.post(
+        "/v1/task/fit-estimate",
+        json=request(
+            qualification={"minimum_level": 3},
+            role_requirements=[{"role": "QA", "count": 1}],
+        ),
+    )
+    assert response.status_code == 422
 
 
 @pytest.mark.parametrize("mode, expected_score", [("coefficients", 0), ("standard", 1)])
@@ -343,8 +384,8 @@ def test_project_calculation_mode(api, monkeypatch, mode, expected_score):  # no
     prepare_rates(engine)
     monkeypatch.setattr(settings, "FIT_ESTIMATE_QUALIFICATION_ENABLED", True)
     with Session(engine) as session:
-        session.get(User, 1).qualification_level = 3
-        session.get(User, 4).qualification_level = 5
+        session.get(User, 1).qualifications = [{"role": "executor", "level": 3}]
+        session.get(User, 4).qualifications = [{"role": "Backend", "level": 5}]
         session.commit()
 
     response = client.post(

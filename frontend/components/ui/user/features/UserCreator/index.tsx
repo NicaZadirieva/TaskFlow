@@ -1,5 +1,6 @@
 'use client';
 import styles from './index.module.css';
+import RoleQualifications from '@/components/ui/user/features/RoleQualifications';
 import type { CreateUserRequest } from '@/api/requests/user/create_user/types';
 import { TenantRole } from '@/entities/user.interface';
 import {
@@ -20,6 +21,7 @@ import createUserReq from '@/api/requests/user/create_user/client/req';
 import useQualificationEnabled from '@/hooks/useQualificationEnabled';
 
 export default function UserCreator({ tenantId }: { tenantId: number }) {
+	const [form] = Form.useForm<CreateUserRequest>();
 	const qualificationEnabled = useQualificationEnabled();
 	const [saving, setSaving] = useState(false);
 	const router = useRouter();
@@ -34,8 +36,8 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 		try {
 			await createUserReq({
 				...normalized,
-				qualification_level: qualificationEnabled && user.role !== TenantRole.CLIENT
-					? normalized.qualification_level
+				qualifications: qualificationEnabled && user.role !== TenantRole.CLIENT
+					? normalized.qualifications
 					: undefined,
 				tenant_id: tenantId
 			});
@@ -55,12 +57,19 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 			<Typography.Title level={2}>Создание пользователя</Typography.Title>
 			<Card className={styles.formCard}>
 				<Form
+					form={form}
+					onValuesChange={(changed) => {
+						if (changed.role === TenantRole.CLIENT) {
+							form.setFieldValue('qualifications', []);
+						}
+					}}
 					onFinish={onCreate}
 					disabled={saving}
 					layout="vertical"
 					initialValues={{
 						role: TenantRole.TEAM,
-						is_active: true
+						is_active: true,
+						qualifications: []
 					}}
 				>
 					<Form.Item
@@ -130,20 +139,7 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 					<Form.Item noStyle shouldUpdate>
 						{({ getFieldValue }) =>
 							qualificationEnabled && getFieldValue('role') !== TenantRole.CLIENT ? (
-								<Form.Item
-									label="Уровень квалификации"
-									name="qualification_level"
-									preserve={false}
-									extra="От 1 до 5. Пустое значение — уровень неизвестен. Часы не изменяются."
-								>
-									<Select
-										allowClear
-										placeholder="Не указан"
-										options={[1, 2, 3, 4, 5].map((value) => ({
-											value, label: `Уровень ${value}`
-										}))}
-									/>
-								</Form.Item>
+								<RoleQualifications />
 							) : null
 						}
 					</Form.Item>

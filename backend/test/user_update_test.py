@@ -25,7 +25,12 @@ from app.user.service import UserService, get_user_service
 def test_update_requires_active_owner_in_same_tenant(role, active, tenant, status):
     repo = AsyncMock()
     actor = SimpleNamespace(id=1, role=role, is_active=active, tenant_id=1)
-    target = SimpleNamespace(id=2, tenant_id=tenant, qualification_level=4)
+    target = SimpleNamespace(
+        id=2,
+        tenant_id=tenant,
+        qualification_level=4,
+        qualifications=[{"role": "Backend", "level": 4}],
+    )
     repo.get_by_id.side_effect = lambda user_id: actor if user_id == 1 else target
     repo.get_by_email.return_value = None
     app = FastAPI()
@@ -48,6 +53,7 @@ def test_update_requires_active_owner_in_same_tenant(role, active, tenant, statu
         assert target.name == "Edited"
         assert target.hourly_rate is None
         assert target.qualification_level is None
+        assert target.qualifications == []
         repo.save.assert_awaited_once_with(target)
     else:
         repo.save.assert_not_awaited()

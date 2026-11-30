@@ -56,7 +56,7 @@ def test_user_creation_requires_active_owner_of_target_tenant(
                 "password": "secret",
                 "tenant_id": target_tenant,
                 "role": target_role,
-                "qualification_level": 4,
+                "qualifications": [{"role": "Backend", "level": 4}],
             },
         )
 
@@ -66,7 +66,9 @@ def test_user_creation_requires_active_owner_of_target_tenant(
         new_user = user_repo.save.call_args.args[0]
         assert new_user.tenant_id == 1
         assert new_user.role == TenantRole[target_role]
-        assert new_user.qualification_level == (None if target_role == "CLIENT" else 4)
+        assert new_user.qualifications == (
+            [] if target_role == "CLIENT" else [{"role": "Backend", "level": 4}]
+        )
         assert decode_access_token(response.json()["jwt"]) == 20
     else:
         user_repo.get_by_email.assert_not_awaited()

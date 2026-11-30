@@ -4,6 +4,11 @@ export enum TenantRole {
 	TEAM = 'TEAM'
 }
 
+export interface RoleQualification {
+	role: string;
+	level: number;
+}
+
 export interface User {
 	id: number;
 	name: string;
@@ -11,6 +16,6 @@ export interface User {
 	role: TenantRole;
 	isActive: boolean;
 	hourlyRate?: number;
-	qualificationLevel?: number | null;
+	qualifications?: RoleQualification[];
 	login: string;
 }

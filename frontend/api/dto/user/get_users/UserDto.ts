@@ -1,3 +1,4 @@
+import type { RoleQualification } from '@/entities/user.interface';
 import { TenantRole } from '@/api/types/user.types';
 
 export default interface UserDto {
@@ -9,5 +10,5 @@ export default interface UserDto {
 	email: string;
 	is_active: boolean;
 	hourly_rate?: number;
-	qualification_level?: number | null;
+	qualifications?: RoleQualification[];
 }
