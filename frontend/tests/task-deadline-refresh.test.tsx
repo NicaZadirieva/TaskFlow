@@ -1,3 +1,5 @@
+vi.mock('@/api/requests/knowledge/get_events/client/req', () => ({ default: async () => [] }));
+vi.mock('@/api/requests/knowledge/get_notifications/client/req', () => ({ default: async () => [] }));
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

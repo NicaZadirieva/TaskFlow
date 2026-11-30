@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.db import Base
@@ -8,6 +8,15 @@ from app.shared.db import Base
 
 class Tenant(Base):
     __tablename__ = "tenant"
+    __table_args__ = (
+        CheckConstraint(
+            "knowledge_risk_threshold >= 1 AND knowledge_risk_threshold <= 200",
+            name="ck_tenant_knowledge_risk_threshold",
+        ),
+    )
+    knowledge_risk_threshold: Mapped[int] = mapped_column(
+        Integer, default=3, server_default="3"
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     slug: Mapped[str] = mapped_column(

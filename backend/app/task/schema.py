@@ -303,6 +303,9 @@ class ExecutorShortOut(BaseModel):
 
 
 class TaskOut(BaseModel):
+    missing_knowledge_count: int = 0
+    knowledge_high_risk: bool = False
+
     estimation_failed: bool = False
     model_config = ConfigDict(from_attributes=True)
 

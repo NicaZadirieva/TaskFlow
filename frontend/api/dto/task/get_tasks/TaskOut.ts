@@ -10,6 +10,8 @@ type DecimalString = string;
 type ISODateTimeString = string;
 
 export interface TaskOut {
+	missing_knowledge_count?: number;
+	knowledge_high_risk?: boolean;
 	id: number;
 	estimation_failed?: boolean;
 	version?: number;

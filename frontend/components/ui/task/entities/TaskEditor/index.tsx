@@ -9,6 +9,7 @@ import dayjs from 'dayjs';
 import updateTaskRequest from '@/api/requests/task/update_task/client/req';
 import type { Executor } from '@/entities/executor.interface';
 
+import TaskKnowledgeButton from '@/components/ui/knowledge/features/TaskKnowledgeButton';
 import TaskDetails from '../../features/TaskDetails';
 import TaskActivity from '../../features/TaskActivity';
 
@@ -164,6 +165,9 @@ export default function TaskEditor({
 				} : undefined}
 			/>
 			<TaskDetails task={task} version={version} />
+			{(task.missingKnowledgeCount ?? 0) > 0 && <p>Недостаток данных: {task.missingKnowledgeCount}</p>}
+			{task.knowledgeHighRisk && <p role="status">Высокий риск: недостаток данных ({task.missingKnowledgeCount})</p>}
+			{task.projectId != null && canChangeStatus && <TaskKnowledgeButton taskId={task.id} projectId={task.projectId} scope={draftScope} />}
 			<div className={styles.grid}>
 				<EditTaskForm
 					draftKey={

@@ -7,6 +7,9 @@ from fastapi_offline import FastAPIOffline
 from app.executor.routes import router as executor_router
 from app.github_label.routes import router as github_label_router
 from app.invitation.routes import router as invitation_router
+from app.knowledge.routes import notification_router as knowledge_notification_router
+from app.knowledge.routes import router as knowledge_router
+from app.knowledge.routes import selection_router as task_knowledge_router
 from app.project.routes import router as project_router
 from app.shared import models  # noqa: F401 — регистрирует все модели в Base.registry
 from app.shared.settings import Settings
@@ -50,6 +53,9 @@ def create_app() -> FastAPI:
     new_app.state.settings = settings
 
     new_app.include_router(project_router)
+    new_app.include_router(knowledge_router)
+    new_app.include_router(knowledge_notification_router)
+    new_app.include_router(task_knowledge_router)
     new_app.include_router(tenant_router)
     new_app.include_router(user_router)
     new_app.include_router(executor_router)

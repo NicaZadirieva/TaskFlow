@@ -9,6 +9,7 @@ from sqlalchemy.types import Numeric
 
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
+from app.knowledge.repository import get_missing_knowledge_counts
 from app.overtime.repository import (
     get_overtime_statistics,
     get_project_overtime_warnings,
@@ -18,10 +19,21 @@ from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Priority, Status, Task, TaskActivity
 from app.task.schema import SortOrder, TaskDeadline, TaskFilters
+from app.tenant.models import Tenant
 from app.user.models import TenantRole, User
 
 
 class TaskRepository:
+    async def get_knowledge_risk_threshold(self, user: User) -> int:
+        """Read the current tenant's configured high-risk threshold."""
+        return await self.db_session.scalar(
+            select(Tenant.knowledge_risk_threshold).where(Tenant.id == user.tenant_id)
+        )
+
+    async def get_missing_knowledge_counts(self, user: User, task_ids: list[int]):
+        """Load current knowledge gaps in a single query for visible tasks."""
+        return await get_missing_knowledge_counts(self.db_session, user, task_ids)
+
     async def get_overtime_warnings(self, user: User):
         """Load project overtime warnings within the caller's tenant and visible tasks."""
         return await get_project_overtime_warnings(self.db_session, user)
