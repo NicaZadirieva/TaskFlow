@@ -9,6 +9,8 @@ import toNum from '@/utils/toNum';
 export function fromTaskOut(src: TaskOut): Task {
 	return {
 		id: src.id,
+		missingKnowledgeCount: src.missing_knowledge_count ?? 0,
+		knowledgeHighRisk: src.knowledge_high_risk ?? false,
 		estimationFailed: src.estimation_failed ?? false,
 		version: src.version,
 		projectId: src.project_id ?? undefined,

@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from app.tenant.models import Tenant
-from app.tenant.schema import CreateTenantRequest
+from app.tenant.schema import CreateTenantRequest, KnowledgeSettings
 from app.user.models import TenantRole, User
 from app.user.security import get_hashed_password
 
@@ -14,6 +14,24 @@ from .repository import TenantRepoDeps, TenantRepository
 class TenantService:
     def __init__(self, tenant_repo: TenantRepository):
         self.tenant_repo = tenant_repo
+
+    async def get_knowledge_settings(self, user: User) -> KnowledgeSettings:
+        """Read the current tenant's risk threshold; settings require owner access."""
+        if user.role != TenantRole.OWNER:
+            raise HTTPException(403, "Owner access required")
+        tenant = await self.tenant_repo.get_by_id(user.tenant_id)
+        if tenant is None:
+            raise HTTPException(404, "Tenant not found")
+        return KnowledgeSettings(
+            knowledge_risk_threshold=tenant.knowledge_risk_threshold
+        )
+
+    async def save_knowledge_settings(self, user: User, settings: KnowledgeSettings):
+        """Change only the authenticated owner's tenant risk threshold."""
+        await self.get_knowledge_settings(user)
+        tenant = await self.tenant_repo.get_by_id(user.tenant_id)
+        tenant.knowledge_risk_threshold = settings.knowledge_risk_threshold
+        await self.tenant_repo.save(tenant)
 
     async def create(self, data: CreateTenantRequest):
         tenant = await self.tenant_repo.get_by_slug(data.slug)

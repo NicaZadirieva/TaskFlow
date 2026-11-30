@@ -3,9 +3,6 @@ import {
 	TeamOutlined,
 	SettingOutlined,
 	BarChartOutlined,
-	UserAddOutlined,
-	UsergroupAddOutlined,
-	EditOutlined,
 	UnorderedListOutlined,
 	PlusOutlined,
 	FileTextOutlined,
@@ -106,6 +103,12 @@ export const NAV_ITEMS: NavItem[] = [
 		label: 'Настройки',
 		icon: <SettingOutlined />,
 		children: [
+			{
+				id: 'settings-knowledge',
+				label: 'Знания тенанта',
+				href: '/settings/knowledge',
+				icon: <ToolOutlined />
+			},
 			{
 				id: 'settings-password',
 				label: 'Смена пароля',

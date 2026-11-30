@@ -8,6 +8,12 @@
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
 from app.invitation.models import TaskInvitation
+from app.knowledge.models import (
+    Knowledge,
+    KnowledgeAnswer,
+    KnowledgeQuestion,
+    TaskKnowledgeNeed,
+)
 from app.project.models import Project
 from app.task.models import Task
 from app.tenant.models import Tenant
@@ -16,9 +22,13 @@ from app.user.models import User
 __all__ = [
     "Executor",
     "GithubLabel",
+    "Knowledge",
+    "KnowledgeAnswer",
+    "KnowledgeQuestion",
     "Project",
     "Task",
     "TaskInvitation",
+    "TaskKnowledgeNeed",
     "Tenant",
     "User",
 ]

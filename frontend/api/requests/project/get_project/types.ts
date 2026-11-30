@@ -9,5 +9,5 @@ export type ProjectSummary = {
 	deadline: string | null;
 	progress: number;
 	preliminary_estimate: string | number;
-	tasks: { id: number; title: string; status: string }[];
+	tasks: { id: number; title: string; status: string; missing_knowledge_count?: number; knowledge_high_risk?: boolean }[];
 };

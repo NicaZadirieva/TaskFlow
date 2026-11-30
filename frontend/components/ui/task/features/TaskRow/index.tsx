@@ -1,4 +1,5 @@
 'use client';
+import TaskKnowledgeButton from '@/components/ui/knowledge/features/TaskKnowledgeButton';
 
 import {
 	FileTextOutlined,
@@ -110,7 +111,8 @@ export default function TaskRow({
 						onClick={showTimeCostsEditor}
 					>
 						Изменить свои часы
-					</Button>
+					</Button>,
+					task.projectId != null && (canManageAssignees || (currentAssignee?.isActive && !currentAssignee.removed)) ? <TaskKnowledgeButton key="knowledge" taskId={task.id} projectId={task.projectId} scope={`${currentUser.tenant_id}:${currentUser.user_id}`} /> : null
 				]}
 			>
 				<div className={styles.left}>
@@ -123,6 +125,8 @@ export default function TaskRow({
 					<div className={styles['priority-status__wrapper']}>
 						<div className={styles.priority__wrapper}>
 							<PriorityBadge priority={task.priority} />
+							{(task.missingKnowledgeCount ?? 0) > 0 && <Tag color="orange">Недостаток данных: {task.missingKnowledgeCount}</Tag>}
+							{task.knowledgeHighRisk && <Tag color="error">Высокий риск: недостаток данных ({task.missingKnowledgeCount})</Tag>}
 						</div>
 						<StatusTag status={task.status} {...statusControl} />
 						<FailedEstimation

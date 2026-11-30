@@ -34,6 +34,8 @@ export default function ProjectTaskList({
 			itemRender={(task) => (
 				<div className={styles.row}>
 					<Link href={`/task/${task.id}`}>{task.title}</Link>
+					{(task.missing_knowledge_count ?? 0) > 0 && <Tag color="orange">Недостаток данных: {task.missing_knowledge_count}</Tag>}
+					{task.knowledge_high_risk && <Tag color="error">Высокий риск: недостаток данных ({task.missing_knowledge_count})</Tag>}
 					<Tag color={colors[task.status]}>
 						{labels[task.status] ?? task.status}
 					</Tag>

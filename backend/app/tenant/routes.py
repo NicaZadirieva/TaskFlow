@@ -2,10 +2,12 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
+from app.task.access import ActiveUserDeps
 from app.tenant.schema import (
     CreateTenantRequest,
     CreateTenantResponse,
     GetTenantResponse,
+    KnowledgeSettings,
 )
 from app.tenant.service import TenantServiceDeps
 
@@ -37,3 +39,17 @@ async def get_tenant_by_slug(slug: str, service: TenantServiceDeps):
     if tenant is None:
         raise HTTPException(404, "Tenant not found")
     return GetTenantResponse(slug=tenant.slug, name=tenant.name, tenant_id=tenant.id)
+
+
+@router.get("/knowledge-settings", response_model=KnowledgeSettings)
+async def get_knowledge_settings(service: TenantServiceDeps, user: ActiveUserDeps):
+    """Read the owner's tenant-specific knowledge risk threshold."""
+    return await service.get_knowledge_settings(user)
+
+
+@router.put("/knowledge-settings", status_code=204)
+async def save_knowledge_settings(
+    dto: KnowledgeSettings, service: TenantServiceDeps, user: ActiveUserDeps
+):
+    """Set the knowledge risk threshold for the authenticated owner's tenant."""
+    await service.save_knowledge_settings(user, dto)

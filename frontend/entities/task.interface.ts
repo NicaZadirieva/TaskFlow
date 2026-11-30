@@ -7,6 +7,8 @@ export type Status = 'OPEN' | 'BACKLOG' | 'IN_PROGRESS' | 'DONE';
 export type Priority = 'low' | 'high' | 'medium' | 'critical';
 
 export interface Task {
+	missingKnowledgeCount?: number;
+	knowledgeHighRisk?: boolean;
 	id: number;
 	estimationFailed?: boolean;
 	projectId?: number;

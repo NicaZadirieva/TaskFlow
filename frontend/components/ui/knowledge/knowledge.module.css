@@ -1,0 +1,5 @@
+.base { display: grid; gap: 16px; margin-block: 24px; }
+.entry { border: 1px solid #d9d9d9; border-radius: 8px; padding: 20px; }
+.question { border-top: 1px solid #d9d9d9; padding-block: 16px; }
+.answer { border-left: 3px solid #91caff; margin-inline: 0; padding-left: 16px; }
+.text, .question h4, .answer p { white-space: pre-wrap; overflow-wrap: anywhere; }

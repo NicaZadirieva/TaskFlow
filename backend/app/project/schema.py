@@ -8,6 +8,9 @@ from app.task.models import Status
 
 
 class ProjectTaskOut(BaseModel):
+    missing_knowledge_count: int = 0
+    knowledge_high_risk: bool = False
+
     id: int
     title: str
     status: Status

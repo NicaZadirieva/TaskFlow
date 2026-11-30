@@ -1,0 +1,96 @@
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class KnowledgeIn(BaseModel):
+    title: Text = Field(max_length=200)
+    description: Text = Field(max_length=10000)
+
+
+class QuestionIn(BaseModel):
+    text: Text = Field(max_length=5000)
+    task_id: int | None = Field(default=None, gt=0)
+
+
+class AnswerIn(BaseModel):
+    text: Text = Field(max_length=10000)
+    is_client: bool = False
+    client_name: Text | None = Field(default=None, max_length=200)
+    client_job_title: Text | None = Field(default=None, max_length=150)
+
+    @model_validator(mode="after")
+    def validate_client(self):
+        """Require attribution for externally supplied client answers."""
+        if self.is_client and not self.client_name:
+            raise ValueError("Client full name is required")
+        if not self.is_client and (self.client_name or self.client_job_title):
+            raise ValueError("Client details require a client answer")
+        return self
+
+
+class ResolutionIn(BaseModel):
+    reason: Text | None = Field(default=None, max_length=5000)
+    accepted_answer_id: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def require_resolution(self):
+        """Require a reason or an accepted answer before closing a question."""
+        if not self.reason and self.accepted_answer_id is None:
+            raise ValueError("A reason or accepted answer is required")
+        return self
+
+
+class AnswerOut(AnswerIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    created_by: int
+    created_at: datetime
+
+
+class QuestionOut(QuestionIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    created_by: int
+    resolved: bool
+    resolution_reason: str | None
+    accepted_answer_id: int | None
+    resolved_by: int | None
+    resolved_at: datetime | None
+    answers: list[AnswerOut]
+
+
+class KnowledgeOut(KnowledgeIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    project_id: int
+    created_by: int
+    questions: list[QuestionOut]
+
+
+class TaskKnowledgeIn(BaseModel):
+    knowledge_ids: list[Annotated[int, Field(gt=0)]] = Field(max_length=200)
+
+    @model_validator(mode="after")
+    def unique_knowledge(self):
+        """Reject duplicate selections rather than creating conflicting rows."""
+        if len(set(self.knowledge_ids)) != len(self.knowledge_ids):
+            raise ValueError("Duplicate knowledge selection")
+        return self
+
+
+class KnowledgeReference(BaseModel):
+    id: int
+    title: str
+
+
+class KnowledgeNotification(BaseModel):
+    task_id: int
+    task_title: str
+    project_id: int
+    executor_id: int
+    executor_name: str
+    knowledge: list[KnowledgeReference]

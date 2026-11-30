@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getTaskReq } from '@/api/requests';
 import { TaskEditor } from '@/components/ui/task';
 import { notFound } from 'next/navigation';
@@ -73,6 +74,7 @@ export default async function TaskPage({ params }: TaskPageParams) {
 				role={user.role}
 			/>
 			<DividerWithMargins />
+			{mapped.projectId != null && (canChangeStatus || user.role === TenantRole.CLIENT) && <Link href={canChangeStatus ? `/projects/${mapped.projectId}/knowledge?task=${mapped.id}` : `/projects/${mapped.projectId}/knowledge`}>База знаний проекта</Link>}
 			<TaskEditor
 				draftScope={`${user.tenant_id}:${user.user_id}:${user.role}`}
 				key={`${mapped.id}-${mapped.version}`}

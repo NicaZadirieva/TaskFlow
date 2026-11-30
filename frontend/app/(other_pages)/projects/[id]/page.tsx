@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import ProjectClientsEditor from '@/components/ui/project/widgets/ProjectClientsEditor';
 import getServerUsersReq from '@/api/requests/user/get_users/server/get_users.req';
 import { notFound } from 'next/navigation';
@@ -71,6 +72,7 @@ export default async function ProjectTasksPage({
 						<ProjectQualificationEditor projectId={project.id} />
 					</section>
 				)}
+				<Link href={`/projects/${project.id}/knowledge`}>База знаний проекта</Link>
 			</ProjectTasksView>
 		</>
 	);

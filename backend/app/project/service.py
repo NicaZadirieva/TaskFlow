@@ -178,6 +178,10 @@ class ProjectService:
         totals = await self.task_repository.get_executor_totals_by_task_ids(
             [task.id for task in tasks], user.tenant_id
         )
+        gaps = await self.task_repository.get_missing_knowledge_counts(
+            user, [task.id for task in tasks]
+        )
+        threshold = await self.task_repository.get_knowledge_risk_threshold(user)
         for project in projects:
             project_tasks = [task for task in tasks if task.project_id == project.id]
             done = sum(task.status == Status.DONE for task in project_tasks)
@@ -223,7 +227,13 @@ class ProjectService:
                     ),
                     deadline=project.deadline,
                     tasks=[
-                        ProjectTaskOut(id=t.id, title=t.title, status=t.status)
+                        ProjectTaskOut(
+                            id=t.id,
+                            title=t.title,
+                            status=t.status,
+                            missing_knowledge_count=gaps.get(t.id, 0),
+                            knowledge_high_risk=gaps.get(t.id, 0) >= threshold,
+                        )
                         for t in project_tasks
                     ],
                     progress=round(done * 100 / len(project_tasks))

@@ -18,3 +18,7 @@ class GetTenantResponse(BaseModel):
     slug: str
     name: str
     tenant_id: int
+
+
+class KnowledgeSettings(BaseModel):
+    knowledge_risk_threshold: int = Field(ge=1, le=200, strict=True)

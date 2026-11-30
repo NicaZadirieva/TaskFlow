@@ -1,0 +1,102 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import ProjectKnowledge from '@/components/ui/knowledge/widgets/ProjectKnowledge';
+import TaskKnowledgeSelection from '@/components/ui/knowledge/features/TaskKnowledgeSelection';
+import KnowledgeSettings from '@/components/ui/knowledge/features/KnowledgeSettings';
+import KnowledgeNotification from '@/components/ui/task/features/KnowledgeNotification';
+import ProjectTaskList from '@/components/ui/project/entities/ProjectTaskList';
+import getKnowledge from '@/api/requests/knowledge/get_knowledge/client/req';
+import getTaskKnowledge from '@/api/requests/knowledge/get_task_knowledge/client/req';
+import saveTaskKnowledge from '@/api/requests/knowledge/save_task_knowledge/client/req';
+import createAnswer from '@/api/requests/knowledge/create_answer/client/req';
+import resolveQuestion from '@/api/requests/knowledge/resolve_question/client/req';
+import getKnowledgeSettings from '@/api/requests/tenant/get_knowledge_settings/client/req';
+import saveKnowledgeSettings from '@/api/requests/tenant/save_knowledge_settings/client/req';
+import { TenantRole } from '@/api/types/user.types';
+import type { Knowledge } from '@/api/types/knowledge.types';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('@/api/requests/knowledge/get_knowledge/client/req');
+vi.mock('@/api/requests/knowledge/get_task_knowledge/client/req');
+vi.mock('@/api/requests/knowledge/save_task_knowledge/client/req');
+vi.mock('@/api/requests/knowledge/create_answer/client/req');
+vi.mock('@/api/requests/knowledge/resolve_question/client/req');
+vi.mock('@/api/requests/tenant/get_knowledge_settings/client/req');
+vi.mock('@/api/requests/tenant/save_knowledge_settings/client/req');
+
+const entry: Knowledge = { id: 1, project_id: 7, title: 'Оплата', description: 'Правила оплаты', created_by: 4,
+	questions: [{ id: 5, text: 'Какая валюта?', task_id: 2, created_by: 4, resolved: false, resolution_reason: null,
+		accepted_answer_id: null, resolved_by: null, resolved_at: null,
+		answers: [{ id: 8, text: 'Рубли', created_by: 1, created_at: '2026-11-30T00:00:00Z', is_client: true, client_name: 'Иван Иванов', client_job_title: 'Директор' }] }] };
+
+function renderQuery(ui: React.ReactNode) {
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+	return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+describe('project knowledge', () => {
+	it('shows client attribution and lets the question author resolve with a reason', async () => {
+		vi.mocked(getKnowledge).mockResolvedValue([entry]);
+		vi.mocked(resolveQuestion).mockResolvedValue(undefined);
+		renderQuery(<ProjectKnowledge projectId={7} userId={4} role={TenantRole.TEAM} taskId={2} />);
+		expect(await screen.findByText('Иван Иванов — Директор')).toBeVisible();
+		expect(screen.getByText('client')).toBeVisible();
+		fireEvent.change(screen.getByLabelText('Причина закрытия (обязательна без принятого ответа)'), { target: { value: 'Уточнили на встрече' } });
+		await userEvent.click(screen.getByRole('button', { name: 'Зарезолвить вопрос' }));
+		await waitFor(() => expect(resolveQuestion).toHaveBeenCalledWith(7, 5, { reason: 'Уточнили на встрече', accepted_answer_id: undefined }));
+	});
+	it('client accounts can answer but cannot create knowledge or resolve questions', async () => {
+		vi.mocked(getKnowledge).mockResolvedValue([entry]);
+		renderQuery(<ProjectKnowledge projectId={7} userId={2} role={TenantRole.CLIENT} />);
+		expect(await screen.findByText('Какая валюта?')).toBeVisible();
+		expect(screen.getByRole('button', { name: 'Добавить ответ' })).toBeEnabled();
+		expect(screen.queryByRole('button', { name: 'Добавить знание' })).not.toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Зарезолвить вопрос' })).not.toBeInTheDocument();
+	});
+	it('keeps a failed answer draft and sends external client identity', async () => {
+		vi.mocked(getKnowledge).mockResolvedValue([entry]);
+		vi.mocked(createAnswer).mockRejectedValue(new Error('Не удалось сохранить ответ'));
+		renderQuery(<ProjectKnowledge projectId={7} userId={4} role={TenantRole.TEAM} />);
+		const answer = await screen.findByLabelText('Ответ');
+		fireEvent.change(answer, { target: { value: 'В рублях' } });
+		await userEvent.click(screen.getByText('Ответ получен от клиента (client)'));
+		fireEvent.change(screen.getByLabelText('ФИО клиента'), { target: { value: 'Анна Петрова' } });
+		fireEvent.change(screen.getByLabelText('Должность клиента (необязательно)'), { target: { value: 'Бухгалтер' } });
+		await userEvent.click(screen.getByRole('button', { name: 'Добавить ответ' }));
+		expect(await screen.findByText('Не удалось сохранить ответ')).toBeVisible();
+		expect(answer).toHaveValue('В рублях');
+		expect(createAnswer).toHaveBeenCalledWith(7, 5, { text: 'В рублях', is_client: true, client_name: 'Анна Петрова', client_job_title: 'Бухгалтер' });
+	});
+	it('saves an executor selection and opens knowledge information in a modal', async () => {
+		vi.mocked(getKnowledge).mockResolvedValue([entry]);
+		vi.mocked(getTaskKnowledge).mockResolvedValue({ knowledge_ids: [1] });
+		vi.mocked(saveTaskKnowledge).mockResolvedValue(undefined);
+		renderQuery(<TaskKnowledgeSelection projectId={7} taskId={2} scope="tenant:4" />);
+		await userEvent.click(await screen.findByRole('button', { name: 'Сохранить недостающие знания' }));
+		await waitFor(() => expect(saveTaskKnowledge).toHaveBeenCalledWith(2, [1]));
+		await userEvent.click(screen.getByRole('button', { name: 'Открыть знание: Оплата' }));
+		await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible());
+		expect(screen.getByText('Правила оплаты')).toBeVisible();
+		expect(screen.getByText('Рубли')).toBeVisible();
+	});
+	it('saves a tenant-specific high risk threshold', async () => {
+		vi.mocked(getKnowledgeSettings).mockResolvedValue({ knowledge_risk_threshold: 3 });
+		vi.mocked(saveKnowledgeSettings).mockResolvedValue(undefined);
+		renderQuery(<KnowledgeSettings />);
+		fireEvent.change(await screen.findByRole('spinbutton'), { target: { value: '5' } });
+		await userEvent.click(screen.getByRole('button', { name: 'Сохранить порог' }));
+		await waitFor(() => expect(saveKnowledgeSettings).toHaveBeenCalledWith(5, expect.anything()));
+	});
+	it('shows separate data shortage and high-risk marks on project task lists', () => {
+		render(<ProjectTaskList tasks={[{ id: 2, title: 'Оплатить', status: 'OPEN', missing_knowledge_count: 4, knowledge_high_risk: true }]} />);
+		expect(screen.getByText('Недостаток данных: 4')).toBeVisible();
+		expect(screen.getByText('Высокий риск: недостаток данных (4)')).toBeVisible();
+	});
+	it('names the executor in the owner notification and links to resolution', () => {
+		render(<KnowledgeNotification item={{ task_id: 2, task_title: 'Оплатить', project_id: 7, executor_id: 4, executor_name: 'Мария', knowledge: [{ id: 1, title: 'Оплата' }] }} onOpen={() => {}} />);
+		expect(screen.getByText('Исполнитель: Мария')).toBeVisible();
+		expect(screen.getByRole('link', { name: 'Ответить на вопросы и зарезолвить знания' })).toHaveAttribute('href', '/projects/7/knowledge?task=2');
+	});
+});

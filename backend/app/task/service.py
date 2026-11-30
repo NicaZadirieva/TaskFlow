@@ -726,7 +726,9 @@ class TaskService:
                 ),
             )
             for event, name in rows
-            if not (user.role == TenantRole.CLIENT and event.kind == "planned_hours_review")
+            if not (
+                user.role == TenantRole.CLIENT and event.kind == "planned_hours_review"
+            )
             if not (
                 user.role == TenantRole.CLIENT
                 and event.kind == "status"
@@ -789,9 +791,16 @@ class TaskService:
         totals = await self.task_repo.get_executor_totals_by_task_ids(
             [task.id], user.tenant_id
         )
+        gaps = await self.task_repo.get_missing_knowledge_counts(user, [task.id])
+        threshold = await self.task_repo.get_knowledge_risk_threshold(user)
+        count = gaps.get(task.id, 0)
         return TaskOut.model_validate(task).model_copy(
             update={
-                key: value or None for key, value in totals.get(task.id, {}).items()
+                **{
+                    key: value or None for key, value in totals.get(task.id, {}).items()
+                },
+                "missing_knowledge_count": count,
+                "knowledge_high_risk": count >= threshold,
             }
         )
 
@@ -807,6 +816,10 @@ class TaskService:
             [task.id for task in items], user.tenant_id
         )
 
+        gaps = await self.task_repo.get_missing_knowledge_counts(
+            user, [task.id for task in items]
+        )
+        threshold = await self.task_repo.get_knowledge_risk_threshold(user)
         zero = Decimal(0)
         enriched: list[TaskOut] = []
         total_planned = zero
@@ -819,7 +832,11 @@ class TaskService:
 
             enriched.append(
                 TaskOut.model_validate(task).model_copy(
-                    update={key: value or None for key, value in task_totals.items()}
+                    update={
+                        **{key: value or None for key, value in task_totals.items()},
+                        "missing_knowledge_count": gaps.get(task.id, 0),
+                        "knowledge_high_risk": gaps.get(task.id, 0) >= threshold,
+                    }
                 )
             )
 

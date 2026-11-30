@@ -10,11 +10,14 @@ import getHoursNotificationsReq from '@/api/requests/executor/planned_hours/noti
 import HoursNotification from '../HoursNotification';
 import styles from './index.module.css';
 import getOvertimeWarnings from '@/api/requests/task/get_overtime_warnings/client/req';
+import getKnowledgeNotifications from '@/api/requests/knowledge/get_notifications/client/req';
+import KnowledgeNotification from '../KnowledgeNotification';
 import ProjectOvertimeNotification from '../ProjectOvertimeNotification';
 
 /** Displays live deadlines, estimate reviews, and project overtime for accessible tasks. */
 export default function DeadlineNotifications() {
 	const [open, setOpen] = useState(false);
+	const knowledge = useQuery({ queryKey: ['knowledge-notifications'], queryFn: getKnowledgeNotifications, refetchInterval: 30000 });
 	const overtime = useQuery({
 		queryKey: ['overtime-warnings'],
 		queryFn: getOvertimeWarnings,
@@ -36,7 +39,7 @@ export default function DeadlineNotifications() {
 				count={
 					(warnings.data?.length ?? 0) +
 					(hours.data?.length ?? 0) +
-					(overtime.data?.length ?? 0)
+					(overtime.data?.length ?? 0) + (knowledge.data?.length ?? 0)
 				}
 				overflowCount={999}
 			>
@@ -48,6 +51,7 @@ export default function DeadlineNotifications() {
 						void warnings.refetch();
 						void hours.refetch();
 						void overtime.refetch();
+						void knowledge.refetch();
 					}}
 				>
 					Уведомления
@@ -60,6 +64,8 @@ export default function DeadlineNotifications() {
 				open={open}
 				onClose={() => setOpen(false)}
 			>
+				{knowledge.isError && <Alert type="error" title="Не удалось загрузить запросы знаний" action={<Button onClick={() => void knowledge.refetch()}>Повторить</Button>} />}
+				{knowledge.isPending && <Spin aria-label="Загрузка запросов знаний" />}
 				{warnings.isPending && <Spin aria-label="Загрузка уведомлений" />}
 				{warnings.isError && (
 					<Alert
@@ -92,13 +98,14 @@ export default function DeadlineNotifications() {
 						}
 					/>
 				)}
-				{warnings.isSuccess &&
+				{knowledge.isSuccess && knowledge.data.length === 0 && warnings.isSuccess &&
 					hours.isSuccess &&
 					overtime.isSuccess &&
 					warnings.data.length === 0 &&
 					hours.data.length === 0 &&
 					overtime.data.length === 0 && <Empty description="Нет уведомлений" />}
 				<div className={styles.list}>
+					{knowledge.data?.map((item) => <KnowledgeNotification key={`${item.task_id}:${item.executor_id}`} item={item} onOpen={() => setOpen(false)} />)}
 					{overtime.data?.map((warning) => (
 						<ProjectOvertimeNotification
 							key={warning.project_id}

@@ -43,7 +43,7 @@ export default function SideMenu({
 				...item,
 				children: item.children?.filter(
 					(child) =>
-						child.id !== 'settings-password' || role === TenantRole.OWNER
+						!['settings-password', 'settings-knowledge'].includes(child.id) || role === TenantRole.OWNER
 				)
 			})),
 		[role]
