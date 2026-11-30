@@ -236,6 +236,9 @@ Apply migration `c72a984fe610` before deploying the updated backend and frontend
 together. Historical scalar levels remain in the database for manual reconciliation;
 they are not returned or used in calculation because their working role is unknown.
 
+See [working-role qualification documentation](../docs/user-role-qualifications.md)
+for UI rules, API examples, role matching, and migration steps.
+
 The optional preview field `qualification: {minimum_level: 2, preferred_level: 4}`
 activates this dimension. Both levels are integers 1–5; preferred defaults to 5.
 Unknown levels fail a minimum requirement, but are eligible without one.
