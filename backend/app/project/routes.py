@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.project.schema import (
     CreateProjectRequest,
     CreateProjectResponse,
+    ProjectClientsRequest,
     ProjectOut,
     ProjectQualificationSettings,
     ProjectRateIn,
@@ -81,3 +82,14 @@ async def update_project_budget(
     user: ActiveUserDeps,
 ) -> None:
     await service.update_project_budget(user, project_id, dto)
+
+
+@router.put("/{project_id}/clients", status_code=204)
+async def replace_project_clients(
+    project_id: int,
+    dto: ProjectClientsRequest,
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
+) -> None:
+    """Replace client memberships for an owned project in the current tenant."""
+    await service.replace_project_clients(user, project_id, dto)

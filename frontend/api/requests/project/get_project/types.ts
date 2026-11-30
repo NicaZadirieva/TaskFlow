@@ -1,4 +1,7 @@
+import type { ProjectClient } from '../create_project/types';
+
 export type ProjectSummary = {
+	clients?: (ProjectClient & { name: string })[];
 	id: number;
 	name: string;
 	budget: string | number | null;

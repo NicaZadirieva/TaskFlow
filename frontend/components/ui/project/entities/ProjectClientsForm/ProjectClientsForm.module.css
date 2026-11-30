@@ -1,0 +1,8 @@
+.client {
+	display: flex;
+	width: 100%;
+	padding: 16px;
+	margin-bottom: 16px;
+	border: 1px solid var(--ant-color-border, #d9d9d9);
+	border-radius: 8px;
+}

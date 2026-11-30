@@ -1,3 +1,5 @@
+import ProjectClientsEditor from '@/components/ui/project/widgets/ProjectClientsEditor';
+import getServerUsersReq from '@/api/requests/user/get_users/server/get_users.req';
 import { notFound } from 'next/navigation';
 import RequestError from '@/api/utils/error';
 import { ProjectTasksView } from '@/components/ui/project/widgets/ProjectTasksView';
@@ -38,6 +40,8 @@ export default async function ProjectTasksPage({
 	const user = await getCurrentUserServerReq();
 	const canCreate =
 		user.role === TenantRole.OWNER || user.role === TenantRole.TEAM;
+	const clientUsers = user.role === TenantRole.OWNER ? (await getServerUsersReq()).users : [];
+	const clientOptions = clientUsers.filter((item) => item.role === TenantRole.CLIENT && item.isActive).map(({ id, name, email }) => ({ value: id, label: `${name} (${email})` }));
 	const tags = canCreate ? await getAllGithubLabelsReq() : [];
 
 	return (
@@ -61,6 +65,7 @@ export default async function ProjectTasksPage({
 								специалистов на задачи.
 							</p>
 						</div>
+						<ProjectClientsEditor project={project} options={clientOptions} />
 						<ProjectBudgetEditor project={project} />
 						<ProjectRatesEditor projectId={project.id} />
 						<ProjectQualificationEditor projectId={project.id} />

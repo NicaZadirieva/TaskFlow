@@ -52,6 +52,18 @@ export function ProjectTasksView({
 				</Button>
 			)}
 			{!canCreate && <ClientTaskNotice />}
+			<Card title="Клиенты проекта">
+				{(['primary', 'secondary'] as const).map((importance) => <div key={importance}>
+					{canCreate && <Typography.Title level={4}>{importance === 'primary' ? 'Главные' : 'Второстепенные'}</Typography.Title>}
+					{(project.clients ?? []).filter((entry) => entry.importance === importance).map((entry) => <div key={entry.user_id}>
+						<Typography.Text strong>{entry.name}</Typography.Text>
+						{entry.job_title && <Typography.Paragraph>Должность: {entry.job_title}</Typography.Paragraph>}
+						{entry.contact_topics && <Typography.Paragraph>По каким вопросам обращаться: {entry.contact_topics}</Typography.Paragraph>}
+						{entry.phone && <Typography.Paragraph>Телефон: {entry.phone}</Typography.Paragraph>}
+						{entry.contact_time && <Typography.Paragraph>Время для связи: {entry.contact_time}</Typography.Paragraph>}
+					</div>)}
+				</div>)}
+			</Card>
 			<Card title="Предварительная оценка">
 				<Typography.Paragraph>
 					{Number(project.preliminary_estimate).toLocaleString('ru-RU')} ₽

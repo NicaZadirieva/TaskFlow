@@ -3,10 +3,12 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 
-from app.project.models import Project
+from app.project.models import Project, ProjectClient
 from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import (
     CreateProjectRequest,
+    ProjectClientOut,
+    ProjectClientsRequest,
     ProjectOut,
     ProjectQualificationSettings,
     ProjectTaskOut,
@@ -96,6 +98,31 @@ class ProjectService:
             project_id, rates, user.tenant_id, changed_keys
         )
 
+    async def _validate_clients(self, user: User, clients) -> None:
+        for entry in clients:
+            if not await self.repository.is_active_client_in_tenant(
+                entry.user_id, user.tenant_id
+            ):
+                raise HTTPException(404, "Client not found")
+
+    async def replace_project_clients(
+        self, user: User, project_id: int, dto: ProjectClientsRequest
+    ) -> None:
+        """Replace clients for an owned project; reject clients outside the tenant."""
+        project = await self._get_owned_project(user, project_id)
+        await self._validate_clients(user, dto.clients)
+        existing = {entry.user_id: entry for entry in project.clients}
+        project.clients = [
+            existing.get(entry.user_id)
+            or ProjectClient(user_id=entry.user_id, importance=entry.importance)
+            for entry in dto.clients
+        ]
+        for entry, values in zip(project.clients, dto.clients):
+            for key, value in values.model_dump(exclude={"user_id"}).items():
+                setattr(entry, key, value)
+        project.client_id = None
+        await self.repository.save_project(project)
+
     async def create_project(self, user: User, dto: CreateProjectRequest) -> Project:
         if user.role != TenantRole.OWNER:
             raise HTTPException(403, "Owner access required")
@@ -106,6 +133,9 @@ class ProjectService:
             )
         ):
             raise HTTPException(404, "Client not found")
+        await self._validate_clients(user, dto.clients)
+        if dto.client_id is not None and dto.clients:
+            raise HTTPException(422, "Use clients or client_id, not both")
         return await self.repository.save_project(
             Project(
                 tenant_id=user.tenant_id,
@@ -115,6 +145,7 @@ class ProjectService:
                 budget=dto.budget,
                 deadline=dto.deadline,
                 client_id=dto.client_id,
+                clients=[ProjectClient(**entry.model_dump()) for entry in dto.clients],
             )
         )
 
@@ -154,6 +185,31 @@ class ProjectService:
                 ProjectOut(
                     id=project.id,
                     name=project.name,
+                    clients=[
+                        ProjectClientOut(
+                            user_id=entry.user_id,
+                            importance=entry.importance,
+                            name=entry.user.name,
+                            job_title=entry.job_title,
+                            contact_topics=entry.contact_topics,
+                            phone=entry.phone,
+                            contact_time=entry.contact_time,
+                        )
+                        for entry in project.clients
+                    ]
+                    + (
+                        [
+                            ProjectClientOut(
+                                user_id=project.client_id,
+                                importance="primary",
+                                name=project.legacy_client.name,
+                            )
+                        ]
+                        if project.legacy_client is not None
+                        and project.client_id
+                        not in {entry.user_id for entry in project.clients}
+                        else []
+                    ),
                     budget_hours=project.budget_hours,
                     budget=project.budget,
                     preliminary_estimate=sum(

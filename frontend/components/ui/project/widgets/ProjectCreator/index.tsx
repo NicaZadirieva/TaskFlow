@@ -6,7 +6,6 @@ import {
 	Form,
 	Input,
 	InputNumber,
-	Select,
 	Typography,
 	message
 } from 'antd';
@@ -16,6 +15,7 @@ import createProjectClientReq from '@/api/requests/project/create_project/client
 import type { CreateProjectRequest } from '@/api/requests/project/create_project/types';
 import RequestError from '@/api/utils/error';
 import styles from '../../index.module.css';
+import ProjectClientsForm from '../../entities/ProjectClientsForm';
 
 export default function ProjectCreator({
 	clients
@@ -83,9 +83,7 @@ export default function ProjectCreator({
 					<Form.Item label="Срок" name="deadline">
 						<Input type="date" />
 					</Form.Item>
-					<Form.Item label="Клиент" name="client_id">
-						<Select allowClear placeholder="Не выбран" options={clients} />
-					</Form.Item>
+					<ProjectClientsForm options={clients} />
 					<Button type="primary" htmlType="submit" loading={saving}>
 						Создать проект
 					</Button>{' '}

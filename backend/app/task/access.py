@@ -5,7 +5,7 @@ from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.executor.models import Executor
-from app.project.models import Project
+from app.project.models import Project, ProjectClient
 from app.shared.db import DbSessionDeps
 from app.task.models import Status, Task
 from app.user.current_user import CurrentUserDeps
@@ -33,7 +33,20 @@ def task_scope(user: User):
         return and_(
             in_tenant,
             Task.status != Status.BACKLOG,
-            exists().where(project, Project.client_id == user.id).correlate(Task),
+            exists()
+            .where(
+                project,
+                or_(
+                    Project.client_id == user.id,
+                    exists()
+                    .where(
+                        ProjectClient.project_id == Project.id,
+                        ProjectClient.user_id == user.id,
+                    )
+                    .correlate(Project),
+                ),
+            )
+            .correlate(Task),
         )
 
     scope = and_(
