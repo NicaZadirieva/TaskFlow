@@ -1,12 +1,14 @@
 import type { ExecutorShortOut } from '@/api/dto/task/get_tasks/ExecutorShortOut';
 import type { Executor } from '@/entities/executor.interface';
+import { defaultWorkSchedule } from '@/entities/work-schedule.interface';
 
 export function fromExecutorOut(dto: ExecutorShortOut): Executor {
 	return {
 		id: dto.id,
 		taskId: dto.task_id,
 		work_schedule: dto.work_schedule,
-		effective_work_schedule: dto.effective_work_schedule,
+		effective_work_schedule: dto.effective_work_schedule ??
+			dto.work_schedule ?? { ...defaultWorkSchedule },
 		userId: dto.user_id,
 		userName: dto.name,
 		login: dto.login,

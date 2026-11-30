@@ -326,6 +326,26 @@ def test_planned_hours_warnings_use_actual_hours_and_ignore_done(api):
     assert client.get("/v1/task/deadline-warnings").json() == []
 
 
+def test_existing_assignment_inherits_profile_and_accepts_schedule_without_reassignment(api):
+    client, _, engine = api
+    before = client.get("/v1/task/1").json()["executors"]
+    specialist = next(item for item in before if item["user_id"] == 4)
+    assert specialist["effective_work_schedule"]["start"] == "09:00:00"
+    with Session(engine) as session:
+        session.get(User, 4).work_schedule = {"strategy": "daily_norm", "daily_hours": "6"}
+        session.commit()
+    inherited = next(item for item in client.get("/v1/task/1").json()["executors"] if item["user_id"] == 4)
+    assert inherited["effective_work_schedule"]["daily_hours"] == "6"
+    assert client.put("/v1/executor/work-schedule", json={"task_id": 1, "user_id": 4,
+        "work_schedule": {"strategy": "interval", "start": "11:00", "end": "19:00"}}).status_code == 204
+    after = client.get("/v1/task/1").json()["executors"]
+    updated = next(item for item in after if item["user_id"] == 4)
+    assert updated["id"] == specialist["id"]
+    assert updated["hours"] == specialist["hours"]
+    assert updated["effective_work_schedule"]["start"] == "11:00:00"
+    assert len(after) == len(before)
+
+
 def test_overtime_local_schedule_cost_access_and_current_participants(api):
     client, actor, engine = api
     with Session(engine) as session:

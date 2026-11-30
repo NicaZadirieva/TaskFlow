@@ -34,7 +34,11 @@ export default function AssignmentWorkSchedule({
 			await changeWorkSchedule({
 				task_id: taskId,
 				user_id: assignee.userId,
-				work_schedule: values.use_default ? null : values.work_schedule
+				work_schedule: values.use_default ? null : {
+					...defaultWorkSchedule,
+					...(assignee.effective_work_schedule ?? assignee.work_schedule),
+					...values.work_schedule
+				}
 			});
 			await queryClient.invalidateQueries({ queryKey: ['tasks'] });
 			await queryClient.invalidateQueries({ queryKey: ['task', taskId] });
@@ -54,7 +58,9 @@ export default function AssignmentWorkSchedule({
 					form.setFieldsValue({
 						use_default: !assignee.work_schedule,
 						work_schedule:
-							assignee.effective_work_schedule ?? defaultWorkSchedule
+							assignee.effective_work_schedule ??
+							assignee.work_schedule ??
+							defaultWorkSchedule
 					});
 					setOpen(true);
 				}}

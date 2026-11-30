@@ -27,7 +27,10 @@ export function fromTaskOut(src: TaskOut): Task {
 		dueDate: src.due_date ? new Date(src.due_date) : new Date(0),
 		overdueDays: src.overdue_days ?? 0,
 		note: src.note ? fromNoteOut(src.note) : undefined,
-		assignees: (src.executors ?? []).map(fromExecutorOut),
+		assignees: (src.executors ?? []).map((executor) => ({
+			...fromExecutorOut(executor),
+			taskId: src.id
+		})),
 		tags: src.tags,
 		priority: src.priority as Priority,
 		createdBy: src.created_by,

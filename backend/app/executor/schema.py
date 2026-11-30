@@ -13,6 +13,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.overtime.schema import WorkSchedule
+
 if TYPE_CHECKING:
     from app.executor.models import Executor
     from app.user.models import User
@@ -193,6 +195,8 @@ class TaskShortOut(BaseModel):
 
 class ExecutorOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+    work_schedule: WorkSchedule | None = None
+    effective_work_schedule: WorkSchedule = Field(default_factory=WorkSchedule)
 
     name: str = Field(validation_alias=AliasChoices("name", AliasPath("user", "name")))
     login: str = Field(
