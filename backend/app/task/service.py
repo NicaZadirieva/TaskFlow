@@ -650,12 +650,19 @@ class TaskService:
                 continue
             estimates = _candidate_estimates(candidate, rates)
             if qualification:
-                estimates = _qualified_estimates(
-                    estimates,
-                    candidate.qualification_level,
-                    qualification,
-                    coefficients,
-                )
+                levels = {
+                    entry["role"]: entry["level"] for entry in candidate.qualifications
+                }
+                estimates = [
+                    qualified
+                    for estimate in estimates
+                    for qualified in _qualified_estimates(
+                        [estimate],
+                        levels.get(estimate.role_in_task),
+                        qualification,
+                        coefficients,
+                    )
+                ]
             candidates.extend(estimates)
         if qualification:
             candidates.sort(

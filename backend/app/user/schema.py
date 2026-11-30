@@ -1,8 +1,8 @@
 from collections.abc import Iterable
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 if TYPE_CHECKING:
     from app.user.models import User
@@ -14,15 +14,36 @@ class TenantRole(Enum):
     TEAM = "TEAM"  # твои помощники (если будут)
 
 
+class RoleQualification(BaseModel):
+    role: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=15)
+    ]
+    level: int = Field(ge=1, le=5, strict=True)
+    model_config = {"extra": "forbid"}
+
+
+class UserQualificationsRequest(BaseModel):
+    qualifications: list[RoleQualification] = Field(default_factory=list)
+    # A legacy scalar cannot identify a working role.
+    qualification_level: None = None
+
+    @field_validator("qualifications")
+    @classmethod
+    def unique_roles(cls, values: list[RoleQualification]) -> list[RoleQualification]:
+        """Reject multiple levels for the same working role."""
+        if len({value.role for value in values}) != len(values):
+            raise ValueError("Each working role must be unique")
+        return values
+
+
 # Добавление пользователя в существующий tenant.
-class CreateUserRequest(BaseModel):
+class CreateUserRequest(UserQualificationsRequest):
     login: str
     email: str
     name: str
     password: str
     tenant_id: int
     role: TenantRole
-    qualification_level: int | None = Field(default=None, ge=1, le=5, strict=True)
     hourly_rate: int | None = None
     is_active: bool = True
 
@@ -46,7 +67,7 @@ class UserDto(BaseModel):
     email: str
     is_active: bool
     hourly_rate: int | None
-    qualification_level: int | None = None
+    qualifications: list[RoleQualification] = Field(default_factory=list)
 
 
 class GetUsersResponse(BaseModel):
@@ -63,12 +84,11 @@ class GetCurrentUserResponse(BaseModel):
     tenant_slug: str
 
 
-class UpdateUserRequest(BaseModel):
+class UpdateUserRequest(UserQualificationsRequest):
     name: str
     email: str
     role: TenantRole
     is_active: bool
-    qualification_level: int | None = Field(default=None, ge=1, le=5, strict=True)
     hourly_rate: int | None = None
 
 
@@ -84,7 +104,7 @@ def users_response(users: Iterable["User"]) -> GetUsersResponse:
                 role=TenantRole(user.role.value),
                 is_active=user.is_active,
                 hourly_rate=user.hourly_rate,
-                qualification_level=user.qualification_level,
+                qualifications=user.qualifications,
                 login=user.login,
             )
             for user in users

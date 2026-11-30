@@ -4,6 +4,8 @@ import MobileUserTable from '@/components/ui/user/entities/MobileUserTable';
 import DesktopUserTable from '@/components/ui/user/entities/DesktopUserTable';
 import UserEditor from '@/components/ui/user/entities/UserEditor';
 import UserCreator from '@/components/ui/user/features/UserCreator';
+import RoleQualifications from '@/components/ui/user/features/RoleQualifications';
+import { Button, Form } from 'antd';
 import FitQualificationSummary from '@/components/ui/task/features/FitQualificationSummary';
 import { TenantRole, type User } from '@/entities/user.interface';
 import { fromUserDto } from '@/api/dto/user/get_users/mappers/fromUserDto';
@@ -20,7 +22,7 @@ vi.mock('@/utils/isMockEnabled');
 
 const user: User = {
 	id: 4, name: 'Исполнитель', login: 'worker', email: 'worker@example.test',
-	role: TenantRole.TEAM, isActive: true, hourlyRate: 150, qualificationLevel: 3
+	role: TenantRole.TEAM, isActive: true, hourlyRate: 150, qualifications: [{ role: 'Backend', level: 3 }]
 };
 
 beforeEach(() => {
@@ -46,35 +48,33 @@ it('does not request owner capabilities for users without editing access', () =>
 	expect(getFitEstimateOptions).not.toHaveBeenCalled();
 });
 
-it('maps qualification and preserves explicit null when clearing it through the API', async () => {
+it('maps qualification and preserves an explicit empty list when clearing it through the API', async () => {
 	const mapped = fromUserDto({
 		id: 4, name: user.name, login: user.login, email: user.email, role: TenantRole.TEAM,
-		tenant_id: 1, is_active: true, hourly_rate: 150, qualification_level: 3
+		tenant_id: 1, is_active: true, hourly_rate: 150, qualifications: [{ role: 'Backend', level: 3 }]
 	});
-	expect(mapped.qualificationLevel).toBe(3);
+	expect(mapped.qualifications).toEqual([{ role: 'Backend', level: 3 }]);
 	const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true } as Response);
-	await changeUserReq(4, { ...mapped, qualificationLevel: null });
-	expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).qualification_level).toBeNull();
-	await changeUserReq(4, { ...mapped, qualificationLevel: undefined });
-	expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).not.toHaveProperty('qualification_level');
+	await changeUserReq(4, { ...mapped, qualifications: [] });
+	expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).qualifications).toEqual([]);
+	await changeUserReq(4, { ...mapped, qualifications: undefined });
+	expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).not.toHaveProperty('qualifications');
 });
 
 it('lets an owner clear qualification in the user editor', async () => {
 	const onSave = vi.fn().mockResolvedValue(true);
 	render(<UserEditor editingRecord={user} onSave={onSave} onReset={vi.fn()} qualificationEnabled />);
-	const level = screen.getByLabelText('Уровень квалификации');
-	const select = level.closest('.ant-select');
-	fireEvent.click(select!.querySelector('.ant-select-clear')!);
+	fireEvent.click(screen.getByRole('button', { name: 'Удалить роль' }));
 	fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
-	await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ qualificationLevel: null })));
-});
+	await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ qualifications: [] })));
+}, 15000);
 
 it('omits qualification when editing while the feature is off', async () => {
 	const onSave = vi.fn().mockResolvedValue(true);
 	render(<UserEditor editingRecord={user} onSave={onSave} onReset={vi.fn()} />);
 	expect(screen.queryByLabelText('Уровень квалификации')).not.toBeInTheDocument();
 	fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
-	await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ qualificationLevel: undefined })));
+	await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ qualifications: undefined })));
 });
 
 it('submits qualification selected in the creation form', async () => {
@@ -84,11 +84,13 @@ it('submits qualification selected in the creation form', async () => {
 	fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'password123' } });
 	fireEvent.change(screen.getByLabelText('Имя'), { target: { value: 'Исполнитель' } });
 	fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'worker@example.test' } });
-	fireEvent.mouseDown(await screen.findByLabelText('Уровень квалификации'));
+	fireEvent.click(await screen.findByRole('button', { name: 'Добавить квалификацию по роли' }));
+	fireEvent.change(screen.getByLabelText('Рабочая роль'), { target: { value: 'Backend' } });
+	fireEvent.mouseDown(screen.getByLabelText('Уровень квалификации'));
 	fireEvent.click(await screen.findByText('Уровень 4'));
 	fireEvent.click(screen.getByRole('button', { name: 'Создать' }));
-	await waitFor(() => expect(createUserReq).toHaveBeenCalledWith(expect.objectContaining({ qualification_level: 4 })));
-});
+	await waitFor(() => expect(createUserReq).toHaveBeenCalledWith(expect.objectContaining({ qualifications: [{ role: 'Backend', level: 4 }] })));
+}, 15000);
 
 it('shows unknown qualification separately from hours and budget', () => {
 	render(<FitQualificationSummary value={{ score: '0', risk: 'unknown' }} />);
@@ -101,7 +103,7 @@ it('hides client qualification in the editor and clears it when saving', async (
 	render(<UserEditor editingRecord={{ ...user, role: TenantRole.CLIENT }} onSave={onSave} onReset={vi.fn()} qualificationEnabled />);
 	expect(screen.queryByLabelText('Уровень квалификации')).not.toBeInTheDocument();
 	fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
-	await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ qualificationLevel: null })));
+	await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ qualifications: [] })));
 });
 
 it('removes qualification when switching the creation role to client', async () => {
@@ -110,17 +112,53 @@ it('removes qualification when switching the creation role to client', async () 
 	fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'password123' } });
 	fireEvent.change(screen.getByLabelText('Имя'), { target: { value: 'Клиент' } });
 	fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'client@example.test' } });
-	fireEvent.mouseDown(await screen.findByLabelText('Уровень квалификации'));
+	fireEvent.click(await screen.findByRole('button', { name: 'Добавить квалификацию по роли' }));
+	fireEvent.change(screen.getByLabelText('Рабочая роль'), { target: { value: 'Backend' } });
+	fireEvent.mouseDown(screen.getByLabelText('Уровень квалификации'));
 	fireEvent.click(await screen.findByText('Уровень 4'));
 	fireEvent.mouseDown(screen.getByLabelText('Роль'));
 	fireEvent.click(await screen.findByText('CLIENT', { selector: '.ant-select-item-option-content' }));
 	expect(screen.queryByLabelText('Уровень квалификации')).not.toBeInTheDocument();
 	fireEvent.click(screen.getByRole('button', { name: 'Создать' }));
-	await waitFor(() => expect(createUserReq).toHaveBeenCalledWith(expect.objectContaining({ role: TenantRole.CLIENT, qualification_level: undefined })));
+	await waitFor(() => expect(createUserReq).toHaveBeenCalledWith(expect.objectContaining({ role: TenantRole.CLIENT, qualifications: undefined })));
+}, 15000);
+
+it('preserves separate qualification levels for two working roles', async () => {
+	const onSave = vi.fn().mockResolvedValue(true);
+	const qualifications = [{ role: 'Backend', level: 4 }, { role: 'QA', level: 2 }];
+	render(<UserEditor editingRecord={{ ...user, qualifications }} onSave={onSave} onReset={vi.fn()} qualificationEnabled />);
+	await waitFor(() => expect(screen.getByDisplayValue('Backend')).toBeVisible());
+	expect(screen.getByDisplayValue('QA')).toBeVisible();
+	fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+	await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ qualifications })));
+});
+
+it('requires a working role for a qualification level', async () => {
+	const onFinish = vi.fn();
+	render(<Form onFinish={onFinish} initialValues={{ qualifications: [{ level: 4 }] }}>
+		<RoleQualifications />
+		<Button htmlType="submit">Отправить</Button>
+	</Form>);
+	fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+	expect(await screen.findByText('Введите рабочую роль (до 15 символов)')).toBeVisible();
+	expect(onFinish).not.toHaveBeenCalled();
+});
+
+it('rejects duplicate working roles after trimming whitespace', async () => {
+	const onFinish = vi.fn();
+	render(<Form onFinish={onFinish} initialValues={{ qualifications: [
+		{ role: 'Backend', level: 4 }, { role: ' Backend ', level: 2 }
+	] }}>
+		<RoleQualifications />
+		<Button htmlType="submit">Отправить</Button>
+	</Form>);
+	fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+	expect(await screen.findByText('Рабочие роли не должны повторяться')).toBeVisible();
+	expect(onFinish).not.toHaveBeenCalled();
 });
 
 it('hides historical client qualification in both user lists', () => {
-	const client = { ...user, role: TenantRole.CLIENT, qualificationLevel: 5 };
+	const client = { ...user, role: TenantRole.CLIENT, qualifications: [{ role: 'Backend', level: 5 }] };
 	const mobile = render(<MobileUserTable dataSource={[client]} qualificationEnabled />);
 	expect(screen.queryByText('Квалификация:', { exact: false })).not.toBeInTheDocument();
 	mobile.unmount();

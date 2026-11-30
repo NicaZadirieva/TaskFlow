@@ -222,8 +222,22 @@ opened application, not an installable PWA.
 Apply the backend migration before starting the application. Enable with
 `FIT_ESTIMATE_QUALIFICATION_ENABLED=true` in `backend/.env` and restart the backend
 (default false). Clients have no qualification level; client forms and lists hide it,
-and creating or updating a CLIENT clears it on the server. Owners set nullable `qualification_level` (integer 1–5) via user
-create/update; omitted on update preserves it, null clears it.
+and creating or updating a CLIENT clears it on the server. Owners set `qualifications`
+via user create/update as pairs of working role and level, for example
+`[{"role": "Backend", "level": 4}, {"role": "QA", "level": 2}]`.
+Roles are trimmed, nonblank, unique, and at most 15 characters; levels are integers 1–5.
+Omitting the list on update preserves it; `[]` clears it. A level without a working
+role is rejected, including the old scalar `qualification_level`.
+The preview uses the qualification matching `role_in_task` exactly. A qualification
+for another role does not qualify the user for this role. Working roles differ
+from access roles OWNER/TEAM/CLIENT.
+
+Apply migration `c72a984fe610` before deploying the updated backend and frontend
+together. Historical scalar levels remain in the database for manual reconciliation;
+they are not returned or used in calculation because their working role is unknown.
+
+See [working-role qualification documentation](../docs/user-role-qualifications.md)
+for UI rules, API examples, role matching, and migration steps.
 
 The optional preview field `qualification: {minimum_level: 2, preferred_level: 4}`
 activates this dimension. Both levels are integers 1–5; preferred defaults to 5.

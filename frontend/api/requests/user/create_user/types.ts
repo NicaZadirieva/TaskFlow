@@ -1,4 +1,4 @@
-import { TenantRole } from '@/entities/user.interface';
+import { TenantRole, type RoleQualification } from '@/entities/user.interface';
 
 export interface CreateUserRequest {
 	login: string;
@@ -9,5 +9,5 @@ export interface CreateUserRequest {
 	role: TenantRole;
 	is_active: boolean;
 	hourly_rate?: number;
-	qualification_level?: number | null;
+	qualifications?: RoleQualification[];
 }

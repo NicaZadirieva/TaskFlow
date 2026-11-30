@@ -11,6 +11,6 @@ export function fromUserDto(dto: UserDto): User {
 		role: dto.role,
 		isActive: dto.is_active,
 		hourlyRate: dto.hourly_rate,
-		qualificationLevel: dto.qualification_level
+		qualifications: dto.qualifications ?? []
 	};
 }

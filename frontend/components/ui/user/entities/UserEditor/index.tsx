@@ -1,6 +1,7 @@
 'use client';
 
 import styles from './index.module.css';
+import RoleQualifications from '@/components/ui/user/features/RoleQualifications';
 import { TenantRole, User } from '@/entities/user.interface';
 import { Form, Input, InputNumber, Modal, Select, Switch } from 'antd';
 import { useEffect } from 'react';
@@ -26,7 +27,7 @@ export default function UserEditor({
 				role: editingRecord.role,
 				isActive: editingRecord.isActive,
 				hourlyRate: editingRecord.hourlyRate,
-				qualificationLevel: editingRecord.qualificationLevel ?? null
+				qualifications: editingRecord.qualifications ?? []
 			});
 		}
 	}, [editingRecord, form]);
@@ -42,16 +43,16 @@ export default function UserEditor({
 			if (!editingRecord) {
 				return;
 			}
-			let qualificationLevel: number | null | undefined;
+			let qualifications: User['qualifications'];
 			if (user.role === TenantRole.CLIENT) {
-				qualificationLevel = null;
+				qualifications = [];
 			} else if (qualificationEnabled) {
-				qualificationLevel = user.qualificationLevel ?? null;
+				qualifications = user.qualifications ?? [];
 			}
 			const updated = {
 				...editingRecord,
 				...user,
-				qualificationLevel
+				qualifications
 			};
 			if (await onSave(updated)) {
 				closeEdit();
@@ -73,6 +74,11 @@ export default function UserEditor({
 		>
 			<Form
 				form={form}
+				onValuesChange={(changed) => {
+					if (changed.role === TenantRole.CLIENT) {
+						form.setFieldValue('qualifications', []);
+					}
+				}}
 				layout="vertical"
 				preserve={false}
 				// key заставляет форму пересоздаваться при смене редактируемой записи,
@@ -86,7 +92,7 @@ export default function UserEditor({
 							role: editingRecord.role,
 							isActive: editingRecord.isActive,
 							hourlyRate: editingRecord.hourlyRate,
-							qualificationLevel: editingRecord.qualificationLevel ?? null
+							qualifications: editingRecord.qualifications ?? []
 						}
 						: undefined
 				}
@@ -137,20 +143,7 @@ export default function UserEditor({
 				<Form.Item noStyle shouldUpdate>
 					{({ getFieldValue }) =>
 						qualificationEnabled && getFieldValue('role') !== TenantRole.CLIENT ? (
-							<Form.Item
-								label="Уровень квалификации"
-								name="qualificationLevel"
-								preserve={false}
-								extra="От 1 до 5. Очистите поле, если уровень неизвестен."
-							>
-								<Select
-									allowClear
-									placeholder="Не указан"
-									options={[1, 2, 3, 4, 5].map((value) => ({
-										value, label: `Уровень ${value}`
-									}))}
-								/>
-							</Form.Item>
+							<RoleQualifications />
 						) : null
 					}
 				</Form.Item>

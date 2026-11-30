@@ -31,8 +31,10 @@ class UserService:
             password_hash=get_hashed_password(data.password),
             tenant_id=current_user.tenant_id,
             hourly_rate=data.hourly_rate,
-            qualification_level=(
-                None if data.role.value == "CLIENT" else data.qualification_level
+            qualifications=(
+                []
+                if data.role.value == "CLIENT"
+                else [entry.model_dump() for entry in data.qualifications]
             ),
             is_active=data.is_active,
             role=TenantRole[data.role.value],
@@ -55,9 +57,11 @@ class UserService:
         user.is_active = data.is_active
         user.hourly_rate = None if data.role.value == "CLIENT" else data.hourly_rate
         if user.role == TenantRole.CLIENT:
+            user.qualifications = []
             user.qualification_level = None
-        elif "qualification_level" in data.model_fields_set:
-            user.qualification_level = data.qualification_level
+        elif "qualifications" in data.model_fields_set:
+            user.qualifications = [entry.model_dump() for entry in data.qualifications]
+            user.qualification_level = None
         await self.user_repo.save(user)
 
     async def change_password(
