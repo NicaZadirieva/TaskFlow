@@ -23,11 +23,13 @@ from app.user.service import UserService, get_user_service
         (TenantRole.OWNER, True, 1, 201),
     ],
 )
+@pytest.mark.parametrize("target_role", ["TEAM", "CLIENT"])
 def test_user_creation_requires_active_owner_of_target_tenant(
     role,
     is_active,
     target_tenant,
     expected_status,
+    target_role,
 ):
     user_repo = AsyncMock()
     user_repo.get_by_id.return_value = SimpleNamespace(
@@ -53,7 +55,8 @@ def test_user_creation_requires_active_owner_of_target_tenant(
                 "email": "new@example.com",
                 "password": "secret",
                 "tenant_id": target_tenant,
-                "role": "TEAM" if expected_status == 201 else "OWNER",
+                "role": target_role,
+                "qualification_level": 4,
             },
         )
 
@@ -62,7 +65,8 @@ def test_user_creation_requires_active_owner_of_target_tenant(
         user_repo.save.assert_awaited_once()
         new_user = user_repo.save.call_args.args[0]
         assert new_user.tenant_id == 1
-        assert new_user.role == TenantRole.TEAM
+        assert new_user.role == TenantRole[target_role]
+        assert new_user.qualification_level == (None if target_role == "CLIENT" else 4)
         assert decode_access_token(response.json()["jwt"]) == 20
     else:
         user_repo.get_by_email.assert_not_awaited()

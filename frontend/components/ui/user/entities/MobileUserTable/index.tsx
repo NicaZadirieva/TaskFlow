@@ -44,7 +44,7 @@ export default function MobileUserTable({
 							</Text>
 						</div>
 
-						{qualificationEnabled && (
+						{qualificationEnabled && item.role !== TenantRole.CLIENT && (
 							<Text type="secondary">Квалификация: {item.qualificationLevel ?? 'Не указана'}</Text>
 						)}
 						{onEdit && (

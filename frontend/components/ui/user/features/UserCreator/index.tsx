@@ -34,7 +34,9 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 		try {
 			await createUserReq({
 				...normalized,
-				qualification_level: qualificationEnabled ? normalized.qualification_level : undefined,
+				qualification_level: qualificationEnabled && user.role !== TenantRole.CLIENT
+					? normalized.qualification_level
+					: undefined,
 				tenant_id: tenantId
 			});
 			router.push('/users');
@@ -125,21 +127,26 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 						}
 					</Form.Item>
 
-					{qualificationEnabled && (
-						<Form.Item
-							label="Уровень квалификации"
-							name="qualification_level"
-							extra="От 1 до 5. Пустое значение — уровень неизвестен. Часы не изменяются."
-						>
-							<Select
-								allowClear
-								placeholder="Не указан"
-								options={[1, 2, 3, 4, 5].map((value) => ({
-									value, label: `Уровень ${value}`
-								}))}
-							/>
-						</Form.Item>
-					)}
+					<Form.Item noStyle shouldUpdate>
+						{({ getFieldValue }) =>
+							qualificationEnabled && getFieldValue('role') !== TenantRole.CLIENT ? (
+								<Form.Item
+									label="Уровень квалификации"
+									name="qualification_level"
+									preserve={false}
+									extra="От 1 до 5. Пустое значение — уровень неизвестен. Часы не изменяются."
+								>
+									<Select
+										allowClear
+										placeholder="Не указан"
+										options={[1, 2, 3, 4, 5].map((value) => ({
+											value, label: `Уровень ${value}`
+										}))}
+									/>
+								</Form.Item>
+							) : null
+						}
+					</Form.Item>
 					<Form.Item label="Активен" name="is_active" valuePropName="checked">
 						<Switch />
 					</Form.Item>

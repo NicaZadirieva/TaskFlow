@@ -42,10 +42,16 @@ export default function UserEditor({
 			if (!editingRecord) {
 				return;
 			}
+			let qualificationLevel: number | null | undefined;
+			if (user.role === TenantRole.CLIENT) {
+				qualificationLevel = null;
+			} else if (qualificationEnabled) {
+				qualificationLevel = user.qualificationLevel ?? null;
+			}
 			const updated = {
 				...editingRecord,
 				...user,
-				qualificationLevel: qualificationEnabled ? (user.qualificationLevel ?? null) : undefined
+				qualificationLevel
 			};
 			if (await onSave(updated)) {
 				closeEdit();
@@ -128,21 +134,26 @@ export default function UserEditor({
 					}
 				</Form.Item>
 
-				{qualificationEnabled && (
-					<Form.Item
-						label="Уровень квалификации"
-						name="qualificationLevel"
-						extra="От 1 до 5. Очистите поле, если уровень неизвестен."
-					>
-						<Select
-							allowClear
-							placeholder="Не указан"
-							options={[1, 2, 3, 4, 5].map((value) => ({
-								value, label: `Уровень ${value}`
-							}))}
-						/>
-					</Form.Item>
-				)}
+				<Form.Item noStyle shouldUpdate>
+					{({ getFieldValue }) =>
+						qualificationEnabled && getFieldValue('role') !== TenantRole.CLIENT ? (
+							<Form.Item
+								label="Уровень квалификации"
+								name="qualificationLevel"
+								preserve={false}
+								extra="От 1 до 5. Очистите поле, если уровень неизвестен."
+							>
+								<Select
+									allowClear
+									placeholder="Не указан"
+									options={[1, 2, 3, 4, 5].map((value) => ({
+										value, label: `Уровень ${value}`
+									}))}
+								/>
+							</Form.Item>
+						) : null
+					}
+				</Form.Item>
 				<Form.Item label="Активен" name="isActive" valuePropName="checked">
 					<Switch />
 				</Form.Item>

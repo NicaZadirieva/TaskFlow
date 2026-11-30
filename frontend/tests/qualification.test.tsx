@@ -1,5 +1,7 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import MobileUserTable from '@/components/ui/user/entities/MobileUserTable';
+import DesktopUserTable from '@/components/ui/user/entities/DesktopUserTable';
 import UserEditor from '@/components/ui/user/entities/UserEditor';
 import UserCreator from '@/components/ui/user/features/UserCreator';
 import FitQualificationSummary from '@/components/ui/task/features/FitQualificationSummary';
@@ -92,4 +94,37 @@ it('shows unknown qualification separately from hours and budget', () => {
 	render(<FitQualificationSummary value={{ score: '0', risk: 'unknown' }} />);
 	expect(screen.getByText('Квалификация: не указана', { exact: false })).toBeVisible();
 	expect(screen.getByText('Риск неизвестен')).toBeVisible();
+});
+
+it('hides client qualification in the editor and clears it when saving', async () => {
+	const onSave = vi.fn().mockResolvedValue(true);
+	render(<UserEditor editingRecord={{ ...user, role: TenantRole.CLIENT }} onSave={onSave} onReset={vi.fn()} qualificationEnabled />);
+	expect(screen.queryByLabelText('Уровень квалификации')).not.toBeInTheDocument();
+	fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+	await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ qualificationLevel: null })));
+});
+
+it('removes qualification when switching the creation role to client', async () => {
+	render(<UserCreator tenantId={1} />);
+	fireEvent.change(screen.getByLabelText('Логин'), { target: { value: 'client' } });
+	fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'password123' } });
+	fireEvent.change(screen.getByLabelText('Имя'), { target: { value: 'Клиент' } });
+	fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'client@example.test' } });
+	fireEvent.mouseDown(await screen.findByLabelText('Уровень квалификации'));
+	fireEvent.click(await screen.findByText('Уровень 4'));
+	fireEvent.mouseDown(screen.getByLabelText('Роль'));
+	fireEvent.click(await screen.findByText('CLIENT', { selector: '.ant-select-item-option-content' }));
+	expect(screen.queryByLabelText('Уровень квалификации')).not.toBeInTheDocument();
+	fireEvent.click(screen.getByRole('button', { name: 'Создать' }));
+	await waitFor(() => expect(createUserReq).toHaveBeenCalledWith(expect.objectContaining({ role: TenantRole.CLIENT, qualification_level: undefined })));
+});
+
+it('hides historical client qualification in both user lists', () => {
+	const client = { ...user, role: TenantRole.CLIENT, qualificationLevel: 5 };
+	const mobile = render(<MobileUserTable dataSource={[client]} qualificationEnabled />);
+	expect(screen.queryByText('Квалификация:', { exact: false })).not.toBeInTheDocument();
+	mobile.unmount();
+	render(<DesktopUserTable dataSource={[client]} qualificationEnabled />);
+	expect(screen.queryByRole('cell', { name: '5' })).not.toBeInTheDocument();
+	expect(screen.getByRole('cell', { name: '—' })).toBeInTheDocument();
 });

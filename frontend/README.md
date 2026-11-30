@@ -221,7 +221,8 @@ opened application, not an installable PWA.
 
 Apply the backend migration before starting the application. Enable with
 `FIT_ESTIMATE_QUALIFICATION_ENABLED=true` in `backend/.env` and restart the backend
-(default false). Owners set nullable `qualification_level` (integer 1–5) via user
+(default false). Clients have no qualification level; client forms and lists hide it,
+and creating or updating a CLIENT clears it on the server. Owners set nullable `qualification_level` (integer 1–5) via user
 create/update; omitted on update preserves it, null clears it.
 
 The optional preview field `qualification: {minimum_level: 2, preferred_level: 4}`

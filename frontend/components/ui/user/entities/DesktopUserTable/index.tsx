@@ -39,7 +39,7 @@ export default function DesktopUserTable({
 				/>
 				{qualificationEnabled && (
 					<Column title="Квалификация" key="qualificationLevel"
-						render={(_, record: User) => record.qualificationLevel ?? 'Не указана'} />
+						render={(_, record: User) => record.role === TenantRole.CLIENT ? '—' : record.qualificationLevel ?? 'Не указана'} />
 				)}
 				{onEdit && (
 					<Column
