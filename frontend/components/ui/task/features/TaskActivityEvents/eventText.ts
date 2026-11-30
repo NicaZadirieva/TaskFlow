@@ -18,7 +18,7 @@ export default function eventText(event: Activity): string {
 		return `${decisions[String(event.details.status)] ?? 'Согласование часов'}: ${event.details.base} → ${event.details.hours} ч · Исполнитель #${event.details.user_id} — ${event.details.reason}`;
 	}
 	if (event.kind === 'hours_added') {
-		return `Добавлено часов: ${event.details.hours} · Исполнитель #${event.details.user_id}${event.details.edit_allowed ? ' · Исправление разрешено' : ''}`;
+		return `Добавлено часов: ${event.details.hours} · Исполнитель #${event.details.user_id}${event.details.local_started_at ? ` · Местное начало: ${event.details.local_started_at.replace('T', ' ')}` : ''}${event.details.edit_allowed ? ' · Исправление разрешено' : ''}`;
 	}
 	if (event.kind === 'hours_corrected') {
 		return `Исправлены часы: ${event.details.from} → ${event.details.to}`;

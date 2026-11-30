@@ -31,6 +31,9 @@ class UserService:
             password_hash=get_hashed_password(data.password),
             tenant_id=current_user.tenant_id,
             hourly_rate=data.hourly_rate,
+            work_schedule=data.work_schedule.model_dump(mode="json")
+            if data.work_schedule
+            else None,
             qualifications=(
                 []
                 if data.role.value == "CLIENT"
@@ -56,6 +59,12 @@ class UserService:
         user.role = TenantRole[data.role.value]
         user.is_active = data.is_active
         user.hourly_rate = None if data.role.value == "CLIENT" else data.hourly_rate
+        if "work_schedule" in data.model_fields_set:
+            user.work_schedule = (
+                data.work_schedule.model_dump(mode="json")
+                if data.work_schedule
+                else None
+            )
         if user.role == TenantRole.CLIENT:
             user.qualifications = []
             user.qualification_level = None

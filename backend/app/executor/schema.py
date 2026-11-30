@@ -3,7 +3,15 @@ from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field
+from pydantic import (
+    AliasChoices,
+    AliasPath,
+    BaseModel,
+    ConfigDict,
+    Field,
+    NaiveDatetime,
+    model_validator,
+)
 
 if TYPE_CHECKING:
     from app.executor.models import Executor
@@ -44,6 +52,14 @@ class AddHoursToExecutorRequest(BaseModel):
     user_id: int
     today_hours_to_add: Decimal = Field(ge=0)
     comment: str | None = Field(default=None, max_length=5000)
+    local_started_at: NaiveDatetime | None = None
+
+    @model_validator(mode="after")
+    def validate_local_duration(self) -> "AddHoursToExecutorRequest":
+        """Bound dated work entries while retaining legacy duration-only requests."""
+        if self.local_started_at is not None and self.today_hours_to_add > 24:
+            raise ValueError("A work entry cannot exceed 24 hours")
+        return self
 
 
 class AddHoursToExecutorResponse(BaseModel):

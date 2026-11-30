@@ -1,0 +1,43 @@
+from datetime import time
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class WorkSchedule(BaseModel):
+    strategy: Literal["interval", "daily_norm"] = "interval"
+    start: time = time(9)
+    end: time = time(18)
+    daily_hours: Decimal = Field(default=Decimal(8), gt=0, le=24, decimal_places=2)
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def validate_interval(self) -> "WorkSchedule":
+        """Require minute precision and local wall times; allow overnight shifts."""
+        if any(t.tzinfo or t.second or t.microsecond for t in (self.start, self.end)):
+            raise ValueError("Working hours must be local times with minute precision")
+        if self.start == self.end:
+            raise ValueError("Working interval must have different start and end")
+        return self
+
+
+class AssignmentScheduleRequest(BaseModel):
+    task_id: int
+    user_id: int
+    work_schedule: WorkSchedule | None = None
+
+
+class OvertimeMember(BaseModel):
+    user_id: int
+    name: str
+    hours: Decimal
+    cost: Decimal
+    assignments: int
+
+
+class OvertimeStatistics(BaseModel):
+    members: list[OvertimeMember] = Field(default_factory=list)
+    assignments: int = 0
+    participants: int = 0
+    indicator: Decimal = Decimal(0)

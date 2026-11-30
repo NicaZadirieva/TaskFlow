@@ -5,6 +5,7 @@ import { Alert, Button, Card, Skeleton, Statistic, Typography } from 'antd';
 import Link from 'next/link';
 import getTaskStatisticsReq from '@/api/requests/task/get_statistics/client/req';
 import styles from './TaskAnalytics.module.css';
+import OvertimeAnalytics from '../../entities/OvertimeAnalytics';
 
 /** Displays live analytics for the selected project's accessible tasks. */
 export default function TaskAnalytics({ projectId }: { projectId: number }) {
@@ -95,6 +96,7 @@ export default function TaskAnalytics({ projectId }: { projectId: number }) {
 					затраты рассчитаны по часам и ставкам исполнителей.
 				</Typography.Paragraph>
 			</Card>
+			{data.overtime && <OvertimeAnalytics data={data.overtime} />}
 		</section>
 	);
 }

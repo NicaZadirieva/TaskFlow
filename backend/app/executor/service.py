@@ -13,6 +13,7 @@ from app.executor.schema import (
     ReassignedUserTaskRequest,
     RemoveUserFromTaskRequest,
 )
+from app.overtime.schema import AssignmentScheduleRequest
 from app.project.repository import ProjectRepositoryDeps
 from app.task.models import TaskActivity
 from app.user.models import TenantRole, User
@@ -57,6 +58,20 @@ def can_add_assignee_hours(user: User, assignee_id: int) -> bool:
 
 
 class ExecutorService:
+    async def change_work_schedule(
+        self, tenant_id: int, dto: AssignmentScheduleRequest
+    ) -> None:
+        """Save a current assignment's override; null restores profile defaults."""
+        assignment = await self.executor_repo.get_by_task_and_user(
+            dto.task_id, dto.user_id, tenant_id, for_update=True
+        )
+        if assignment is None or assignment.removed or not assignment.is_active:
+            raise HTTPException(404, "Active assignment not found")
+        assignment.work_schedule = (
+            dto.work_schedule.model_dump(mode="json") if dto.work_schedule else None
+        )
+        await self.executor_repo.save(assignment)
+
     def __init__(
         self,
         executor_repo: ExecutorRepoDeps,
@@ -110,6 +125,8 @@ class ExecutorService:
             if not entry.details.get("edit_allowed"):
                 raise HTTPException(403, "Owner approval required")
             previous = Decimal(entry.details["hours"])
+            if entry.details.get("local_started_at") and hours > 24:
+                raise HTTPException(422, "A work entry cannot exceed 24 hours")
             total = (assignment.hours or Decimal(0)) + hours - previous
             if total < 0 or total > Decimal("9999.99"):
                 raise HTTPException(409, "Correction conflicts with assignment total")

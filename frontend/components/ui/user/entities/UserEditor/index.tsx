@@ -1,6 +1,8 @@
 'use client';
 
 import styles from './index.module.css';
+import WorkScheduleFields from '@/components/ui/shared/WorkScheduleFields';
+import { defaultWorkSchedule } from '@/entities/work-schedule.interface';
 import RoleQualifications from '@/components/ui/user/features/RoleQualifications';
 import { TenantRole, User } from '@/entities/user.interface';
 import { Form, Input, InputNumber, Modal, Select, Switch } from 'antd';
@@ -23,6 +25,7 @@ export default function UserEditor({
 		if (editingRecord) {
 			form.setFieldsValue({
 				name: editingRecord.name,
+				work_schedule: editingRecord.work_schedule ?? defaultWorkSchedule,
 				email: editingRecord.email,
 				role: editingRecord.role,
 				isActive: editingRecord.isActive,
@@ -88,6 +91,8 @@ export default function UserEditor({
 					editingRecord
 						? {
 							name: editingRecord.name,
+							work_schedule:
+									editingRecord.work_schedule ?? defaultWorkSchedule,
 							email: editingRecord.email,
 							role: editingRecord.role,
 							isActive: editingRecord.isActive,
@@ -142,13 +147,21 @@ export default function UserEditor({
 
 				<Form.Item noStyle shouldUpdate>
 					{({ getFieldValue }) =>
-						qualificationEnabled && getFieldValue('role') !== TenantRole.CLIENT ? (
-							<RoleQualifications />
-						) : null
+						qualificationEnabled &&
+						getFieldValue('role') !== TenantRole.CLIENT ? (
+								<RoleQualifications />
+							) : null
 					}
 				</Form.Item>
 				<Form.Item label="Активен" name="isActive" valuePropName="checked">
 					<Switch />
+				</Form.Item>
+				<Form.Item noStyle shouldUpdate>
+					{({ getFieldValue }) =>
+						getFieldValue('role') !== TenantRole.CLIENT ? (
+							<WorkScheduleFields />
+						) : null
+					}
 				</Form.Item>
 			</Form>
 		</Modal>

@@ -1,5 +1,10 @@
+import type { WorkSchedule } from '@/entities/work-schedule.interface';
+
 export interface ExecutorShortOut {
+	work_schedule?: WorkSchedule | null;
+	effective_work_schedule?: WorkSchedule;
 	id: number;
+	task_id?: number;
 	user_id: number;
 
 	name: string;

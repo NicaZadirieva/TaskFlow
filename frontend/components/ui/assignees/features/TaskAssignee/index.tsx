@@ -6,6 +6,7 @@ import { Button, Space, Tooltip } from 'antd';
 import { Executor } from '@/entities/executor.interface';
 import { DeleteOutlined, UndoOutlined } from '@ant-design/icons';
 import styles from './index.module.css';
+import AssignmentWorkSchedule from '../AssignmentWorkSchedule';
 
 export default function TaskAssignee({
 	assignee,
@@ -20,6 +21,7 @@ export default function TaskAssignee({
 }) {
 	const overdue = (assignee.hours ?? 0) > (assignee.planned ?? 0);
 	const removed = !!assignee.removed;
+	const schedule = assignee.effective_work_schedule;
 
 	return (
 		<div
@@ -42,6 +44,19 @@ export default function TaskAssignee({
 						assignee.roleInTask
 					)}
 				</div>
+				{schedule && (
+					<div className={styles.role}>
+						{schedule.strategy === 'daily_norm'
+							? `Норма: ${schedule.daily_hours} ч/день`
+							: `Местный интервал: ${schedule.start.slice(0, 5)}–${schedule.end.slice(0, 5)}`}
+					</div>
+				)}
+				{canEdit && !removed && assignee.taskId && (
+					<AssignmentWorkSchedule
+						assignee={assignee}
+						taskId={assignee.taskId}
+					/>
+				)}
 			</div>
 
 			<span

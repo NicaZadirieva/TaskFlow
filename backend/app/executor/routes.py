@@ -25,6 +25,7 @@ from app.executor.service import (
     can_add_assignee_hours,
     get_assignment_hours_response,
 )
+from app.overtime.schema import AssignmentScheduleRequest
 from app.planned_hours.routes import router as planned_hours_router
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.user.service import UserServiceDeps
@@ -32,6 +33,19 @@ from app.user.service import UserServiceDeps
 router = APIRouter(prefix="/v1/executor", tags=["Executors"])
 router.include_router(planned_hours_router)
 logger = logging.getLogger(__name__)
+
+
+@router.put("/work-schedule", status_code=204)
+async def change_work_schedule(
+    dto: AssignmentScheduleRequest,
+    service: ExecutorServiceDeps,
+    current_user: ActiveUserDeps,
+    access: TaskAccessDeps,
+):
+    """Let the owner override local working hours for an accessible assignment."""
+    access.require_owner()
+    await access.require_task(dto.task_id)
+    await service.change_work_schedule(current_user.tenant_id, dto)
 
 
 @router.put("/hours/{event_id}/permission", status_code=204)

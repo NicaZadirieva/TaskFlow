@@ -9,6 +9,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.executor.models import Executor
 from app.executor.schema import AddHoursToExecutorRequest
 from app.github_label.models import GithubLabel
+from app.overtime.schema import WorkSchedule
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Task, TaskActivity
@@ -69,6 +70,21 @@ class ExecutorRepository:
             await self.db_session.rollback()
             raise HTTPException(404, "Active assignment not found")
         if actor_id is not None:
+            local_details = {}
+            if dto.local_started_at is not None:
+                specialist = await self.db_session.scalar(
+                    select(User).where(
+                        User.id == dto.user_id, User.tenant_id == tenant_id
+                    )
+                )
+                schedule = WorkSchedule.model_validate(
+                    assigned.work_schedule or specialist.work_schedule or {}
+                )
+                local_details = {
+                    "local_started_at": dto.local_started_at.isoformat(),
+                    "work_schedule": schedule.model_dump(mode="json"),
+                    "hourly_rate": assigned.hourly_rate,
+                }
             self.db_session.add(
                 TaskActivity(
                     task_id=dto.task_id,
@@ -80,6 +96,7 @@ class ExecutorRepository:
                         "user_id": dto.user_id,
                         "hours": str(hours),
                         "edit_allowed": False,
+                        **local_details,
                     },
                 )
             )

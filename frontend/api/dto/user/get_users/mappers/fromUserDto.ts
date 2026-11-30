@@ -5,6 +5,7 @@ import type { User } from '@/entities/user.interface';
 export function fromUserDto(dto: UserDto): User {
 	return {
 		id: dto.id,
+		work_schedule: dto.work_schedule,
 		name: dto.name,
 		login: dto.login,
 		email: dto.email,

@@ -9,6 +9,7 @@ from sqlalchemy.types import Numeric
 
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
+from app.overtime.repository import get_overtime_statistics
 from app.project.models import Project
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
@@ -125,6 +126,9 @@ class TaskRepository:
         rows = selections.all()
         result["urgent_task_ids"] = [row.id for row in rows if row.urgent]
         result["overdue_task_ids"] = [row.id for row in rows if row.overdue]
+        result["overtime"] = await get_overtime_statistics(
+            self.db_session, user, project_id
+        )
         return result
 
     async def list_activity(self, task_id: int, user: User):

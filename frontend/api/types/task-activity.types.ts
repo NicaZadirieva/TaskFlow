@@ -13,6 +13,7 @@ export interface TaskActivity {
 		| 'removed'
 		| 'reassigned';
 	details: {
+		local_started_at?: string;
 		base?: string;
 		status?: 'pending' | 'accepted' | 'meeting';
 		hours?: string;
