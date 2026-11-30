@@ -1,3 +1,5 @@
+import type { WorkSchedule } from './work-schedule.interface';
+
 export enum TenantRole {
 	OWNER = 'OWNER',
 	CLIENT = 'CLIENT',
@@ -10,6 +12,7 @@ export interface RoleQualification {
 }
 
 export interface User {
+	work_schedule?: WorkSchedule;
 	id: number;
 	name: string;
 	email: string;

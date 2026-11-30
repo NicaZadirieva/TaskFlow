@@ -283,6 +283,8 @@ class TestGetUsers:
         user.email = kwargs.get("email", "a@a.com")
         user.is_active = kwargs.get("is_active", True)
         user.hourly_rate = kwargs.get("hourly_rate", 100)
+        user.work_schedule = kwargs.get("work_schedule")
+        user.qualifications = kwargs.get("qualifications", [])
         # role — ORM-объект со значением .value
         role_enum = MagicMock()
         role_enum.value = kwargs.get("role_value", "OWNER")
@@ -314,6 +316,8 @@ class TestGetUsers:
             "is_active": True,
             "hourly_rate": 100,
             "login": "alice",
+            "qualifications": [],
+            "work_schedule": {"strategy": "interval", "start": "09:00:00", "end": "18:00:00", "daily_hours": "8"},
         }
         assert body["users"][1]["role"] == "TEAM"
         assert body["users"][1]["name"] == "Bob"

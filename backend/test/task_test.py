@@ -158,6 +158,9 @@ class TestSchemas:
 
         executor = MagicMock()
         executor.id = 1
+        executor.task_id = 1
+        executor.work_schedule = None
+        executor.effective_work_schedule = {}
         executor.user_id = 42
         executor.user = user
         executor.role_in_task = "executor"
@@ -398,6 +401,9 @@ class TestListAllTasks:
         executor.id = 1
         executor.user_id = 42
         executor.user = exec_user
+        executor.task_id = 1
+        executor.work_schedule = None
+        executor.effective_work_schedule = {}
         executor.role_in_task = "executor"
         executor.is_active = True
         executor.removed = False

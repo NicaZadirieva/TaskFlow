@@ -1,18 +1,21 @@
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import selectinload, with_loader_criteria
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.executor.models import Executor
 from app.executor.schema import AddHoursToExecutorRequest
 from app.github_label.models import GithubLabel
+from app.overtime.schema import WorkSchedule
+from app.overtime.service import mark_overtime_estimates
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Task, TaskActivity
-from app.user.models import User
+from app.user.models import TenantRole, User
 
 
 class ExecutorRepository:
@@ -44,6 +47,8 @@ class ExecutorRepository:
         dto: AddHoursToExecutorRequest,
         actor_id: int | None = None,
     ) -> Executor:
+        if dto.local_started_at is not None and actor_id is not None:
+            await self.lock_work_tasks(tenant_id, dto.user_id)
         hours = dto.today_hours_to_add.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         stmt = (
             update(Executor)
@@ -69,6 +74,21 @@ class ExecutorRepository:
             await self.db_session.rollback()
             raise HTTPException(404, "Active assignment not found")
         if actor_id is not None:
+            local_details = {}
+            if dto.local_started_at is not None:
+                specialist = await self.db_session.scalar(
+                    select(User).where(
+                        User.id == dto.user_id, User.tenant_id == tenant_id
+                    )
+                )
+                schedule = WorkSchedule.model_validate(
+                    assigned.work_schedule or specialist.work_schedule or {}
+                )
+                local_details = {
+                    "local_started_at": dto.local_started_at.isoformat(),
+                    "work_schedule": schedule.model_dump(mode="json"),
+                    "hourly_rate": assigned.hourly_rate,
+                }
             self.db_session.add(
                 TaskActivity(
                     task_id=dto.task_id,
@@ -80,6 +100,7 @@ class ExecutorRepository:
                         "user_id": dto.user_id,
                         "hours": str(hours),
                         "edit_allowed": False,
+                        **local_details,
                     },
                 )
             )
@@ -93,9 +114,102 @@ class ExecutorRepository:
                     details={"text": dto.comment.strip()},
                 )
             )
+        if dto.local_started_at is not None and actor_id is not None:
+            await self.db_session.flush()
+            await mark_overtime_estimates(self, dto.user_id, tenant_id, actor_id)
         await self.db_session.commit()
         await self.db_session.refresh(assigned)
         return assigned
+
+    async def get_work_entries(self, tenant_id: int, user_id: int) -> list[dict]:
+        """Load this specialist's tenant-scoped entries across tasks for daily accounting."""
+        events = await self.db_session.scalars(
+            select(TaskActivity).where(
+                TaskActivity.tenant_id == tenant_id,
+                TaskActivity.kind == "hours_added",
+                TaskActivity.details["user_id"].as_integer() == user_id,
+            )
+        )
+        return [{**event.details, "id": event.id} for event in events]
+
+    async def lock_work_tasks(self, tenant_id: int, user_id: int) -> None:
+        """Lock a specialist's current tasks in ID order before changing dated work entries."""
+        await self.db_session.execute(
+            select(Task.id)
+            .join(Executor, Executor.task_id == Task.id)
+            .where(
+                Task.tenant_id == tenant_id,
+                Executor.tenant_id == tenant_id,
+                Executor.user_id == user_id,
+                Executor.removed.is_(False),
+                Executor.is_active.is_(True),
+            )
+            .order_by(Task.id)
+            .with_for_update(of=Task)
+        )
+
+    async def get_work_assignments(
+        self, tenant_id: int, user_id: int
+    ) -> list[Executor]:
+        """Return active internal assignments eligible for automatic estimate marking."""
+        return list(
+            await self.db_session.scalars(
+                select(Executor)
+                .join(User, User.id == Executor.user_id)
+                .join(Task, Task.id == Executor.task_id)
+                .where(
+                    Executor.tenant_id == tenant_id,
+                    Executor.user_id == user_id,
+                    Executor.removed.is_(False),
+                    Executor.is_active.is_(True),
+                    User.tenant_id == tenant_id,
+                    User.is_active.is_(True),
+                    User.role.in_([TenantRole.OWNER, TenantRole.TEAM]),
+                    Task.tenant_id == tenant_id,
+                    or_(
+                        Task.project_id.is_(None), Task.project.has(tenant_id=tenant_id)
+                    ),
+                )
+                .order_by(Executor.task_id)
+            )
+        )
+
+    async def record_overtime_estimation(
+        self, task_id: int, tenant_id: int, actor_id: int, user_id: int, hours: Decimal
+    ) -> None:
+        """Mark a locked tenant task and record the overtime reason once, without committing."""
+        task = await self.get_task_for_update(task_id, tenant_id)
+        if task is None:
+            return
+        existing = await self.db_session.scalar(
+            select(TaskActivity.id)
+            .where(
+                TaskActivity.task_id == task_id,
+                TaskActivity.tenant_id == tenant_id,
+                TaskActivity.kind == "estimation_failed",
+                TaskActivity.details["source"].as_string() == "overtime",
+            )
+            .limit(1)
+        )
+        if not task.estimation_failed:
+            task.estimation_failed = True
+            task.version += 1
+            task.updated_at = datetime.now(UTC)
+        if existing is None:
+            self.db_session.add(
+                TaskActivity(
+                    task_id=task_id,
+                    tenant_id=tenant_id,
+                    actor_id=actor_id,
+                    kind="estimation_failed",
+                    details={
+                        "source": "overtime",
+                        "reason": "Переработка",
+                        "user_id": user_id,
+                        "hours": str(hours.quantize(Decimal("0.01"))),
+                    },
+                )
+            )
 
     async def get_hours_entry(
         self, event_id: int, task_id: int, tenant_id: int, *, for_update: bool = False

@@ -13,6 +13,7 @@ from pydantic import (
     computed_field,
 )
 
+from app.overtime.schema import OvertimeStatistics, WorkSchedule
 from app.task.models import Priority, Status
 
 
@@ -77,6 +78,7 @@ class AdminGetAllTasksResponse(BaseModel):
 
 
 class TaskStatisticsOut(BaseModel):
+    overtime: OvertimeStatistics | None = None
     urgent_task_ids: list[int]
     overdue_task_ids: list[int]
     urgent_tasks: int
@@ -278,6 +280,9 @@ class ExecutorShortOut(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
     id: int
+    work_schedule: WorkSchedule | None = None
+    effective_work_schedule: WorkSchedule = Field(default_factory=WorkSchedule)
+    task_id: int
     user_id: int
 
     # name/login — через связанного User

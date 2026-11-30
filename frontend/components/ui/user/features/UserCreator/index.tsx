@@ -1,5 +1,7 @@
 'use client';
 import styles from './index.module.css';
+import WorkScheduleFields from '@/components/ui/shared/WorkScheduleFields';
+import { defaultWorkSchedule } from '@/entities/work-schedule.interface';
 import RoleQualifications from '@/components/ui/user/features/RoleQualifications';
 import type { CreateUserRequest } from '@/api/requests/user/create_user/types';
 import { TenantRole } from '@/entities/user.interface';
@@ -36,9 +38,10 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 		try {
 			await createUserReq({
 				...normalized,
-				qualifications: qualificationEnabled && user.role !== TenantRole.CLIENT
-					? normalized.qualifications
-					: undefined,
+				qualifications:
+					qualificationEnabled && user.role !== TenantRole.CLIENT
+						? normalized.qualifications
+						: undefined,
 				tenant_id: tenantId
 			});
 			router.push('/users');
@@ -68,6 +71,7 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 					layout="vertical"
 					initialValues={{
 						role: TenantRole.TEAM,
+						work_schedule: defaultWorkSchedule,
 						is_active: true,
 						qualifications: []
 					}}
@@ -138,13 +142,21 @@ export default function UserCreator({ tenantId }: { tenantId: number }) {
 
 					<Form.Item noStyle shouldUpdate>
 						{({ getFieldValue }) =>
-							qualificationEnabled && getFieldValue('role') !== TenantRole.CLIENT ? (
-								<RoleQualifications />
-							) : null
+							qualificationEnabled &&
+							getFieldValue('role') !== TenantRole.CLIENT ? (
+									<RoleQualifications />
+								) : null
 						}
 					</Form.Item>
 					<Form.Item label="Активен" name="is_active" valuePropName="checked">
 						<Switch />
+					</Form.Item>
+					<Form.Item noStyle shouldUpdate>
+						{({ getFieldValue }) =>
+							getFieldValue('role') !== TenantRole.CLIENT ? (
+								<WorkScheduleFields />
+							) : null
+						}
 					</Form.Item>
 					<Space wrap>
 						<Button type="primary" htmlType="submit" loading={saving}>

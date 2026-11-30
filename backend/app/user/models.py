@@ -37,6 +37,7 @@ class User(Base):
     hourly_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
     qualification_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
     qualifications: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    work_schedule: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     tenant: Mapped["Tenant"] = relationship(back_populates="users")  # type: ignore  # noqa: F821
     executors: Mapped[list["Executor"]] = relationship(  # type: ignore  # noqa: F821
@@ -57,6 +58,7 @@ class User(Base):
         hourly_rate: int | None = None,
         qualification_level: int | None = None,
         qualifications: list[dict] | None = None,
+        work_schedule: dict | None = None,
     ):
         if tenant_id is not None:
             self.tenant_id = tenant_id
@@ -69,3 +71,4 @@ class User(Base):
         self.hourly_rate = hourly_rate
         self.qualification_level = qualification_level
         self.qualifications = qualifications or []
+        self.work_schedule = work_schedule

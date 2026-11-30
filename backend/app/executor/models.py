@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
     ForeignKey,
@@ -51,6 +52,7 @@ class Executor(Base):
 
     # значение для роли текущего исполнителя этой задачи
     hourly_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    work_schedule: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     assigned_by: Mapped[int | None] = mapped_column(
         ForeignKey("user.id"), nullable=True
@@ -71,6 +73,17 @@ class Executor(Base):
     removed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     remove_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     reassigned_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    @property
+    def effective_work_schedule(self) -> dict:
+        """Resolve an assignment override before the specialist's profile default."""
+        from app.overtime.schema import WorkSchedule
+
+        return (
+            self.work_schedule
+            or getattr(self.user, "work_schedule", None)
+            or WorkSchedule().model_dump(mode="json")
+        )
 
     def __init__(
         self,

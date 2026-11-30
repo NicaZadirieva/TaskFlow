@@ -126,7 +126,7 @@ def test_statistics_excludes_done_counts_and_handles_empty_scope(api):
     data = client.get("/v1/task/statistics").json()
     assert data["urgent_task_ids"] == data["overdue_task_ids"] == []
     assert all(
-        float(value) == 0 for key, value in data.items() if not key.endswith("_ids")
+        float(value) == 0 for key, value in data.items() if not key.endswith("_ids") and key != "overtime"
     )
 
 
@@ -324,6 +324,71 @@ def test_planned_hours_warnings_use_actual_hours_and_ignore_done(api):
         session.get(Task, 1).status = Status.DONE
         session.commit()
     assert client.get("/v1/task/deadline-warnings").json() == []
+
+
+def test_existing_assignment_inherits_profile_and_accepts_schedule_without_reassignment(api):
+    client, _, engine = api
+    before = client.get("/v1/task/1").json()["executors"]
+    specialist = next(item for item in before if item["user_id"] == 4)
+    assert specialist["effective_work_schedule"]["start"] == "09:00:00"
+    with Session(engine) as session:
+        session.get(User, 4).work_schedule = {"strategy": "daily_norm", "daily_hours": "6"}
+        session.commit()
+    inherited = next(item for item in client.get("/v1/task/1").json()["executors"] if item["user_id"] == 4)
+    assert inherited["effective_work_schedule"]["daily_hours"] == "6"
+    assert client.put("/v1/executor/work-schedule", json={"task_id": 1, "user_id": 4,
+        "work_schedule": {"strategy": "interval", "start": "11:00", "end": "19:00"}}).status_code == 204
+    after = client.get("/v1/task/1").json()["executors"]
+    updated = next(item for item in after if item["user_id"] == 4)
+    assert updated["id"] == specialist["id"]
+    assert updated["hours"] == specialist["hours"]
+    assert updated["effective_work_schedule"]["start"] == "11:00:00"
+    assert len(after) == len(before)
+
+
+def test_overtime_local_schedule_cost_access_and_current_participants(api):
+    client, actor, engine = api
+    with Session(engine) as session:
+        assignment = session.scalar(select(Executor).where(Executor.task_id == 1, Executor.user_id == 4))
+        assignment_id = assignment.id
+        assignment.hourly_rate = 1500
+        session.get(User, 4).work_schedule = {"strategy": "interval", "start": "10:00", "end": "17:00", "daily_hours": "8"}
+        session.commit()
+    assignee = next(item for item in client.get("/v1/task/1").json()["executors"] if item["user_id"] == 4)
+    assert assignee["effective_work_schedule"]["start"] == "10:00:00"
+    payload = {"id": assignment_id, "task_id": 1, "user_id": 4, "today_hours_to_add": 2,
+               "local_started_at": "2026-11-30T17:00:00"}
+    assert client.put("/v1/executor/hours/add", json=payload).status_code == 200
+    result = client.get("/v1/task/statistics?project_id=1").json()["overtime"]
+    assert (result["assignments"], result["participants"], float(result["indicator"])) == (1, 2, 0.5)
+    member = next(item for item in result["members"] if item["user_id"] == 4)
+    assert float(member["hours"]) == 2
+    assert float(member["cost"]) == 3000
+    assert member["task_ids"] == [1]
+    assert client.get("/v1/task/1").json()["estimation_failed"] is True
+    warnings = client.get("/v1/task/overtime-warnings").json()
+    assert len(warnings) == 1
+    assert warnings[0]["task_ids"] == [1]
+    assert float(warnings[0]["cost"]) == 3000
+    events = client.get("/v1/task/1/activity").json()
+    assert any(event["kind"] == "estimation_failed" and event["details"].get("reason") == "Переработка" for event in events)
+    actor["id"] = 2
+    assert client.get("/v1/task/overtime-warnings").json() == []
+    assert client.get("/v1/task/statistics?project_id=1").json()["overtime"] is None
+    assert client.put("/v1/executor/work-schedule", json={"task_id": 1, "user_id": 4}).status_code == 403
+    actor["id"] = 6
+    assert client.get("/v1/task/overtime-warnings").json() == []
+    assert client.put("/v1/executor/work-schedule", json={"task_id": 1, "user_id": 4}).status_code == 404
+    assert client.get("/v1/task/statistics?project_id=1").json()["overtime"]["participants"] == 0
+    actor["id"] = 1
+    assert client.put("/v1/executor/work-schedule", json={"task_id": 1, "user_id": 4,
+        "work_schedule": {"strategy": "daily_norm", "daily_hours": "4"}}).status_code == 204
+    # Changing the policy does not rewrite previously recorded interval overtime.
+    assert float(client.get("/v1/task/statistics?project_id=1").json()["overtime"]["members"][0]["cost"]) == 3000
+    assert client.put("/v1/executor/hours/add", json={**payload, "local_started_at": "2026-11-30T17:00:00+03:00"}).status_code == 422
+    assert client.post("/v1/executor/remove", json={"task_id": 1, "user_id": 4}).status_code == 200
+    result = client.get("/v1/task/statistics?project_id=1").json()["overtime"]
+    assert (result["assignments"], result["participants"]) == (0, 1)
 
 
 @pytest.fixture

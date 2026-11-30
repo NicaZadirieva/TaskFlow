@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING, Annotated
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
+from app.overtime.schema import WorkSchedule
+
 if TYPE_CHECKING:
     from app.user.models import User
 
@@ -23,6 +25,7 @@ class RoleQualification(BaseModel):
 
 
 class UserQualificationsRequest(BaseModel):
+    work_schedule: WorkSchedule | None = None
     qualifications: list[RoleQualification] = Field(default_factory=list)
     # A legacy scalar cannot identify a working role.
     qualification_level: None = None
@@ -59,6 +62,7 @@ class UserLoginRequest(BaseModel):
 
 
 class UserDto(BaseModel):
+    work_schedule: WorkSchedule = Field(default_factory=WorkSchedule)
     id: int
     login: str
     tenant_id: int
@@ -105,6 +109,7 @@ def users_response(users: Iterable["User"]) -> GetUsersResponse:
                 is_active=user.is_active,
                 hourly_rate=user.hourly_rate,
                 qualifications=user.qualifications,
+                work_schedule=getattr(user, "work_schedule", None) or WorkSchedule(),
                 login=user.login,
             )
             for user in users

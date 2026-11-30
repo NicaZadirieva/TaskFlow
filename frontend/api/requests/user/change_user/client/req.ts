@@ -16,6 +16,7 @@ export default async function changeUserReq(id: number, user: User) {
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({
 			id: user.id,
+			work_schedule: user.work_schedule,
 			name: user.name,
 			login: user.login,
 			email: user.email,

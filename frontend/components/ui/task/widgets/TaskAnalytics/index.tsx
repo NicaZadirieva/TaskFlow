@@ -5,6 +5,7 @@ import { Alert, Button, Card, Skeleton, Statistic, Typography } from 'antd';
 import Link from 'next/link';
 import getTaskStatisticsReq from '@/api/requests/task/get_statistics/client/req';
 import styles from './TaskAnalytics.module.css';
+import OvertimeAnalytics from '../../entities/OvertimeAnalytics';
 
 /** Displays live analytics for the selected project's accessible tasks. */
 export default function TaskAnalytics({ projectId }: { projectId: number }) {
@@ -30,71 +31,74 @@ export default function TaskAnalytics({ projectId }: { projectId: number }) {
 	}
 	const data = statistics.data;
 	return (
-		<section aria-label="Аналитика задач" className={styles.grid}>
-			<Card
-				title={
-					<Link
-						href={`/tasks?view=list&ids=${data.urgent_task_ids.join(',') || '0'}`}
-					>
-						Срочные задачи
-					</Link>
-				}
-			>
-				<Statistic title="Требуют внимания" value={data.urgent_tasks} />
-				<Typography.Paragraph type="secondary" className={styles.hint}>
-					Незавершённые задачи с высоким или критическим приоритетом.
-				</Typography.Paragraph>
-			</Card>
-			<Card
-				title={
-					<Link
-						href={`/tasks?view=list&ids=${data.overdue_task_ids.join(',') || '0'}`}
-					>
-						Просроченные задачи
-					</Link>
-				}
-			>
-				<Statistic title="Не завершены в срок" value={data.overdue_tasks} />
-				<Typography.Paragraph type="secondary" className={styles.hint}>
-					Срок выполнения уже прошёл, а задачи ещё не завершены.
-				</Typography.Paragraph>
-			</Card>
-			<Card title="Бюджет и время">
-				<div className={styles.totals}>
-					<Statistic
-						title="Плановый бюджет"
-						value={Number(data.estimated_budget)}
-						suffix="₽"
-						precision={2}
-						groupSeparator=" "
-					/>
-					<Statistic
-						title="Фактические затраты"
-						value={Number(data.actual_budget)}
-						suffix="₽"
-						precision={2}
-						groupSeparator=" "
-					/>
-					<Statistic
-						title="Запланировано времени"
-						value={Number(data.estimated_hours)}
-						suffix="ч"
-						precision={2}
-						groupSeparator=" "
-					/>
-					<Statistic
-						title="Потрачено времени"
-						value={Number(data.actual_hours)}
-						suffix="ч"
-						precision={2}
-						groupSeparator=" "
-					/>
-				</div>
-				<Typography.Paragraph type="secondary" className={styles.hint}>
-					По задачам выбранного проекта, включая завершённые. Фактические
-					затраты рассчитаны по часам и ставкам исполнителей.
-				</Typography.Paragraph>
-			</Card>
+		<section aria-label="Аналитика задач" className={styles.layout}>
+			<div className={styles.grid}>
+				<Card
+					title={
+						<Link
+							href={`/tasks?view=list&ids=${data.urgent_task_ids.join(',') || '0'}`}
+						>
+							Срочные задачи
+						</Link>
+					}
+				>
+					<Statistic title="Требуют внимания" value={data.urgent_tasks} />
+					<Typography.Paragraph type="secondary" className={styles.hint}>
+						Незавершённые задачи с высоким или критическим приоритетом.
+					</Typography.Paragraph>
+				</Card>
+				<Card
+					title={
+						<Link
+							href={`/tasks?view=list&ids=${data.overdue_task_ids.join(',') || '0'}`}
+						>
+							Просроченные задачи
+						</Link>
+					}
+				>
+					<Statistic title="Не завершены в срок" value={data.overdue_tasks} />
+					<Typography.Paragraph type="secondary" className={styles.hint}>
+						Срок выполнения уже прошёл, а задачи ещё не завершены.
+					</Typography.Paragraph>
+				</Card>
+				<Card title="Бюджет и время">
+					<div className={styles.totals}>
+						<Statistic
+							title="Плановый бюджет"
+							value={Number(data.estimated_budget)}
+							suffix="₽"
+							precision={2}
+							groupSeparator=" "
+						/>
+						<Statistic
+							title="Фактические затраты"
+							value={Number(data.actual_budget)}
+							suffix="₽"
+							precision={2}
+							groupSeparator=" "
+						/>
+						<Statistic
+							title="Запланировано времени"
+							value={Number(data.estimated_hours)}
+							suffix="ч"
+							precision={2}
+							groupSeparator=" "
+						/>
+						<Statistic
+							title="Потрачено времени"
+							value={Number(data.actual_hours)}
+							suffix="ч"
+							precision={2}
+							groupSeparator=" "
+						/>
+					</div>
+					<Typography.Paragraph type="secondary" className={styles.hint}>
+						По задачам выбранного проекта, включая завершённые. Фактические
+						затраты рассчитаны по часам и ставкам исполнителей.
+					</Typography.Paragraph>
+				</Card>
+			</div>
+			{data.overtime && <OvertimeAnalytics data={data.overtime} />}
 		</section>
 	);
 }

@@ -25,6 +25,7 @@ interface Props {
 	onClose: () => void;
 }
 interface TimeEntry {
+	local_started_at: string;
 	hours: number;
 	minutes: number;
 	comment: string;
@@ -50,6 +51,11 @@ export default function UpdateTimeCostModal({
 	}, [open, assignee, form]);
 
 	const handleSave = async () => {
+		try {
+			await form.validateFields();
+		} catch {
+			return;
+		}
 		const totalHours = hours + minutes / 60;
 
 		if (
@@ -73,10 +79,12 @@ export default function UpdateTimeCostModal({
 				task_id: taskId,
 				user_id: assignee.userId,
 				today_hours_to_add: totalHours,
+				local_started_at: form.getFieldValue('local_started_at'),
 				comment: form.getFieldValue('comment')?.trim() || undefined
 			});
 			void queryClient.invalidateQueries({ queryKey: ['tasks'] });
 			void queryClient.invalidateQueries({ queryKey: ['deadline-warnings'] });
+			void queryClient.invalidateQueries({ queryKey: ['overtime-warnings'] });
 			void queryClient.invalidateQueries({ queryKey: ['task', taskId] });
 			message.success(`Добавлено: ${hours} ч ${minutes} мин`);
 			onClose();
@@ -90,7 +98,7 @@ export default function UpdateTimeCostModal({
 	return (
 		<Modal
 			open={open}
-			title={`Сколько времени потратили сегодня${taskTitle ? ` — ${taskTitle}` : ''}?`}
+			title={`Учёт рабочего времени${taskTitle ? ` — ${taskTitle}` : ''}`}
 			onCancel={() => {
 				if (!saving) {
 					onClose();
@@ -118,6 +126,17 @@ export default function UpdateTimeCostModal({
 					</Text>
 				)}
 
+				<Form.Item
+					name="local_started_at"
+					label="Дата и время начала у специалиста"
+					rules={[{ required: true, message: 'Укажите местное время начала' }]}
+				>
+					<Input type="datetime-local" />
+				</Form.Item>
+				<Text type="secondary">
+					Без пересчёта часового пояса. Длительность учитывается с указанного
+					начала, в том числе после полуночи.
+				</Text>
 				<div className={styles.timeRow}>
 					<div className={styles.timeField}>
 						<Text className={styles.timeLabel}>Часы</Text>

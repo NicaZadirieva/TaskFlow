@@ -275,6 +275,10 @@ def _candidate_estimates(
 
 
 class TaskService:
+    async def get_overtime_warnings(self, user: User):
+        """Return one current warning for each visible project with positive overtime."""
+        return await self.task_repo.get_overtime_warnings(user)
+
     async def export_tasks(
         self, user: User, filters: TaskFilters, user_ids: list[int] | None, format: str
     ) -> bytes:

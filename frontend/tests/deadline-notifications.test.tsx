@@ -7,6 +7,7 @@ import getDeadlineWarningsReq from '@/api/requests/task/get_deadline_warnings/cl
 vi.mock('@/api/requests/executor/planned_hours/notifications/client/req', () => ({ default: async () => [] }));
 
 vi.mock('@/api/requests/task/get_deadline_warnings/client/req');
+vi.mock('@/api/requests/task/get_overtime_warnings/client/req', () => ({ default: async () => [] }));
 
 it('shows remaining effort and the expected finish alongside the project warning', async () => {
 	const warning = {
