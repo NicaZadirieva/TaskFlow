@@ -20,6 +20,9 @@ export interface KnowledgeQuestion {
 	answers: KnowledgeAnswer[];
 }
 export interface Knowledge {
+	creator: { name: string; role: import('./user.types').TenantRole };
+	viewed: boolean;
+	task_ids: number[];
 	id: number;
 	project_id: number;
 	title: string;

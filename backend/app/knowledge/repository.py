@@ -3,7 +3,12 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy import delete, exists, func, or_, select
 
-from app.knowledge.models import Knowledge, KnowledgeQuestion, TaskKnowledgeNeed
+from app.knowledge.models import (
+    Knowledge,
+    KnowledgeQuestion,
+    KnowledgeView,
+    TaskKnowledgeNeed,
+)
 from app.shared.db import DbSessionDeps
 from app.task.access import active_assignment, task_scope
 from app.task.models import Task
@@ -23,6 +28,61 @@ class KnowledgeRepository:
                 .order_by(Knowledge.id)
             )
         )
+
+    async def viewed_ids(self, user_id: int, knowledge_ids: list[int]):
+        """Return only the current user's viewed entries from this authorized collection."""
+        return set(
+            await self.session.scalars(
+                select(KnowledgeView.knowledge_id).where(
+                    KnowledgeView.user_id == user_id,
+                    KnowledgeView.knowledge_id.in_(knowledge_ids),
+                )
+            )
+        )
+
+    async def linked_task_ids(self, user, project_id: int):
+        """Find visible tasks linked by a knowledge selection or an executor question."""
+        needs = (
+            exists()
+            .where(
+                TaskKnowledgeNeed.task_id == Task.id,
+                TaskKnowledgeNeed.knowledge_id == Knowledge.id,
+            )
+            .correlate(Task, Knowledge)
+        )
+        questions = (
+            exists()
+            .where(
+                KnowledgeQuestion.task_id == Task.id,
+                KnowledgeQuestion.knowledge_id == Knowledge.id,
+            )
+            .correlate(Task, Knowledge)
+        )
+        rows = await self.session.execute(
+            select(Knowledge.id, Task.id)
+            .select_from(Knowledge)
+            .join(Task, Task.project_id == Knowledge.project_id)
+            .where(
+                Knowledge.project_id == project_id,
+                task_scope(user),
+                or_(needs, questions),
+            )
+            .order_by(Task.id)
+        )
+        result = {}
+        for knowledge_id, task_id in rows.all():
+            result.setdefault(knowledge_id, []).append(task_id)
+        return result
+
+    async def mark_viewed(self, user_id: int, knowledge_id: int):
+        """Record a per-user view idempotently while the knowledge row is locked."""
+        await self.session.scalar(
+            select(Knowledge.id).where(Knowledge.id == knowledge_id).with_for_update()
+        )
+        viewed = await self.session.get(KnowledgeView, (knowledge_id, user_id))
+        if viewed is None:
+            self.session.add(KnowledgeView(knowledge_id=knowledge_id, user_id=user_id))
+        await self.session.commit()
 
     async def entry(self, project_id: int, knowledge_id: int):
         """Find an entry only within the authorized project."""

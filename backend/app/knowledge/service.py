@@ -8,7 +8,13 @@ from app.knowledge.repository import (
     KnowledgeRepositoryDeps,
     get_owner_knowledge_notifications,
 )
-from app.knowledge.schema import AnswerIn, KnowledgeIn, QuestionIn, ResolutionIn
+from app.knowledge.schema import (
+    AnswerIn,
+    KnowledgeIn,
+    KnowledgeOut,
+    QuestionIn,
+    ResolutionIn,
+)
 from app.project.repository import ProjectRepositoryDeps
 from app.user.models import TenantRole
 
@@ -34,15 +40,39 @@ class KnowledgeService:
     async def list_entries(self, user, project_id: int):
         """Read knowledge for an accessible project, rejecting cross-tenant access."""
         await self.authorize(user, project_id)
-        return await self.repository.list_entries(project_id)
+        entries = await self.repository.list_entries(project_id)
+        viewed = await self.repository.viewed_ids(
+            user.id, [entry.id for entry in entries]
+        )
+        tasks = await self.repository.linked_task_ids(user, project_id)
+        return [
+            KnowledgeOut.model_validate(entry).model_copy(
+                update={
+                    "viewed": entry.id in viewed,
+                    "task_ids": tasks.get(entry.id, []),
+                }
+            )
+            for entry in entries
+        ]
 
     async def create_entry(self, user, project_id: int, dto: KnowledgeIn):
         """Create a knowledge need for an owner or active project executor."""
         await self.authorize(user, project_id, internal=True)
         entry = Knowledge(
-            project_id=project_id, created_by=user.id, questions=[], **dto.model_dump()
+            project_id=project_id,
+            created_by=user.id,
+            creator=user,
+            questions=[],
+            **dto.model_dump(),
         )
         return await self.repository.save(entry)
+
+    async def mark_viewed(self, user, project_id: int, knowledge_id: int):
+        """Mark an accessible knowledge as viewed for this user only; otherwise raise 404."""
+        await self.authorize(user, project_id)
+        if await self.repository.entry(project_id, knowledge_id) is None:
+            raise HTTPException(404, "Knowledge not found")
+        await self.repository.mark_viewed(user.id, knowledge_id)
 
     async def create_question(
         self, user, project_id: int, knowledge_id: int, dto: QuestionIn

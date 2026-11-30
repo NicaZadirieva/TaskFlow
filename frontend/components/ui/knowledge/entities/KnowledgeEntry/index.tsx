@@ -1,15 +1,39 @@
 'use client';
+import { useState } from 'react';
+import { Alert, Button } from 'antd';
+import { EyeOutlined, EyeInvisibleOutlined } from '@ant-design/icons';
+import Link from 'next/link';
 import type { Knowledge, KnowledgeContext } from '@/api/types/knowledge.types';
 import { TenantRole } from '@/api/types/user.types';
+import useKnowledgeView from '@/hooks/useKnowledgeView';
+import KnowledgeInfo from '../../features/KnowledgeInfo';
 import KnowledgeQuestion from '../../features/KnowledgeQuestion';
 import KnowledgeQuestionForm from '../../features/KnowledgeQuestionForm';
 import styles from '../../knowledge.module.css';
 
-/** Show an entry and its executor questions in the project knowledge base. */
+/** Show a compact knowledge summary with per-user views and an expandable full form. */
 export default function KnowledgeEntry({ entry, context }: { entry: Knowledge; context: KnowledgeContext }) {
+	const [expanded, setExpanded] = useState(false);
+	const [preview, setPreview] = useState(false);
+	const viewed = useKnowledgeView(context.projectId);
+	const markViewed = () => { if (!entry.viewed && !viewed.isPending) { viewed.mutate(entry.id) } };
 	return <article className={styles.entry}>
-		<h3>{entry.title}</h3><p className={styles.text}>{entry.description}</p>
-		{entry.questions.map((question) => <KnowledgeQuestion key={question.id} question={question} context={context} />)}
-		{context.role !== TenantRole.CLIENT && <KnowledgeQuestionForm projectId={context.projectId} knowledgeId={entry.id} taskId={context.taskId} />}
+		<div className={styles.summary}>
+			<a href={`#knowledge-${entry.id}`} className={styles.summaryLink} onClick={(event) => { event.preventDefault(); setPreview(true); markViewed() }}>
+				<h3>{entry.title}</h3><p className={styles.description}>{entry.description}</p>
+			</a>
+			<span className={styles.viewed} role="img" aria-label={entry.viewed ? 'Просмотрено' : 'Не просмотрено'} title={entry.viewed ? 'Просмотрено' : 'Не просмотрено'}>{entry.viewed ? <EyeOutlined /> : <EyeInvisibleOutlined />}</span>
+		</div>
+		<div className={styles.entryMeta}>
+			<span className={styles.author}>Добавил: {entry.creator.name}{entry.creator.role === TenantRole.OWNER && ' · OWNER'}</span>
+			<Link className={styles.knowledgeLink} href={`/tasks?ids=${entry.task_ids.join(',') || '0'}`}>Задачи с этим знанием ({entry.task_ids.length})</Link>
+			<Button type="link" aria-expanded={expanded} aria-controls={`knowledge-${entry.id}`} onClick={() => { setExpanded(!expanded); if (!expanded) { markViewed() } }}>{expanded ? 'Свернуть' : 'Раскрыть'}</Button>
+		</div>
+		{viewed.isError && <Alert type="error" title={viewed.error.message} />}
+		{expanded && <div id={`knowledge-${entry.id}`} className={styles.fullForm}>
+			{entry.questions.map((question) => <KnowledgeQuestion key={question.id} question={question} context={context} />)}
+			{context.role !== TenantRole.CLIENT && <KnowledgeQuestionForm projectId={context.projectId} knowledgeId={entry.id} taskId={context.taskId} />}
+		</div>}
+		<KnowledgeInfo knowledge={preview ? entry : null} onClose={() => setPreview(false)} />
 	</article>;
 }

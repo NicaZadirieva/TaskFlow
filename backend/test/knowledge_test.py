@@ -328,3 +328,44 @@ def test_knowledge_without_questions_counts_as_missing(knowledge_api):
         == 204
     )
     assert client.get("/v1/task/1").json()["missing_knowledge_count"] == 0
+
+
+def test_author_personal_views_and_access_scoped_task_links(knowledge_api):
+    client, actor, _ = knowledge_api
+    actor["id"] = 4
+    create_question(client)
+    entry = client.get("/v1/project/1/knowledge").json()[0]
+    assert entry["creator"] == {"name": "User 4", "role": "TEAM"}
+    assert entry["viewed"] is False and entry["task_ids"] == [1]
+    endpoint = f"/v1/project/1/knowledge/{entry['id']}/view"
+    assert client.post(endpoint).status_code == 204
+    assert client.post(endpoint).status_code == 204
+    assert client.get("/v1/project/1/knowledge").json()[0]["viewed"] is True
+    actor["id"] = 1
+    assert client.get("/v1/project/1/knowledge").json()[0]["viewed"] is False
+    assert client.post(endpoint).status_code == 204
+    actor["id"] = 6
+    assert client.post(endpoint).status_code == 404
+    actor["id"] = 1
+    assert client.post(f"/v1/project/2/knowledge/{entry['id']}/view").status_code == 404
+    assert client.get("/v1/project/2/knowledge").json() == []
+
+
+def test_linked_tasks_exclude_tasks_the_executor_cannot_access(knowledge_api):
+    client, actor, _ = knowledge_api
+    create_question(client)
+    entry_id = client.get("/v1/project/1/knowledge").json()[0]["id"]
+    assert (
+        client.put(
+            "/v1/task/2/knowledge", json={"knowledge_ids": [entry_id]}
+        ).status_code
+        == 204
+    )
+    assert client.get("/v1/project/1/knowledge").json()[0]["task_ids"] == [1, 2]
+    actor["id"] = 4
+    assert client.get("/v1/project/1/knowledge").json()[0]["task_ids"] == [1]
+    actor["id"] = 1
+    assert client.get("/v1/project/1/knowledge").json()[0]["creator"] == {
+        "name": "User 1",
+        "role": "OWNER",
+    }

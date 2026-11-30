@@ -105,3 +105,14 @@ notification_router = APIRouter(prefix="/v1/knowledge", tags=["Knowledge"])
 async def knowledge_notifications(service: KnowledgeServiceDeps, user: ActiveUserDeps):
     """Notify the tenant owner about unresolved knowledge needed by task executors."""
     return await service.notifications(user)
+
+
+@router.post("/{knowledge_id}/view", status_code=204)
+async def mark_knowledge_viewed(
+    project_id: int,
+    knowledge_id: int,
+    service: KnowledgeServiceDeps,
+    user: ActiveUserDeps,
+):
+    """Persist the current participant's view without modifying other users' state."""
+    await service.mark_viewed(user, project_id, knowledge_id)

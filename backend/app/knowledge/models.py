@@ -4,6 +4,7 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.db import Base
+from app.user.models import User
 
 
 class Knowledge(Base):
@@ -16,6 +17,7 @@ class Knowledge(Base):
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(String(10000))
     created_by: Mapped[int] = mapped_column(ForeignKey("user.id"))
+    creator: Mapped[User] = relationship(foreign_keys=[created_by], lazy="selectin")
     questions: Mapped[list["KnowledgeQuestion"]] = relationship(
         cascade="all, delete-orphan", lazy="selectin", order_by="KnowledgeQuestion.id"
     )
@@ -78,4 +80,18 @@ class TaskKnowledgeNeed(Base):
     )
     knowledge_id: Mapped[int] = mapped_column(
         ForeignKey("knowledge.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class KnowledgeView(Base):
+    __tablename__ = "knowledge_view"
+
+    knowledge_id: Mapped[int] = mapped_column(
+        ForeignKey("knowledge.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    viewed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )

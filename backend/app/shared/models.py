@@ -12,6 +12,7 @@ from app.knowledge.models import (
     Knowledge,
     KnowledgeAnswer,
     KnowledgeQuestion,
+    KnowledgeView,
     TaskKnowledgeNeed,
 )
 from app.project.models import Project
@@ -25,6 +26,7 @@ __all__ = [
     "Knowledge",
     "KnowledgeAnswer",
     "KnowledgeQuestion",
+    "KnowledgeView",
     "Project",
     "Task",
     "TaskInvitation",

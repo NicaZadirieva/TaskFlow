@@ -7,6 +7,8 @@ import TaskKnowledgeSelection from '@/components/ui/knowledge/features/TaskKnowl
 import KnowledgeSettings from '@/components/ui/knowledge/features/KnowledgeSettings';
 import KnowledgeNotification from '@/components/ui/task/features/KnowledgeNotification';
 import ProjectTaskList from '@/components/ui/project/entities/ProjectTaskList';
+import markKnowledgeViewed from '@/api/requests/knowledge/mark_viewed/client/req';
+import { knowledgePreview } from '@/utils/knowledgePreview';
 import getKnowledge from '@/api/requests/knowledge/get_knowledge/client/req';
 import getTaskKnowledge from '@/api/requests/knowledge/get_task_knowledge/client/req';
 import saveTaskKnowledge from '@/api/requests/knowledge/save_task_knowledge/client/req';
@@ -19,6 +21,7 @@ import type { Knowledge } from '@/api/types/knowledge.types';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/api/requests/knowledge/get_knowledge/client/req');
+vi.mock('@/api/requests/knowledge/mark_viewed/client/req', () => ({ default: vi.fn(async () => undefined) }));
 vi.mock('@/api/requests/knowledge/get_task_knowledge/client/req');
 vi.mock('@/api/requests/knowledge/save_task_knowledge/client/req');
 vi.mock('@/api/requests/knowledge/create_answer/client/req');
@@ -26,7 +29,7 @@ vi.mock('@/api/requests/knowledge/resolve_question/client/req');
 vi.mock('@/api/requests/tenant/get_knowledge_settings/client/req');
 vi.mock('@/api/requests/tenant/save_knowledge_settings/client/req');
 
-const entry: Knowledge = { id: 1, project_id: 7, title: 'Оплата', description: 'Правила оплаты', created_by: 4,
+const entry: Knowledge = { id: 1, project_id: 7, title: 'Оплата', description: 'Правила оплаты', created_by: 4, creator: { name: 'Мария Иванова', role: TenantRole.TEAM }, viewed: false, task_ids: [2],
 	questions: [{ id: 5, text: 'Какая валюта?', task_id: 2, created_by: 4, resolved: false, resolution_reason: null,
 		accepted_answer_id: null, resolved_by: null, resolved_at: null,
 		answers: [{ id: 8, text: 'Рубли', created_by: 1, created_at: '2026-11-30T00:00:00Z', is_client: true, client_name: 'Иван Иванов', client_job_title: 'Директор' }] }] };
@@ -37,10 +40,30 @@ function renderQuery(ui: React.ReactNode) {
 }
 
 describe('project knowledge', () => {
+
+	it('starts compact, shows its author and tasks, and marks a preview as viewed', async () => {
+		vi.mocked(getKnowledge).mockResolvedValueOnce([entry]).mockResolvedValue([{ ...entry, viewed: true }]);
+		renderQuery(<ProjectKnowledge projectId={7} userId={4} role={TenantRole.TEAM} />);
+		expect(await screen.findByText('Добавил: Мария Иванова')).toBeVisible();
+		expect(screen.queryByLabelText('Ответ')).not.toBeInTheDocument();
+		expect(screen.getByRole('img', { name: 'Не просмотрено' })).toBeVisible();
+		expect(screen.getByRole('link', { name: 'Задачи с этим знанием (1)' })).toHaveAttribute('href', '/tasks?ids=2');
+		await userEvent.click(screen.getByRole('link', { name: 'Оплата Правила оплаты' }));
+		await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible());
+		expect(markKnowledgeViewed).toHaveBeenCalledWith(7, 1);
+		await waitFor(() => expect(screen.getByRole('img', { name: 'Просмотрено' })).toBeVisible());
+		expect(screen.getByText('Рубли')).toBeVisible();
+	});
+	it('previews the accepted solution instead of an older or later unaccepted answer', () => {
+		const question = { ...entry.questions[0], resolved: true, accepted_answer_id: 8, resolution_reason: 'Согласовано', resolved_at: '2026-11-30T10:00:00Z', answers: [...entry.questions[0].answers, { ...entry.questions[0].answers[0], id: 9, text: 'Не принято' }] };
+		expect(knowledgePreview({ ...entry, questions: [question] })?.answer?.id).toBe(8);
+		expect(knowledgePreview({ ...entry, questions: [] })).toBeUndefined();
+	});
 	it('shows client attribution and lets the question author resolve with a reason', async () => {
 		vi.mocked(getKnowledge).mockResolvedValue([entry]);
 		vi.mocked(resolveQuestion).mockResolvedValue(undefined);
 		renderQuery(<ProjectKnowledge projectId={7} userId={4} role={TenantRole.TEAM} taskId={2} />);
+		await userEvent.click(await screen.findByRole('button', { name: 'Раскрыть' }));
 		expect(await screen.findByText('Иван Иванов — Директор')).toBeVisible();
 		expect(screen.getByText('client')).toBeVisible();
 		fireEvent.change(screen.getByLabelText('Причина закрытия (обязательна без принятого ответа)'), { target: { value: 'Уточнили на встрече' } });
@@ -50,6 +73,7 @@ describe('project knowledge', () => {
 	it('client accounts can answer but cannot create knowledge or resolve questions', async () => {
 		vi.mocked(getKnowledge).mockResolvedValue([entry]);
 		renderQuery(<ProjectKnowledge projectId={7} userId={2} role={TenantRole.CLIENT} />);
+		await userEvent.click(await screen.findByRole('button', { name: 'Раскрыть' }));
 		expect(await screen.findByText('Какая валюта?')).toBeVisible();
 		expect(screen.getByRole('button', { name: 'Добавить ответ' })).toBeEnabled();
 		expect(screen.queryByRole('button', { name: 'Добавить знание' })).not.toBeInTheDocument();
@@ -59,6 +83,7 @@ describe('project knowledge', () => {
 		vi.mocked(getKnowledge).mockResolvedValue([entry]);
 		vi.mocked(createAnswer).mockRejectedValue(new Error('Не удалось сохранить ответ'));
 		renderQuery(<ProjectKnowledge projectId={7} userId={4} role={TenantRole.TEAM} />);
+		await userEvent.click(await screen.findByRole('button', { name: 'Раскрыть' }));
 		const answer = await screen.findByLabelText('Ответ');
 		fireEvent.change(answer, { target: { value: 'В рублях' } });
 		await userEvent.click(screen.getByText('Ответ получен от клиента (client)'));
@@ -76,7 +101,7 @@ describe('project knowledge', () => {
 		renderQuery(<TaskKnowledgeSelection projectId={7} taskId={2} scope="tenant:4" />);
 		await userEvent.click(await screen.findByRole('button', { name: 'Сохранить недостающие знания' }));
 		await waitFor(() => expect(saveTaskKnowledge).toHaveBeenCalledWith(2, [1]));
-		await userEvent.click(screen.getByRole('button', { name: 'Открыть знание: Оплата' }));
+		await userEvent.click(screen.getByRole('link', { name: 'Открыть знание: Оплата' }));
 		await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible());
 		expect(screen.getByText('Правила оплаты')).toBeVisible();
 		expect(screen.getByText('Рубли')).toBeVisible();

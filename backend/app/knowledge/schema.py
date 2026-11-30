@@ -3,6 +3,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.user.models import TenantRole
+
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
@@ -63,12 +65,21 @@ class QuestionOut(QuestionIn):
     answers: list[AnswerOut]
 
 
+class KnowledgeAuthor(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    name: str
+    role: TenantRole
+
+
 class KnowledgeOut(KnowledgeIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
     project_id: int
     created_by: int
     questions: list[QuestionOut]
+    creator: KnowledgeAuthor
+    viewed: bool = False
+    task_ids: list[int] = Field(default_factory=list)
 
 
 class TaskKnowledgeIn(BaseModel):
