@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfigProvider } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -346,4 +346,20 @@ describe('TEAM assignments', () => {
 		expect(createExecutor).not.toHaveBeenCalled();
 
 	});
+});
+
+
+it.each([false, true])('opens a task from its card while preserving controls (list=%s)', async (list) => {
+	navigation.push.mockClear();
+	renderBoard([task({ project_id: 7 })], TenantRole.OWNER, list);
+	const title = screen.getByRole('link', { name: 'Тестовая задача' });
+	expect(title).toHaveAttribute('href', '/task/1');
+	const card = title.closest('.ant-card')!;
+	fireEvent.click(within(card as HTMLElement).getByRole('combobox'));
+	expect(navigation.push).not.toHaveBeenCalled();
+	expect(within(card as HTMLElement).getByRole('link', { name: 'К проекту' })).toHaveAttribute('href', '/projects/7');
+	fireEvent.click(within(card as HTMLElement).getByRole('button', { name: /Изображения/ }));
+	expect(navigation.push).not.toHaveBeenCalled();
+	fireEvent.click(card);
+	expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/task/1');
 });
