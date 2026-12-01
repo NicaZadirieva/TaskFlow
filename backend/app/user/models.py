@@ -27,6 +27,7 @@ class TenantRole(PyEnum):
 class User(Base):
     __tablename__ = "user"
     __table_args__ = (
+        UniqueConstraint("tenant_id", "email", name="uq_user_tenant_email"),
         CheckConstraint(
             "qualification_level BETWEEN 1 AND 5", name="ck_user_qualification_level"
         ),
@@ -42,7 +43,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     # TODO: добавить login в авторизацию и добавление исполнителя (вместо name)
     login: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
-    email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # дефолтное значение для всех ролей текущего юзера и всех задач

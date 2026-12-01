@@ -5,7 +5,13 @@ from fastapi import Depends, HTTPException
 from app.tenant.repository import TenantRepoDeps, TenantRepository
 from app.user.jwt import create_access_token
 from app.user.models import TenantRole, User
-from app.user.schema import CreateUserRequest, UpdateUserRequest, UserLoginRequest
+from app.user.schema import (
+    CreateUserRequest,
+    LoginTenant,
+    TenantSelectionResponse,
+    UpdateUserRequest,
+    UserLoginRequest,
+)
 from app.user.security import get_hashed_password, verify_password
 
 from .repository import UserRepoDeps, UserRepository
@@ -21,7 +27,7 @@ class UserService:
             raise HTTPException(403, "User not allowed to create users")
         if data.tenant_id != current_user.tenant_id:
             raise HTTPException(403, "User not allowed to create users in this tenant")
-        user = await self.user_repo.get_by_email(data.email)
+        user = await self.user_repo.get_by_email(data.email, current_user.tenant_id)
         if user:
             raise HTTPException(400, "User already exists")
         new_user = User(
@@ -51,7 +57,7 @@ class UserService:
         user = await self.user_repo.get_by_id(user_id)
         if user is None or user.tenant_id != current_user.tenant_id:
             raise HTTPException(404, "User not found")
-        existing = await self.user_repo.get_by_email(data.email)
+        existing = await self.user_repo.get_by_email(data.email, current_user.tenant_id)
         if existing is not None and existing.id != user.id:
             raise HTTPException(400, "User already exists")
         user.name = data.name
@@ -89,13 +95,27 @@ class UserService:
         return await self.user_repo.get_by_id(user_id)
 
     async def authenticate(self, data: UserLoginRequest):
-        user = await self.user_repo.get_by_email(data.email)
-        if user is None:
+        """Verify active accounts; return a token or the matching tenant choices."""
+        candidates = await self.user_repo.get_all_by_email(data.email)
+        users = [
+            user
+            for user in candidates
+            if user.is_active
+            and (data.tenant_id is None or user.tenant_id == data.tenant_id)
+            and verify_password(data.password, user.password_hash)
+        ]
+        if not users:
             return None
-        if not verify_password(data.password, user.password_hash):
-            return None
-        jwt = create_access_token(user.id)
-        return jwt
+        if len(users) == 1:
+            return create_access_token(users[0].id)
+        tenants = []
+        for user in users:
+            tenant = await self.tenant_repo.get_by_id(user.tenant_id)
+            if tenant is not None:
+                tenants.append(
+                    LoginTenant(tenant_id=tenant.id, name=tenant.name, slug=tenant.slug)
+                )
+        return TenantSelectionResponse(tenants=tenants)
 
     async def get_users_by_tenant_id(self, tenant_id: int):
         tenant = await self.tenant_repo.get_by_id_with_users(tenant_id)

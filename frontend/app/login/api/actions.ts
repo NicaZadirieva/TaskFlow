@@ -13,10 +13,13 @@ export async function logoutAction() {
 	redirect('/login');
 }
 
-/** Starts a session and returns the landing page for the authenticated role, or a login error. */
-export async function loginAction(email: string, password: string) {
+/** Returns tenant choices or starts a session and resolves its role-specific landing page. */
+export async function loginAction(email: string, password: string, tenantId?: number) {
 	try {
-		const jwt = await logInReq(email, password);
+		const jwt = await logInReq(email, password, tenantId);
+		if (typeof jwt !== 'string') {
+			return { tenants: jwt.tenants };
+		}
 
 		(await cookies()).set({
 			name: 'jwt',

@@ -12,10 +12,12 @@ class InvitationRepository:
     def __init__(self, session: DbSessionDeps):
         self.session = session
 
-    async def get_user(self, email: str) -> User | None:
-        """Find an account case-insensitively; callers must enforce tenant access."""
+    async def get_user(self, email: str, tenant_id: int) -> User | None:
+        """Find an account case-insensitively within the invitation's tenant."""
         return await self.session.scalar(
-            select(User).where(func.lower(User.email) == email)
+            select(User).where(
+                func.lower(User.email) == email, User.tenant_id == tenant_id
+            )
         )
 
     async def get_pending(self, task_id: int, email: str) -> TaskInvitation | None:

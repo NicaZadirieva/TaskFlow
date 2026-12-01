@@ -58,7 +58,18 @@ class JWTResponse(BaseModel):
 class UserLoginRequest(BaseModel):
     email: str
     password: str
+    tenant_id: int | None = None
     model_config = {"extra": "forbid"}
+
+
+class LoginTenant(BaseModel):
+    tenant_id: int
+    name: str
+    slug: str
+
+
+class TenantSelectionResponse(BaseModel):
+    tenants: list[LoginTenant]
 
 
 class UserDto(BaseModel):

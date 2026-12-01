@@ -40,7 +40,7 @@ class InvitationService:
         if task is None:
             raise HTTPException(404, "Task not found")
         email = str(dto.email).lower()
-        user = await self.repo.get_user(email)
+        user = await self.repo.get_user(email, actor.tenant_id)
         if user is not None:
             if (
                 user.tenant_id != actor.tenant_id
@@ -118,7 +118,10 @@ class InvitationService:
                 or actor.tenant_id != invitation.tenant_id
             ):
                 raise HTTPException(410, "Invitation is no longer available")
-            if await self.repo.get_user(invitation.email) is not None:
+            if (
+                await self.repo.get_user(invitation.email, invitation.tenant_id)
+                is not None
+            ):
                 raise HTTPException(
                     409, "Account already exists; ask the owner to assign it"
                 )
