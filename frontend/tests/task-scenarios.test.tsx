@@ -363,3 +363,15 @@ it.each([false, true])('opens a task from its card while preserving controls (li
 	fireEvent.click(card);
 	expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/task/1');
 });
+
+
+it.each([false, true])('opens tasks filtered by a card tag without opening the task (list=%s)', (list) => {
+	navigation.push.mockClear();
+	renderBoard([task({ tags: [{ id: 42, tenant_id: 1, name: 'Релиз' }] })], TenantRole.OWNER, list);
+	const tag = screen.getByRole('link', { name: 'Релиз' });
+	fireEvent.click(tag);
+	expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/tasks?tag=42');
+	navigation.push.mockClear();
+	fireEvent.keyDown(tag, { key: 'Enter' });
+	expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/tasks?tag=42');
+});

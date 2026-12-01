@@ -207,9 +207,6 @@ export default function TaskRow({
 									<GithubClickableTag
 										key={tag.name}
 										githubLabel={tag}
-										onSelect={() => {
-											/**TODO: сделать фильтр */
-										}}
 									/>
 								);
 							})}
@@ -222,9 +219,6 @@ export default function TaskRow({
 												<GithubClickableTag
 													key={tag.name}
 													githubLabel={tag}
-													onSelect={() => {
-														/**TODO: сделать фильтр */
-													}}
 												/>
 											))}
 										</div>

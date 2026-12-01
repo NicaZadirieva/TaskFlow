@@ -192,9 +192,6 @@ export default function TaskInKanban({
 								<GithubClickableTag
 									key={tag.name}
 									githubLabel={tag}
-									onSelect={() => {
-										/**TODO: сделать фильтр */
-									}}
 								/>
 							);
 						})}
@@ -207,9 +204,6 @@ export default function TaskInKanban({
 											<GithubClickableTag
 												key={tag.name}
 												githubLabel={tag}
-												onSelect={() => {
-													/**TODO: сделать фильтр */
-												}}
 											/>
 										))}
 									</div>

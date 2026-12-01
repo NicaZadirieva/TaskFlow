@@ -32,9 +32,6 @@ export default function TaskHeader(props: TaskHeaderProps) {
 							<GithubClickableTag
 								githubLabel={tag}
 								key={tag.name}
-								onSelect={() => {
-									/**TODO: добавить фильтр */
-								}}
 							></GithubClickableTag>
 						);
 					})}
