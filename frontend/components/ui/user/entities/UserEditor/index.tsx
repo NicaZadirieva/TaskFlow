@@ -83,7 +83,6 @@ export default function UserEditor({
 					}
 				}}
 				layout="vertical"
-				preserve={false}
 				// key заставляет форму пересоздаваться при смене редактируемой записи,
 				// чтобы initialValues гарантированно применились
 				key={String(editingRecord?.id ?? 'new')}
