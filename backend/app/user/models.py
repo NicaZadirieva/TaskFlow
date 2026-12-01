@@ -1,6 +1,18 @@
+from datetime import time
+from decimal import Decimal
 from enum import Enum as PyEnum
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Enum, ForeignKey, Integer, String
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Enum,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Time,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.db import Base
@@ -36,8 +48,64 @@ class User(Base):
     # дефолтное значение для всех ролей текущего юзера и всех задач
     hourly_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
     qualification_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    qualifications: Mapped[list[dict]] = mapped_column(JSON, default=list)
-    work_schedule: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    qualification_rows: Mapped[list["UserQualification"]] = relationship(
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="UserQualification.position",
+    )
+    schedule_row: Mapped["UserWorkSchedule | None"] = relationship(
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        uselist=False,
+    )
+
+    @property
+    def qualifications(self) -> list[dict]:
+        """Return ordered role levels using the public API representation."""
+        return [
+            {"role": row.role, "level": row.level} for row in self.qualification_rows
+        ]
+
+    @qualifications.setter
+    def qualifications(self, values: list[dict]) -> None:
+        existing = {row.role: row for row in self.qualification_rows}
+        rows = []
+        for index, value in enumerate(values):
+            row = existing.get(value["role"])
+            if row is None:
+                row = UserQualification(role=value["role"])
+            row.level = value["level"]
+            row.position = index
+            rows.append(row)
+        self.qualification_rows = rows
+
+    @property
+    def work_schedule(self) -> dict | None:
+        """Return the optional schedule using the public API representation."""
+        row = self.schedule_row
+        if row is None:
+            return None
+        return {
+            "strategy": row.strategy,
+            "start": row.start.isoformat(),
+            "end": row.end.isoformat(),
+            "daily_hours": str(row.daily_hours),
+        }
+
+    @work_schedule.setter
+    def work_schedule(self, value: dict | None) -> None:
+        from app.overtime.schema import WorkSchedule
+
+        if value is None:
+            self.schedule_row = None
+        else:
+            schedule = WorkSchedule.model_validate(value)
+            if self.schedule_row is None:
+                self.schedule_row = UserWorkSchedule()
+            self.schedule_row.strategy = schedule.strategy
+            self.schedule_row.start = schedule.start
+            self.schedule_row.end = schedule.end
+            self.schedule_row.daily_hours = schedule.daily_hours
 
     tenant: Mapped["Tenant"] = relationship(back_populates="users")  # type: ignore  # noqa: F821
     executors: Mapped[list["Executor"]] = relationship(  # type: ignore  # noqa: F821
@@ -72,3 +140,42 @@ class User(Base):
         self.qualification_level = qualification_level
         self.qualifications = qualifications or []
         self.work_schedule = work_schedule
+
+
+class UserQualification(Base):
+    __tablename__ = "user_qualification"
+    __table_args__ = (
+        UniqueConstraint("user_id", "role", name="uq_user_qualification_role"),
+        CheckConstraint(
+            "level BETWEEN 1 AND 5", name="ck_user_qualification_level_range"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(15))
+    level: Mapped[int] = mapped_column(Integer)
+    position: Mapped[int] = mapped_column(Integer)
+
+
+class UserWorkSchedule(Base):
+    __tablename__ = "user_work_schedule"
+    __table_args__ = (
+        CheckConstraint(
+            "strategy IN ('interval', 'daily_norm')", name="ck_user_schedule_strategy"
+        ),
+        CheckConstraint(
+            "daily_hours > 0 AND daily_hours <= 24", name="ck_user_schedule_hours"
+        ),
+        CheckConstraint('"start" <> "end"', name="ck_user_schedule_interval"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    strategy: Mapped[str] = mapped_column(String(20))
+    start: Mapped[time] = mapped_column(Time)
+    end: Mapped[time] = mapped_column(Time)
+    daily_hours: Mapped[Decimal] = mapped_column(Numeric(4, 2))

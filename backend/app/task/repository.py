@@ -446,18 +446,21 @@ class TaskRepository:
         return (await self.db_session.execute(stmt)).scalar_one()
 
     async def get_filter_assignees(self, user: User) -> list[User]:
-        stmt = (
-            select(User)
-            .join(Executor, Executor.user_id == User.id)
+        assignment = (
+            select(Executor.id)
             .join(Task, Task.id == Executor.task_id)
             .where(
+                Executor.user_id == User.id,
                 task_scope(user),
-                User.tenant_id == user.tenant_id,
                 Executor.tenant_id == user.tenant_id,
                 Executor.removed.is_(False),
                 Executor.is_active.is_(True),
             )
-            .distinct()
+            .correlate(User)
+        )
+        stmt = (
+            select(User)
+            .where(User.tenant_id == user.tenant_id, assignment.exists())
             .order_by(User.name)
         )
         return list(await self.db_session.scalars(stmt))
