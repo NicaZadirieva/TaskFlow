@@ -13,7 +13,6 @@ export default function KnowledgeQuestion({ question, context }: { question: Que
 	return <section className={styles.question}>
 		<h4>{question.text}</h4>
 		<Tag color={question.resolved ? 'green' : 'orange'}>{question.resolved ? 'Решён' : 'Открыт'}</Tag>
-		{question.task_id && context.role !== TenantRole.CLIENT && <Link href={`/task/${question.task_id}`}>Задача #{question.task_id}</Link>}
 		{question.answers.map((answer) => <blockquote key={answer.id} className={styles.answer}>
 			<p>{answer.text}</p>
 			{answer.is_client && <p><Tag>client</Tag>{answer.client_name}{answer.client_job_title && ` — ${answer.client_job_title}`}</p>}
