@@ -11,6 +11,7 @@ from app.user.schema import (
     GetUsersResponse,
     JWTResponse,
     TenantRole,
+    TenantSelectionResponse,
     UpdateUserRequest,
     UserLoginRequest,
     users_response,
@@ -37,7 +38,7 @@ async def create_user(
 
 @router.post(
     "/login",
-    response_model=JWTResponse,
+    response_model=JWTResponse | TenantSelectionResponse,
     status_code=200,
     summary="Авторизовывает пользователя",
     description="""
@@ -48,6 +49,8 @@ async def login(data: UserLoginRequest, service: UserServiceDeps):
     jwt = await service.authenticate(data)
     if jwt is None:
         raise HTTPException(401, "Wrong email or password")
+    if isinstance(jwt, TenantSelectionResponse):
+        return jwt
     return JWTResponse(jwt=jwt)
 
 

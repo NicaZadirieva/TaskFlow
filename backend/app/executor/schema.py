@@ -103,6 +103,7 @@ class OwnerChangeAssigneeHoursResponse(BaseModel):
 
 # -------- Soft Delete User (removed=True) ------------
 class RemoveUserFromTaskRequest(BaseModel):
+    assignment_id: int | None = None
     task_id: int
     user_id: int
     remove_reason: str | None = None
@@ -125,6 +126,7 @@ class RemoveUserFromTaskResponse(BaseModel):
 
 # --------- Reassigned User (removed=False) ----------
 class ReassignedUserTaskRequest(BaseModel):
+    assignment_id: int | None = None
     task_id: int
     user_id: int
     reassigned_reason: str | None = None

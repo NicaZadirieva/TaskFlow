@@ -23,6 +23,10 @@
 .content {
 	width: 100%;
 }
+.description {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
 .metadataRow {
 	display: flex;
 	align-items: flex-start;

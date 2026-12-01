@@ -60,7 +60,6 @@ def test_existing_member_assignment_and_duplicate(invitations):
         (4, "new@example.com", 1, 403),
         (2, "new@example.com", 1, 403),
         (1, "new@example.com", 4, 404),
-        (1, "user6@example.com", 1, 409),
         (1, "user2@example.com", 1, 409),
         (1, "invalid", 1, 422),
     ],
@@ -93,6 +92,28 @@ def test_registration_assigns_once_and_preserves_scope(invitations):
         assert assignment.tenant_id == 1
         assert assignment.hours == 0
         assert assignment.planned == 3
+
+
+def test_foreign_email_can_register_separate_tenant_account(invitations):
+    client, _, engine, delivery = invitations
+    assert invite(client, "user6@example.com").json() == {"status": "invited"}
+    token = delivery.call_args.args[1]
+    response = client.post(
+        "/v1/invitation/accept",
+        json={"token": token, "name": "Member", "password": "new-password"},
+    )
+    assert response.status_code == 204
+    with Session(engine) as session:
+        users = session.scalars(
+            select(User).where(User.email == "user6@example.com")
+        ).all()
+        assert {user.tenant_id for user in users} == {1, 2}
+        local = next(user for user in users if user.tenant_id == 1)
+        assignment = session.scalar(
+            select(Executor).where(Executor.user_id == local.id)
+        )
+        assert assignment.tenant_id == 1
+        assert assignment.task_id == 1
 
 
 def test_resend_invalidates_old_token_and_expiration_prevents_registration(invitations):

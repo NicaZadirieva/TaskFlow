@@ -1,15 +1,14 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
-from sqlalchemy import and_, exists, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.executor.models import Executor
 from app.project.models import Project, ProjectClient
 from app.shared.db import DbSessionDeps
 from app.task.models import Status, Task
 from app.user.current_user import CurrentUserDeps
 from app.user.models import TenantRole, User
+from fastapi import Depends, HTTPException
+from sqlalchemy import and_, exists, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def active_assignment(user_id: int):
@@ -110,6 +109,32 @@ async def require_assignees_in_tenant(
     )
     if set(await session.scalars(stmt)) != assignee_ids:
         raise HTTPException(404, "Assignee not found")
+
+
+async def require_qualified_roles(
+    session: AsyncSession,
+    tenant_id: int,
+    assignments: list[tuple[int, str]],
+    existing: list[tuple[int, str]] | None = None,
+) -> None:
+    """Require additional roles to appear in a specialist's qualifications.
+
+    Keep legacy single-role assignments usable, including historical roles.
+    Raise 422 for an unqualified additional role and 404 for an unknown user.
+    """
+    roles: dict[int, set[str]] = {}
+    for user_id, role in [*(existing or []), *assignments]:
+        roles.setdefault(user_id, set()).add(role)
+    for user_id, role in assignments:
+        if len(roles[user_id]) < 2 or (user_id, role) in (existing or []):
+            continue
+        user = await session.scalar(
+            select(User).where(User.id == user_id, User.tenant_id == tenant_id)
+        )
+        if user is None:
+            raise HTTPException(404, "Assignee not found")
+        if role not in {entry["role"] for entry in user.qualifications}:
+            raise HTTPException(422, "Role is not in the specialist's qualifications")
 
 
 class TaskAccess:

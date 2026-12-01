@@ -20,10 +20,18 @@ class UserRepository:
         await self.db_session.refresh(user)
         return user
 
-    async def get_by_email(self, email: str):
-        query = select(User).where(User.email == email)
+    async def get_by_email(self, email: str, tenant_id: int):
+        """Return an account by email only within the requested tenant."""
+        query = select(User).where(User.email == email, User.tenant_id == tenant_id)
         user = await self.db_session.execute(query)
         return user.scalar_one_or_none()
+
+    async def get_all_by_email(self, email: str):
+        """Return login candidates across tenants; callers must verify credentials."""
+        result = await self.db_session.execute(
+            select(User).where(User.email == email).order_by(User.tenant_id)
+        )
+        return result.scalars().all()
 
     async def get_by_login(self, login: str, tenant_id: int):
         query = (

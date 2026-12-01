@@ -4,7 +4,7 @@ import { Executor } from '@/entities/executor.interface';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { message } from 'antd';
 
-type RemoveAssigneeArgs = Pick<Executor, 'userId' | 'removeReason'>;
+type RemoveAssigneeArgs = Pick<Executor, 'id' | 'userId' | 'removeReason'>;
 
 interface UseRemoveAssigneeOptions {
 	taskId: number;
@@ -26,10 +26,11 @@ export function useRemoveAssignee({
 			removeExecutorFromTaskReq({
 				task_id: taskId,
 				user_id: assignee.userId,
+				assignment_id: assignee.id,
 				remove_reason: assignee.removeReason
 			}),
 
-		onSuccess: (res) => {
+		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey });
 			message.success('Исполнитель удален');
 			onSuccess?.();

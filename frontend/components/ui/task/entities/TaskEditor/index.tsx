@@ -83,7 +83,7 @@ export default function TaskEditor({
 
 			return {
 				...prev,
-				assignees: prev.assignees.filter((a) => a.id !== removed.id)
+				assignees: prev.assignees.filter((a) => a.userId !== removed.userId || a.roleInTask !== removed.roleInTask)
 			};
 		});
 
@@ -108,7 +108,7 @@ export default function TaskEditor({
 
 	const addAssignee = (assignee: Executor) => {
 		updateEditedTask((prev) => {
-			const exists = prev.assignees.some((a) => a.id === assignee.id);
+			const exists = prev.assignees.some((a) => a.userId === assignee.userId && a.roleInTask === assignee.roleInTask);
 			if (exists) {
 				return prev;
 			}
@@ -228,11 +228,11 @@ export default function TaskEditor({
 			<TaskActivity
 				className={styles['task-activity__card']}
 				taskId={task.id}
-				onHoursCorrected={(userId, delta) =>
+				onHoursCorrected={(userId, delta, assignmentId) =>
 					updateEditedTask((current) => ({
 						...current,
 						assignees: current.assignees.map((assignee) =>
-							assignee.userId === userId
+							(assignmentId != null ? assignee.id === assignmentId : assignee.userId === userId)
 								? { ...assignee, hours: (assignee.hours ?? 0) + delta }
 								: assignee
 						)

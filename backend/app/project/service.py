@@ -4,8 +4,6 @@ from decimal import Decimal
 from io import StringIO
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
-
 from app.project.models import Project, ProjectClient
 from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import (
@@ -17,10 +15,11 @@ from app.project.schema import (
     ProjectTaskOut,
     UpdateProjectBudgetRequest,
 )
-from app.task.access import require_assignees_in_tenant
+from app.task.access import require_assignees_in_tenant, require_qualified_roles
 from app.task.models import Status
 from app.task.repository import TaskRepoDeps
 from app.user.models import TenantRole, User
+from fastapi import Depends, HTTPException
 
 
 class ProjectService:
@@ -140,6 +139,12 @@ class ProjectService:
             raise HTTPException(422, "Duplicate user and role")
         await require_assignees_in_tenant(
             self.repository.db_session, {rate.user_id for rate in rates}, user.tenant_id
+        )
+        await require_qualified_roles(
+            self.repository.db_session,
+            user.tenant_id,
+            [(rate.user_id, rate.role) for rate in rates],
+            [(rate.user_id, rate.role) for rate in existing],
         )
         previous = {(rate.user_id, rate.role): rate.hourly_rate for rate in existing}
         updated = {(rate.user_id, rate.role): rate.hourly_rate for rate in rates}
@@ -289,6 +294,7 @@ class ProjectService:
                         else []
                     ),
                     budget_hours=project.budget_hours,
+                    description=project.description,
                     budget=project.budget,
                     preliminary_estimate=sum(
                         (

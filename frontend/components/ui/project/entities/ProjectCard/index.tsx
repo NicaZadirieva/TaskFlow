@@ -29,6 +29,11 @@ export default function ProjectCard({
 			extra={urgent ? <Tag color="gold">Скоро срок</Tag> : undefined}
 		>
 			<Space orientation="vertical" size="middle" className={styles.content}>
+				{project.description?.trim() && (
+					<Typography.Paragraph className={styles.description}>
+						{project.description}
+					</Typography.Paragraph>
+				)}
 				<Space orientation="vertical" size={4}>
 					<Typography.Text>
 						Предварительная оценка:{' '}

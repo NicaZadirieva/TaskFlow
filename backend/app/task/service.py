@@ -8,8 +8,6 @@ from typing import Annotated
 from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from fastapi import Depends, HTTPException
-
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
 from app.github_label.repository import GithubLabelRepoDeps
@@ -17,7 +15,11 @@ from app.project.models import ProjectRate
 from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import ProjectQualificationSettings
 from app.shared.settings import settings
-from app.task.access import require_assignees_in_tenant, require_project_in_tenant
+from app.task.access import (
+    require_assignees_in_tenant,
+    require_project_in_tenant,
+    require_qualified_roles,
+)
 from app.task.deadline_warnings import planned_hours_warning
 from app.task.models import Task, TaskActivity
 from app.task.schema import (
@@ -39,6 +41,7 @@ from app.task.schema import (
     UserShortOut,
 )
 from app.user.models import TenantRole, User
+from fastapi import Depends, HTTPException
 
 from .repository import TaskRepoDeps
 
@@ -603,6 +606,18 @@ class TaskService:
     async def _create_executors(
         self, task: Task, assigned_by: int, assignments: list[CreateTaskExecutor]
     ) -> list[Executor]:
+        await require_qualified_roles(
+            self.task_repo.db_session,
+            task.tenant_id,
+            [
+                (assignment.user_id, assignment.role_in_task)
+                for assignment in assignments
+            ],
+            [
+                (assignment.user_id, assignment.role_in_task)
+                for assignment in task.executors
+            ],
+        )
         executors = []
         for assignment in assignments:
             hourly_rate = await self.project_repo.get_hourly_rate(
@@ -633,9 +648,15 @@ class TaskService:
         if not assignments:
             return
         ids = {assignment.user_id for assignment in assignments}
-        if len(ids) != len(assignments):
+        keys = {
+            (assignment.user_id, assignment.role_in_task) for assignment in assignments
+        }
+        if len(keys) != len(assignments):
             raise HTTPException(422, "Duplicate assignee")
-        if ids & {assignment.user_id for assignment in task.executors}:
+        if keys & {
+            (assignment.user_id, assignment.role_in_task)
+            for assignment in task.executors
+        }:
             raise HTTPException(409, "Assignee already exists; refresh the task")
         session = self.task_repo.db_session
         await require_assignees_in_tenant(session, ids, user.tenant_id)
@@ -681,9 +702,15 @@ class TaskService:
 
         excluded = {assignment.user_id for assignment in saved}
         draft_ids = {assignment.user_id for assignment in dto.draft_executors}
-        if len(draft_ids) != len(dto.draft_executors):
+        draft_keys = {
+            (assignment.user_id, assignment.role_in_task)
+            for assignment in dto.draft_executors
+        }
+        if len(draft_keys) != len(dto.draft_executors):
             raise HTTPException(422, "Duplicate assignee")
-        if excluded & draft_ids:
+        if draft_keys & {
+            (assignment.user_id, assignment.role_in_task) for assignment in saved
+        }:
             raise HTTPException(409, "Assignee already exists; refresh the task")
         if draft_ids:
             await require_assignees_in_tenant(

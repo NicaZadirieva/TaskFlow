@@ -58,7 +58,18 @@ class JWTResponse(BaseModel):
 class UserLoginRequest(BaseModel):
     email: str
     password: str
+    tenant_id: int | None = None
     model_config = {"extra": "forbid"}
+
+
+class LoginTenant(BaseModel):
+    tenant_id: int
+    name: str
+    slug: str
+
+
+class TenantSelectionResponse(BaseModel):
+    tenants: list[LoginTenant]
 
 
 class UserDto(BaseModel):
@@ -108,7 +119,9 @@ def users_response(users: Iterable["User"]) -> GetUsersResponse:
                 role=TenantRole(user.role.value),
                 is_active=user.is_active,
                 hourly_rate=user.hourly_rate,
-                qualifications=user.qualifications,
+                qualifications=(
+                    [] if user.role.value == "CLIENT" else user.qualifications
+                ),
                 work_schedule=getattr(user, "work_schedule", None) or WorkSchedule(),
                 login=user.login,
             )

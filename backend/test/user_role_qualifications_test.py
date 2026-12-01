@@ -97,19 +97,22 @@ def test_update_preserves_replaces_and_clears_role_qualifications():
     asyncio.run(scenario())
 
 
-def test_user_response_exposes_role_levels_without_legacy_scalar():
+@pytest.mark.parametrize("role", [TenantRole.TEAM, TenantRole.CLIENT])
+def test_user_response_exposes_role_levels_without_legacy_scalar(role):
     user = SimpleNamespace(
         id=2,
         tenant_id=1,
         login="worker",
         name="Worker",
         email="worker@example.com",
-        role=TenantRole.TEAM,
+        role=role,
         is_active=True,
         hourly_rate=100,
         qualifications=[{"role": "Backend", "level": 4}, {"role": "QA", "level": 2}],
         qualification_level=5,
     )
     result = users_response([user]).model_dump()["users"][0]
-    assert result["qualifications"] == user.qualifications
+    assert result["qualifications"] == (
+        [] if role == TenantRole.CLIENT else user.qualifications
+    )
     assert "qualification_level" not in result

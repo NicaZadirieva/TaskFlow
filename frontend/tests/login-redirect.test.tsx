@@ -54,6 +54,20 @@ it('does not resolve a landing page when credentials are rejected', async () => 
 	expect(setCookie).not.toHaveBeenCalled();
 });
 
+it('returns tenant choices without establishing a session', async () => {
+	const tenants = [{ tenant_id: 7, name: 'Acme', slug: 'acme' }, { tenant_id: 8, name: 'Other', slug: 'other' }];
+	vi.mocked(logInReq).mockResolvedValue({ tenants });
+	expect(await loginAction('user@example.com', 'password')).toEqual({ tenants });
+	expect(setCookie).not.toHaveBeenCalled();
+	expect(getCurrentUserServerReq).not.toHaveBeenCalled();
+});
+
+it('passes the selected tenant to credential verification', async () => {
+	vi.mocked(getCurrentUserServerReq).mockResolvedValue({ role: TenantRole.TEAM, user_id: 42, tenant_id: 8, tenant_slug: 'other' });
+	expect(await loginAction('user@example.com', 'password', 8)).toEqual({ success: true, redirectTo: '/tasks?user=42' });
+	expect(logInReq).toHaveBeenCalledWith('user@example.com', 'password', 8);
+});
+
 it('returns an error without a redirect when the current user cannot be loaded', async () => {
 	vi.mocked(getCurrentUserServerReq).mockRejectedValue(new RequestError('Unavailable', 503));
 	expect(await loginAction('user@example.com', 'password')).toEqual({ error: 'Unavailable', status: 503 });

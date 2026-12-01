@@ -1,5 +1,6 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { StrictMode } from 'react';
 import MobileUserTable from '@/components/ui/user/entities/MobileUserTable';
 import DesktopUserTable from '@/components/ui/user/entities/DesktopUserTable';
 import UserEditor from '@/components/ui/user/entities/UserEditor';
@@ -132,6 +133,39 @@ it('preserves separate qualification levels for two working roles', async () => 
 	fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 	await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ qualifications })));
 });
+
+it('prefills qualifications when opening and reopening the user editor', async () => {
+	const props = { onSave: vi.fn().mockResolvedValue(true), onReset: vi.fn(), qualificationEnabled: true };
+	const { rerender } = render(<StrictMode><UserEditor {...props} editingRecord={null} /></StrictMode>);
+	rerender(<StrictMode><UserEditor {...props} editingRecord={user} /></StrictMode>);
+	await waitFor(() => expect(screen.getByDisplayValue('Backend')).toBeVisible());
+	expect(screen.getByText('Уровень 3')).toBeVisible();
+	fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+	rerender(<StrictMode><UserEditor {...props} editingRecord={null} /></StrictMode>);
+	await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+	const nextUser = { ...user, id: 5, qualifications: [{ role: 'QA', level: 2 }] };
+	rerender(<StrictMode><UserEditor {...props} editingRecord={nextUser} /></StrictMode>);
+	await waitFor(() => expect(screen.getByDisplayValue('QA')).toBeVisible());
+	expect(screen.getByText('Уровень 2')).toBeVisible();
+	expect(screen.queryByDisplayValue('Backend')).not.toBeInTheDocument();
+}, 15000);
+
+it('prefills qualifications when capabilities load after opening the editor', async () => {
+	const props = { editingRecord: user, onSave: vi.fn().mockResolvedValue(true), onReset: vi.fn() };
+	const { rerender } = render(<UserEditor {...props} />);
+	rerender(<UserEditor {...props} qualificationEnabled />);
+	await waitFor(() => expect(screen.getByDisplayValue('Backend')).toBeVisible());
+	expect(screen.getByText('Уровень 3')).toBeVisible();
+});
+
+it('prefills qualifications when the selected user changes in an open editor', async () => {
+	const props = { onSave: vi.fn().mockResolvedValue(true), onReset: vi.fn(), qualificationEnabled: true };
+	const { rerender } = render(<UserEditor {...props} editingRecord={user} />);
+	await waitFor(() => expect(screen.getByDisplayValue('Backend')).toBeVisible());
+	rerender(<UserEditor {...props} editingRecord={{ ...user, id: 5, qualifications: [{ role: 'QA', level: 2 }] }} />);
+	await waitFor(() => expect(screen.getByDisplayValue('QA')).toBeVisible());
+	expect(screen.getByText('Уровень 2')).toBeVisible();
+}, 15000);
 
 it('requires a working role for a qualification level', async () => {
 	const onFinish = vi.fn();

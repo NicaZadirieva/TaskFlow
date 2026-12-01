@@ -55,6 +55,7 @@ it('lets the owner configure an old assignment without nested task ID or schedul
 		expect(changeWorkSchedule).toHaveBeenCalledWith({
 			task_id: 3,
 			user_id: 4,
+            assignment_id: 8,
 			work_schedule: {
 				strategy: 'interval',
 				start: '09:00',

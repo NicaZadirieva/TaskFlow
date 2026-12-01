@@ -4,6 +4,7 @@ export type ProjectSummary = {
 	clients?: (ProjectClient & { name: string })[];
 	id: number;
 	name: string;
+	description?: string | null;
 	budget: string | number | null;
 	budget_hours: string | number | null;
 	deadline: string | null;

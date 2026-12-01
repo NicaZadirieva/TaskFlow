@@ -2,11 +2,6 @@ from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
-from sqlalchemy import func, or_, select, update
-from sqlalchemy.orm import selectinload, with_loader_criteria
-from sqlalchemy.orm.exc import StaleDataError
-
 from app.executor.models import Executor
 from app.executor.schema import AddHoursToExecutorRequest
 from app.github_label.models import GithubLabel
@@ -16,6 +11,10 @@ from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Task, TaskActivity
 from app.user.models import TenantRole, User
+from fastapi import Depends, HTTPException
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.orm import selectinload, with_loader_criteria
+from sqlalchemy.orm.exc import StaleDataError
 
 
 class ExecutorRepository:
@@ -232,6 +231,8 @@ class ExecutorRepository:
         tenant_id: int,
         *,
         for_update: bool = False,
+        assignment_id: int | None = None,
+        role_in_task: str | None = None,
     ) -> Executor | None:
         stmt = (
             select(Executor)
@@ -243,10 +244,17 @@ class ExecutorRepository:
                 User.tenant_id == tenant_id,
             )
         )
+        if assignment_id is not None:
+            stmt = stmt.where(Executor.id == assignment_id)
+        if role_in_task is not None:
+            stmt = stmt.where(Executor.role_in_task == role_in_task)
         if for_update:
             stmt = stmt.with_for_update(of=Executor)
         result = await self.db_session.execute(stmt)
-        return result.scalar_one_or_none()
+        assignments = list(result.scalars())
+        if len(assignments) > 1:
+            raise HTTPException(422, "Assignment ID is required for multiple roles")
+        return assignments[0] if assignments else None
 
     # ---------- helpers ----------
 

@@ -15,10 +15,12 @@ from app.executor.schema import (
 from app.overtime.schema import AssignmentScheduleRequest
 from app.overtime.service import mark_overtime_estimates
 from app.project.repository import ProjectRepositoryDeps
+from app.task.access import require_qualified_roles
 from app.task.models import TaskActivity
 from app.user.models import TenantRole, User
 from app.user.repository import UserRepoDeps
 from fastapi import Depends, HTTPException
+from sqlalchemy import select
 
 
 def _is_active_assignee(user: User | None) -> TypeGuard[User]:
@@ -64,7 +66,11 @@ class ExecutorService:
     ) -> None:
         """Save a current assignment's override; null restores profile defaults."""
         assignment = await self.executor_repo.get_by_task_and_user(
-            dto.task_id, dto.user_id, tenant_id, for_update=True
+            dto.task_id,
+            dto.user_id,
+            tenant_id,
+            for_update=True,
+            assignment_id=dto.assignment_id,
         )
         if assignment is None or assignment.removed or not assignment.is_active:
             raise HTTPException(404, "Active assignment not found")
@@ -117,7 +123,11 @@ class ExecutorService:
             if local_started_at is not None or entry.details.get("local_started_at"):
                 await repo.lock_work_tasks(user.tenant_id, user.id)
             assignment = await repo.get_by_task_and_user(
-                task_id, user.id, user.tenant_id, for_update=True
+                task_id,
+                user.id,
+                user.tenant_id,
+                for_update=True,
+                assignment_id=entry.details.get("assignment_id"),
             )
             entry = await repo.get_hours_entry(
                 event_id, task_id, user.tenant_id, for_update=True
@@ -215,6 +225,7 @@ class ExecutorService:
             task_id=dto.task_id,
             user_id=dto.user_id,
             tenant_id=tenant_id,
+            assignment_id=dto.id,
         )
         if not _is_current_assignment(existing, dto.id):
             return None
@@ -251,6 +262,7 @@ class ExecutorService:
             task_id=dto.task_id,
             user_id=existing_user.id,
             tenant_id=tenant_id,
+            role_in_task=dto.role_in_task,
             for_update=True,
         )
         if existing is not None and not existing.removed:
@@ -275,6 +287,21 @@ class ExecutorService:
             # Reactivation retains the historical rate attached to recorded hours.
             return await self.executor_repo.save(existing), existing_user
 
+        existing_roles = list(
+            await self.executor_repo.db_session.execute(
+                select(Executor.user_id, Executor.role_in_task).where(
+                    Executor.task_id == dto.task_id,
+                    Executor.tenant_id == tenant_id,
+                    Executor.user_id == existing_user.id,
+                )
+            )
+        )
+        await require_qualified_roles(
+            self.executor_repo.db_session,
+            tenant_id,
+            [(existing_user.id, dto.role_in_task)],
+            existing_roles,
+        )
         executor = Executor(
             tenant_id=tenant_id,
             task_id=dto.task_id,
@@ -304,6 +331,7 @@ class ExecutorService:
             task_id=dto.task_id,
             user_id=dto.user_id,
             tenant_id=tenant_id,
+            assignment_id=dto.assignment_id,
             for_update=True,
         )
         if executor is None or executor.removed:
@@ -325,6 +353,7 @@ class ExecutorService:
             task_id=dto.task_id,
             user_id=dto.user_id,
             tenant_id=tenant_id,
+            assignment_id=dto.assignment_id,
             for_update=True,
         )
         if executor is None:
@@ -361,7 +390,7 @@ async def get_assignment_hours_response(
     tenant_id: int,
 ) -> AddHoursToExecutorResponse:
     """Return assignment and task totals within the caller's tenant scope."""
-    hourly_rate = await service.get_user_hourly_rate(task_id, user_id, tenant_id)
+    hourly_rate = executor.hourly_rate
     all_hours = await service.get_all_hours(executor.task_id, tenant_id=tenant_id)
     all_planned = await service.get_all_planned_hours(
         executor.task_id, tenant_id=tenant_id

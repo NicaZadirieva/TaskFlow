@@ -2,6 +2,24 @@ from app.project.routes import router
 from test.task_executor_access_test import api  # noqa: F401
 
 
+def test_project_description_in_list_and_details(api):  # noqa: F811
+    from sqlalchemy.orm import Session
+
+    from app.project.models import Project
+
+    client, actor, engine = api
+    actor["id"] = 1
+    description = "Описание проекта\nВторая строка"
+    with Session(engine) as session:
+        session.get(Project, 1).description = description
+        session.get(Project, 2).description = None
+        session.commit()
+    projects = {project["id"]: project for project in client.get("/v1/project").json()}
+    assert projects[1]["description"] == description
+    assert projects[2]["description"] is None
+    assert client.get("/v1/project/1").json()["description"] == description
+
+
 def test_preliminary_estimate_uses_saved_rates_and_visible_tasks(api):  # noqa: F811
     from decimal import Decimal
 

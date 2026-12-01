@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 import styles from './index.module.css';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import AddAssigneeForm from '@/components/ui/assignees/features/AddAssigneeForm';
 import { Executor } from '@/entities/executor.interface';
 import { Task } from '@/entities/task.interface';
@@ -47,6 +48,7 @@ export default function TaskRow({
 	users: User[];
 	currentUser: GetCurrentUserResponse;
 }) {
+	const router = useRouter();
 	const canManageAssignees = currentUser.role === TenantRole.OWNER;
 	const statusControl = useTaskStatus(task, currentUser);
 	const [showTimeEditor, setShowTimeEditor] = useState<boolean>(false);
@@ -62,7 +64,7 @@ export default function TaskRow({
 	const hideImagesModal = () => setShowImages(false);
 
 	const currentAssignee = task.assignees.filter(
-		(a) => a.userId == currentUser.user_id
+		(a) => a.userId === currentUser.user_id && !a.removed && a.isActive
 	)[0];
 	const isDescriptionLong = !!task.description && task.description.length > 180;
 
@@ -100,6 +102,20 @@ export default function TaskRow({
 		<>
 			<Card
 				hoverable
+				onClick={(event) => {
+					const target = event.target;
+					if (
+						!(target instanceof Element) ||
+						!event.currentTarget.contains(target) ||
+						target.closest(
+							'a, button, input, select, textarea, [role="button"], [role="combobox"], [role="option"], [data-stop-card-click], .ant-select, .ant-tag'
+						) ||
+						window.getSelection()?.toString()
+					) {
+						return;
+					}
+					router.push(`/task/${task.id}`);
+				}}
 				className={cn(styles.cardActions)}
 				classNames={{ body: cn(styles['custom-card-body'], styles.cardBody) }}
 
@@ -141,7 +157,9 @@ export default function TaskRow({
 							size="middle"
 							className={styles.header}
 						>
-							<TooltipWithText text={task.title} />
+							<Link href={`/task/${task.id}`}>
+								<TooltipWithText text={task.title} />
+							</Link>
 							{task.projectId && (
 								<Link href={`/projects/${task.projectId}`}>
 									<Button type="primary">К проекту</Button>
@@ -189,9 +207,6 @@ export default function TaskRow({
 									<GithubClickableTag
 										key={tag.name}
 										githubLabel={tag}
-										onSelect={() => {
-											/**TODO: сделать фильтр */
-										}}
 									/>
 								);
 							})}
@@ -204,9 +219,6 @@ export default function TaskRow({
 												<GithubClickableTag
 													key={tag.name}
 													githubLabel={tag}
-													onSelect={() => {
-														/**TODO: сделать фильтр */
-													}}
 												/>
 											))}
 										</div>
@@ -285,6 +297,7 @@ export default function TaskRow({
 				open={showTimeEditor}
 				taskId={task.id}
 				assignee={currentAssignee}
+                assignees={task.assignees.filter((entry) => entry.userId === currentUser.user_id && !entry.removed && entry.isActive)}
 				taskTitle={task.title}
 				onClose={() => {
 					hideTimeCostsEditor();

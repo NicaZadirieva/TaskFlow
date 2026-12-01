@@ -3,7 +3,7 @@ import {
 	Alert,
 	Empty,
 	Form,
-	Input,
+	AutoComplete,
 	InputNumber,
 	Select,
 	Typography
@@ -66,12 +66,10 @@ export default function EditProjectRatesForm({
 										<Select
 											className={styles.userSelect}
 											placeholder="Выберите специалиста"
-											onChange={() =>
-												form.setFieldValue(
-													['rates', name, 'hourly_rate'],
-													undefined
-												)
-											}
+											onChange={() => {
+												form.setFieldValue(['rates', name, 'role'], undefined);
+												form.setFieldValue(['rates', name, 'hourly_rate'], undefined);
+											}}
 											showSearch={{ optionFilterProp: 'label' }}
 											options={(users ?? [])
 												.filter((u) => u.isActive && u.role !== 'CLIENT')
@@ -109,7 +107,11 @@ export default function EditProjectRatesForm({
 											}
 										]}
 									>
-										<Input placeholder="Backend" maxLength={15} />
+										<AutoComplete
+											placeholder="Выберите роль из квалификации"
+											maxLength={15}
+											options={(users.find((user) => user.id === currentRates[name]?.user_id)?.qualifications ?? []).map(({ role }) => ({ value: role }))}
+										/>
 									</Form.Item>
 									<Form.Item
 										{...rest}

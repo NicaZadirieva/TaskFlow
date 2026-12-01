@@ -2,6 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from app.shared.db import Base
 from sqlalchemy import (
     JSON,
     Boolean,
@@ -16,8 +17,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.shared.db import Base
-
 if TYPE_CHECKING:
     from app.task.models import Task
     from app.user.models import User
@@ -26,7 +25,9 @@ if TYPE_CHECKING:
 class Executor(Base):
     __tablename__ = "executors"
     __table_args__ = (
-        UniqueConstraint("user_id", "task_id", name="uq_executors_user_task"),
+        UniqueConstraint(
+            "user_id", "task_id", "role_in_task", name="uq_executors_user_task_role"
+        ),
         Index("idx_executor_user_active", "user_id", "is_active"),
     )
 

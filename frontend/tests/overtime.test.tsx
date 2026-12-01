@@ -46,6 +46,7 @@ it('restores the specialist profile schedule from a task override', async () => 
 		expect(changeWorkSchedule).toHaveBeenCalledWith({
 			task_id: 3,
 			user_id: 4,
+            assignment_id: 8,
 			work_schedule: null
 		})
 	);
