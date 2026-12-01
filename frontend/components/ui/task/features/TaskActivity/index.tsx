@@ -30,7 +30,7 @@ export default function TaskActivity({
 	version?: number;
 	assignments?: string;
 	className?: string;
-	onHoursCorrected?: (userId: number, delta: number) => void;
+	onHoursCorrected?: (userId: number, delta: number, assignmentId?: number) => void;
 }) {
 	const [historyFilter, setHistoryFilter] = useState('all');
 	const online = useOnline();
@@ -70,7 +70,8 @@ export default function TaskActivity({
 				await correctHoursEntry(taskId, event.id, hours!, localStartedAt);
 				onHoursCorrected?.(
 					event.details.user_id!,
-					hours! - Number(event.details.hours)
+					hours! - Number(event.details.hours),
+					event.details.assignment_id
 				);
 			} else {
 				await permitHoursEdit(taskId, event.id);

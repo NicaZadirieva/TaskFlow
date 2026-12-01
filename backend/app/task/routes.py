@@ -1,8 +1,5 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import Response
-
 from app.github_label.schema import GithubLabelOut
 from app.overtime.schema import ProjectOvertimeWarning
 from app.shared.settings import settings
@@ -27,6 +24,8 @@ from app.task.schema import (
     UserShortOut,
 )
 from app.task.service import TaskServiceDeps
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import Response
 
 router = APIRouter(prefix="/v1/task", tags=["Tasks"])
 
@@ -161,7 +160,9 @@ async def create_task(
     executors = dto.executors or []
     assignee_ids = {executor.user_id for executor in executors}
     await access.require_create(dto.project_id, assignee_ids)
-    if len(assignee_ids) != len(executors):
+    if len(
+        {(executor.user_id, executor.role_in_task) for executor in executors}
+    ) != len(executors):
         raise HTTPException(422, "Duplicate assignee")
     task = await service.create_task(
         tenant_id=user.tenant_id,

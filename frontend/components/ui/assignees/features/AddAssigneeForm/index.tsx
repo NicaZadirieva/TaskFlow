@@ -84,6 +84,10 @@ export default function AddAssigneeForm({
 		queryFn: () => getProjectRates(projectId!),
 		enabled: isOpen && projectId != null
 	});
+	const qualifications = users?.find((user) => user.id === userId)?.qualifications ?? [];
+	const roleOptions = qualifications.length > 0
+		? qualifications.map(({ role }) => ({ value: role, label: role }))
+		: ROLE_OPTIONS;
 	const selectedRole = role === OTHER_ROLE ? customRole?.trim() : role;
 	const rate =
 		rates.data?.find((r) => r.user_id === userId && r.role === selectedRole)
@@ -173,6 +177,7 @@ export default function AddAssigneeForm({
 						}}
 						placeholder="Выберите из списка"
 						options={userOptions}
+						onChange={(id) => form.setFieldsValue({ role: users?.find((user) => user.id === id)?.qualifications?.[0]?.role ?? 'Backend', customRole: undefined })}
 						autoFocus
 					/>
 				</Form.Item>
@@ -182,7 +187,7 @@ export default function AddAssigneeForm({
 					label="Роль"
 					rules={[{ required: true, message: 'Выберите роль' }]}
 				>
-					<Select placeholder="Роль" options={ROLE_OPTIONS} />
+					<Select placeholder="Роль" options={roleOptions} />
 				</Form.Item>
 
 				{role === OTHER_ROLE && (

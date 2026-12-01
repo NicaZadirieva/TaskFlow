@@ -4,7 +4,7 @@ import { Executor } from '@/entities/executor.interface';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { message } from 'antd';
 
-type ReassignAssigneeArgs = Pick<Executor, 'userId' | 'reassignedReason'>;
+type ReassignAssigneeArgs = Pick<Executor, 'id' | 'userId' | 'reassignedReason'>;
 
 interface UseReassignAssigneeOptions {
 	taskId: number;
@@ -27,10 +27,11 @@ export function useReassignAssignee({
 				reassignExecutorToTaskReq({
 					task_id: taskId,
 					user_id: assignee.userId,
+					assignment_id: assignee.id,
 					reassigned_reason: assignee.reassignedReason
 				}),
 
-			onSuccess: (res) => {
+			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey });
 				message.success('Исполнитель вовзращен на задачку');
 				onSuccess?.();

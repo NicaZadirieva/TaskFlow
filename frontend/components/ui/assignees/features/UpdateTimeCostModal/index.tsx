@@ -10,6 +10,7 @@ import {
 	InputNumber,
 	message,
 	Modal,
+    Select,
 	Typography
 } from 'antd';
 import { useEffect, useState } from 'react';
@@ -21,6 +22,7 @@ interface Props {
 	open: boolean;
 	taskId: number;
 	assignee: Executor | null;
+    assignees?: Executor[];
 	taskTitle?: string;
 	onClose: () => void;
 }
@@ -34,11 +36,14 @@ interface TimeEntry {
 export default function UpdateTimeCostModal({
 	open,
 	taskId,
-	assignee,
+	assignee: initialAssignee,
+    assignees,
 	taskTitle,
 	onClose
 }: Props) {
-	const [form] = Form.useForm<TimeEntry>();
+    const [selectedId, setSelectedId] = useState<number>();
+    const assignee = assignees?.find((entry) => entry.id === selectedId) ?? initialAssignee;
+    const [form] = Form.useForm<TimeEntry>();
 	const queryClient = useQueryClient();
 	const hours = Form.useWatch('hours', form) ?? 0;
 	const minutes = Form.useWatch('minutes', form) ?? 0;
@@ -126,8 +131,15 @@ export default function UpdateTimeCostModal({
 					</Text>
 				)}
 
-				<Form.Item
-					name="local_started_at"
+                {assignees && assignees.length > 1 && (
+                    <Form.Item label="Роль в задаче">
+                        <Select aria-label="Роль для учёта часов" value={assignee?.id}
+                            onChange={setSelectedId}
+                            options={assignees.map((entry) => ({ value: entry.id, label: entry.roleInTask }))} />
+                    </Form.Item>
+                )}
+                <Form.Item
+                    name="local_started_at"
 					label="Дата и время начала у специалиста"
 					rules={[{ required: true, message: 'Укажите местное время начала' }]}
 				>

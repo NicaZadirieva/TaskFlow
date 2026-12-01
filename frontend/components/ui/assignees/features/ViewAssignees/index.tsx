@@ -26,7 +26,7 @@ export default function ViewAssignees({
 							},
 							header: { fontSize: '12px', marginBottom: 0 }
 						}}
-						key={assignee.id ?? assignee.userId}
+						key={assignee.id ?? `${assignee.userId}:${assignee.roleInTask}`}
 						title={
 							<>
 								{assignee.email}{' '}

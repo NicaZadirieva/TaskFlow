@@ -23,6 +23,7 @@ class WorkSchedule(BaseModel):
 
 
 class AssignmentScheduleRequest(BaseModel):
+    assignment_id: int | None = None
     task_id: int
     user_id: int
     work_schedule: WorkSchedule | None = None

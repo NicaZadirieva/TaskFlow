@@ -62,7 +62,7 @@ export default function TaskRow({
 	const hideImagesModal = () => setShowImages(false);
 
 	const currentAssignee = task.assignees.filter(
-		(a) => a.userId == currentUser.user_id
+		(a) => a.userId === currentUser.user_id && !a.removed && a.isActive
 	)[0];
 	const isDescriptionLong = !!task.description && task.description.length > 180;
 
@@ -285,6 +285,7 @@ export default function TaskRow({
 				open={showTimeEditor}
 				taskId={task.id}
 				assignee={currentAssignee}
+                assignees={task.assignees.filter((entry) => entry.userId === currentUser.user_id && !entry.removed && entry.isActive)}
 				taskTitle={task.title}
 				onClose={() => {
 					hideTimeCostsEditor();

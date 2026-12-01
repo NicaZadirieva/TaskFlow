@@ -5,7 +5,7 @@ import parseErrorMessage from '@/utils/parseErrorMessage';
 import RequestError from '@/api/utils/error';
 
 /** Saves an assignment override; null restores the specialist's profile schedule. */
-export default async function changeWorkSchedule(dto: { task_id: number; user_id: number; work_schedule: WorkSchedule | null }) {
+export default async function changeWorkSchedule(dto: { assignment_id?: number; task_id: number; user_id: number; work_schedule: WorkSchedule | null }) {
 	if (isMockEnabled()) {
 		throw new Error('Настройка рабочих часов требует подключения к серверу');
 	}

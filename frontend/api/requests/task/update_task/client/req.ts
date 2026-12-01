@@ -24,7 +24,7 @@ export default async function updateTask(
 			new_executors: (data.executors ?? []).filter((assignment) =>
 				task.assignees.some(
 					(assignee) =>
-						assignee.userId === assignment.user_id && assignee.id == null
+						assignee.userId === assignment.user_id && assignee.roleInTask === assignment.role_in_task && assignee.id == null
 				)
 			),
 			version

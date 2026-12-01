@@ -24,6 +24,7 @@ export interface TaskActivity {
 		to?: string;
 		text?: string;
 		user_id?: number;
+        assignment_id?: number;
 		name?: string;
 		role?: string;
 		reason?: string | null;

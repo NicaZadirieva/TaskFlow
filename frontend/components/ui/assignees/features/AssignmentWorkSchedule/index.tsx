@@ -45,6 +45,7 @@ export default function AssignmentWorkSchedule({
 			await changeWorkSchedule({
 				task_id: taskId,
 				user_id: assignee.userId,
+				assignment_id: assignee.id,
 				work_schedule: values.use_default ? null : {
 					...defaultWorkSchedule,
 					...(assignee.effective_work_schedule ?? assignee.work_schedule),

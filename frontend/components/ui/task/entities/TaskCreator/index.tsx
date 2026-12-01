@@ -113,13 +113,13 @@ export default function TaskCreator({
 
 	const removeAssignee = (removed: Executor) => {
 		setAssignees((prev) => {
-			const index = prev.findIndex((a) => a.userId === removed.userId);
+			const index = prev.findIndex((a) => a.userId === removed.userId && a.roleInTask === removed.roleInTask);
 			if (index === -1) {
 				return prev;
 			}
 
 			setLastRemoved({ assignee: removed, index });
-			return prev.filter((a) => a.userId !== removed.userId);
+			return prev.filter((a) => a.userId !== removed.userId || a.roleInTask !== removed.roleInTask);
 		});
 
 		setRemoving(null);
@@ -143,7 +143,7 @@ export default function TaskCreator({
 
 	const addAssignee = (assignee: Executor) => {
 		setAssignees((prev) => {
-			const exists = prev.some((a) => a.userId === assignee.userId);
+			const exists = prev.some((a) => a.userId === assignee.userId && a.roleInTask === assignee.roleInTask);
 			if (exists) {
 				return prev;
 			}
