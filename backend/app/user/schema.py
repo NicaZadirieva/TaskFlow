@@ -108,7 +108,9 @@ def users_response(users: Iterable["User"]) -> GetUsersResponse:
                 role=TenantRole(user.role.value),
                 is_active=user.is_active,
                 hourly_rate=user.hourly_rate,
-                qualifications=user.qualifications,
+                qualifications=(
+                    [] if user.role.value == "CLIENT" else user.qualifications
+                ),
                 work_schedule=getattr(user, "work_schedule", None) or WorkSchedule(),
                 login=user.login,
             )
