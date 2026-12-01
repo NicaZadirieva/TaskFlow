@@ -1,14 +1,82 @@
 import asyncio
+from datetime import UTC, datetime, timedelta, timezone
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from xml.etree.ElementTree import fromstring
 from zipfile import ZipFile
 
+import pytest
+
 from app.task.models import Priority, Status
 from app.task.schema import TaskDeadline, TaskFilters
-from app.task.service import TaskService
+from app.task.service import TaskService, _export_due_date, _xlsx_workbook
 from app.user.models import TenantRole
+
+
+@pytest.mark.parametrize(
+    "role,column", [(TenantRole.OWNER, "I"), (TenantRole.CLIENT, "H")]
+)
+def test_excel_styles_and_contains_filters(role, column):
+    task = SimpleNamespace(
+        id=1,
+        title="Задача",
+        description=None,
+        status=Status.IN_PROGRESS,
+        priority=Priority.high,
+        due_date=datetime(2026, 12, 1, 22, 30, tzinfo=UTC),
+        executors=[
+            SimpleNamespace(name="Анна", is_active=True, removed=False),
+            SimpleNamespace(name="Борис", is_active=True, removed=False),
+        ],
+        tags=[SimpleNamespace(name="backend"), SimpleNamespace(name="urgent")],
+        estimation_failed=False,
+    )
+    service = TaskService(None, None, None)
+    service.list_tasks = AsyncMock(return_value=SimpleNamespace(items=[task]))
+    content = asyncio.run(
+        service.export_tasks(SimpleNamespace(role=role), TaskFilters(), None, "excel")
+    )
+    ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with ZipFile(BytesIO(content)) as archive:
+        sheet = fromstring(archive.read("xl/worksheets/sheet1.xml"))
+        assert sheet.find("s:autoFilter", ns).attrib["ref"] == f"A1:{column}2"
+        assert all(cell.attrib["s"] == "0" for cell in sheet.findall(".//s:c", ns))
+        texts = [cell.text for cell in sheet.findall(".//s:t", ns)]
+        assert "02.12.2026 01:30 МСК" in texts
+        assert "Анна, Борис" in texts
+        assert "backend, urgent" in texts
+        styles = fromstring(archive.read("xl/styles.xml"))
+        alignment = styles.find("s:cellXfs/s:xf/s:alignment", ns)
+        assert alignment.attrib["horizontal"] == "center"
+        assert alignment.attrib["vertical"] == "center"
+        assert (
+            'Target="styles.xml"' in archive.read("xl/_rels/workbook.xml.rels").decode()
+        )
+        assert "/xl/styles.xml" in archive.read("[Content_Types].xml").decode()
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        datetime(2026, 12, 1, 22, 30, tzinfo=UTC).replace(tzinfo=None),
+        datetime(2026, 12, 1, 22, 30, tzinfo=UTC),
+        datetime(2026, 12, 2, 3, 30, tzinfo=timezone(timedelta(hours=5))),
+    ],
+)
+def test_excel_deadlines_use_moscow_time(value):
+    assert _export_due_date(value, "excel") == "02.12.2026 01:30 МСК"
+    assert _export_due_date(value, "csv") == value.isoformat()
+
+
+def test_excel_empty_selection_has_filters_and_blank_deadlines():
+    assert _export_due_date(None, "excel") == ""
+    with ZipFile(
+        BytesIO(_xlsx_workbook([["ID", "Название"]], [["Фильтр", "Значение"]]))
+    ) as archive:
+        sheet = fromstring(archive.read("xl/worksheets/sheet1.xml"))
+        ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        assert sheet.find("s:autoFilter", ns).attrib["ref"] == "A1:B1"
 
 
 def test_excel_export_includes_applied_filters_and_pagination():

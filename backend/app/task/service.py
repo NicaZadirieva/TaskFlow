@@ -1,6 +1,6 @@
 import csv
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
 from io import BytesIO, StringIO
 from itertools import combinations
@@ -63,7 +63,19 @@ def _xml_text(value: str) -> str:
     )
 
 
-def _xlsx_sheet(rows: list[list[str]]) -> bytes:
+def _export_due_date(value: datetime | None, format: str) -> str:
+    if value is None:
+        return ""
+    if format != "excel":
+        return value.isoformat()
+    # Database timestamps without an offset represent UTC throughout the backend.
+    aware_value = value.replace(tzinfo=UTC) if value.tzinfo is None else value
+    return aware_value.astimezone(timezone(timedelta(hours=3))).strftime(
+        "%d.%m.%Y %H:%M МСК"
+    )
+
+
+def _xlsx_sheet(rows: list[list[str]], *, task_filters: bool = False) -> bytes:
     namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     sheet = Element("worksheet", xmlns=namespace)
     data = SubElement(sheet, "sheetData")
@@ -71,9 +83,11 @@ def _xlsx_sheet(rows: list[list[str]]) -> bytes:
         row = SubElement(data, "row")
         for value in values:
             # Explicit strings keep task content literal, including formula prefixes.
-            cell = SubElement(row, "c", t="inlineStr")
+            cell = SubElement(row, "c", t="inlineStr", s="0")
             text = SubElement(SubElement(cell, "is"), "t", {"xml:space": "preserve"})
             text.text = _xml_text(value)
+    if task_filters and rows:
+        SubElement(sheet, "autoFilter", ref=f"A1:{chr(64 + len(rows[0]))}{len(rows)}")
     return tostring(sheet, encoding="utf-8", xml_declaration=True)
 
 
@@ -90,6 +104,7 @@ def _xlsx_workbook(rows: list[list[str]], filter_rows: list[list[str]]) -> bytes
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>""",
         )
         archive.writestr(
@@ -102,11 +117,15 @@ def _xlsx_workbook(rows: list[list[str]], filter_rows: list[list[str]]) -> bytes
         )
         archive.writestr(
             "xl/_rels/workbook.xml.rels",
-            """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>""",
+            """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""",
+        )
+        archive.writestr(
+            "xl/styles.xml",
+            f'''<styleSheet xmlns="{namespace}"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>''',
         )
         archive.writestr(
             "xl/worksheets/sheet1.xml",
-            _xlsx_sheet(rows),
+            _xlsx_sheet(rows, task_filters=True),
         )
         archive.writestr("xl/worksheets/sheet2.xml", _xlsx_sheet(filter_rows))
     return output.getvalue()
@@ -312,7 +331,7 @@ class TaskService:
                     task.description or "",
                     task.status.value,
                     task.priority.value,
-                    task.due_date.isoformat() if task.due_date else "",
+                    _export_due_date(task.due_date, format),
                     ", ".join(
                         executor.name
                         for executor in task.executors
