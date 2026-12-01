@@ -47,6 +47,7 @@ export default async function ProjectTasksPage({
 
 	return (
 		<>
+			<Link href={`/projects/${project.id}/knowledge`}>База знаний проекта</Link>
 			<ProjectTasksView
 				draftScope={`${user.tenant_id}:${user.user_id}:${user.role}`}
 				project={{ ...project, tasks: visibleTasks(project.tasks, user.role) }}
@@ -54,6 +55,7 @@ export default async function ProjectTasksPage({
 				canAssign={user.role === TenantRole.OWNER}
 				tagsOptions={tags.map(({ name }) => ({ value: name, label: name }))}
 			>
+				
 				{user.role === TenantRole.OWNER && (
 					<section
 						className={styles.paymentSettings}
@@ -72,7 +74,7 @@ export default async function ProjectTasksPage({
 						<ProjectQualificationEditor projectId={project.id} />
 					</section>
 				)}
-				<Link href={`/projects/${project.id}/knowledge`}>База знаний проекта</Link>
+				
 			</ProjectTasksView>
 		</>
 	);
