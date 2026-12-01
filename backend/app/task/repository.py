@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import Select, and_, cast, exists, func, literal, or_, select
-from sqlalchemy.orm import selectinload, with_loader_criteria
+from sqlalchemy.orm import aliased, selectinload, with_loader_criteria
 from sqlalchemy.types import Numeric
 
 from app.executor.models import Executor
@@ -24,6 +24,31 @@ from app.user.models import TenantRole, User
 
 
 class TaskRepository:
+    async def project_assignment_history(self, user: User, project_id: int):
+        """Load assignment events for visible project tasks within the caller's tenant."""
+        assignee = aliased(User)
+        stmt = (
+            select(TaskActivity, Task.title, assignee.name, User.name)
+            .join(Task, Task.id == TaskActivity.task_id)
+            .join(User, User.id == TaskActivity.actor_id)
+            .outerjoin(
+                assignee,
+                and_(
+                    assignee.id == TaskActivity.details["user_id"].as_integer(),
+                    assignee.tenant_id == user.tenant_id,
+                ),
+            )
+            .where(
+                task_scope(user),
+                Task.project_id == project_id,
+                TaskActivity.tenant_id == user.tenant_id,
+                User.tenant_id == user.tenant_id,
+                TaskActivity.kind.in_(["assigned", "reassigned", "removed"]),
+            )
+            .order_by(TaskActivity.created_at, TaskActivity.id)
+        )
+        return (await self.db_session.execute(stmt)).all()
+
     async def get_knowledge_risk_threshold(self, user: User) -> int:
         """Read the current tenant's configured high-risk threshold."""
         return await self.db_session.scalar(

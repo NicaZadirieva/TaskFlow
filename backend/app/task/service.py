@@ -75,13 +75,19 @@ def _export_due_date(value: datetime | None, format: str) -> str:
     )
 
 
-def _xlsx_sheet(rows: list[list[str]], *, task_filters: bool = False) -> bytes:
+def _xlsx_sheet(
+    rows: list[list[str]], *, task_filters: bool = False, date_column: int | None = None
+) -> bytes:
     namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     sheet = Element("worksheet", xmlns=namespace)
     data = SubElement(sheet, "sheetData")
-    for values in rows:
+    for row_index, values in enumerate(rows):
         row = SubElement(data, "row")
-        for value in values:
+        for column_index, value in enumerate(values):
+            if row_index > 0 and column_index == date_column and value:
+                cell = SubElement(row, "c", s="1")
+                SubElement(cell, "v").text = value
+                continue
             # Explicit strings keep task content literal, including formula prefixes.
             cell = SubElement(row, "c", t="inlineStr", s="0")
             text = SubElement(SubElement(cell, "is"), "t", {"xml:space": "preserve"})
@@ -91,7 +97,12 @@ def _xlsx_sheet(rows: list[list[str]], *, task_filters: bool = False) -> bytes:
     return tostring(sheet, encoding="utf-8", xml_declaration=True)
 
 
-def _xlsx_workbook(rows: list[list[str]], filter_rows: list[list[str]]) -> bytes:
+def _xlsx_workbook(
+    rows: list[list[str]],
+    filter_rows: list[list[str]],
+    *,
+    date_column: int | None = None,
+) -> bytes:
     namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     output = BytesIO()
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
@@ -121,11 +132,11 @@ def _xlsx_workbook(rows: list[list[str]], filter_rows: list[list[str]]) -> bytes
         )
         archive.writestr(
             "xl/styles.xml",
-            f'''<styleSheet xmlns="{namespace}"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>''',
+            f'''<styleSheet xmlns="{namespace}"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>''',
         )
         archive.writestr(
             "xl/worksheets/sheet1.xml",
-            _xlsx_sheet(rows, task_filters=True),
+            _xlsx_sheet(rows, task_filters=True, date_column=date_column),
         )
         archive.writestr("xl/worksheets/sheet2.xml", _xlsx_sheet(filter_rows))
     return output.getvalue()

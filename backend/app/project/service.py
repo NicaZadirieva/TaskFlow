@@ -1,4 +1,7 @@
+import csv
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
+from io import StringIO
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
@@ -21,6 +24,77 @@ from app.user.models import TenantRole, User
 
 
 class ProjectService:
+    async def export_assignment_history(
+        self, user: User, project_id: int, format: str
+    ) -> bytes:
+        """Export accessible project assignment events; raise 404 for inaccessible projects."""
+        from app.task.service import _csv_text, _export_due_date, _xlsx_workbook
+
+        project = await self.get_accessible_project(user, project_id)
+        events = await self.task_repository.project_assignment_history(user, project_id)
+        rows = [
+            [
+                "ID задачи",
+                "Задача",
+                "ID исполнителя",
+                "Исполнитель",
+                "Роль",
+                "Событие",
+                "Дата",
+                "Кто изменил",
+                "Причина удаления",
+                "Причина переназначения",
+            ]
+        ]
+        labels = {
+            "assigned": "Назначение",
+            "reassigned": "Переназначение",
+            "removed": "Удаление",
+        }
+        for event, title, name, actor in events:
+            details = event.details
+            date = _export_due_date(event.created_at, format)
+            if format == "excel":
+                timestamp = event.created_at
+                if timestamp.tzinfo is None:
+                    timestamp = timestamp.replace(tzinfo=UTC)
+                local = timestamp.astimezone(timezone(timedelta(hours=3))).replace(
+                    tzinfo=UTC
+                )
+                # Excel stores wall time without a timezone; retain Moscow clock values.
+                date = str(
+                    (local - datetime(1899, 12, 30, tzinfo=UTC)).total_seconds() / 86400
+                )
+            rows.append(
+                [
+                    str(event.task_id),
+                    title,
+                    str(details.get("user_id", "")),
+                    name or details.get("name", ""),
+                    details.get("role", ""),
+                    labels[event.kind],
+                    date,
+                    actor,
+                    details.get("reason") or "" if event.kind == "removed" else "",
+                    details.get("reason") or "" if event.kind == "reassigned" else "",
+                ]
+            )
+        if format == "csv":
+            output = StringIO(newline="")
+            csv.writer(output, delimiter=";").writerows(
+                [[_csv_text(cell) for cell in row] for row in rows]
+            )
+            return output.getvalue().encode("utf-8-sig")
+        return _xlsx_workbook(
+            rows,
+            [
+                ["Фильтр", "Значение"],
+                ["Проект", project.name],
+                ["ID проекта", str(project_id)],
+            ],
+            date_column=6,
+        )
+
     def __init__(
         self, repository: ProjectRepositoryDeps, task_repository: TaskRepoDeps
     ):

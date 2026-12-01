@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ProjectAssignmentExport from '@/components/ui/project/features/ProjectAssignmentExport';
 import ProjectClientsEditor from '@/components/ui/project/widgets/ProjectClientsEditor';
 import getServerUsersReq from '@/api/requests/user/get_users/server/get_users.req';
 import { notFound } from 'next/navigation';
@@ -48,6 +49,7 @@ export default async function ProjectTasksPage({
 	return (
 		<>
 			<Link href={`/projects/${project.id}/knowledge`}>База знаний проекта</Link>
+			<ProjectAssignmentExport projectId={project.id} />
 			<ProjectTasksView
 				draftScope={`${user.tenant_id}:${user.user_id}:${user.role}`}
 				project={{ ...project, tasks: visibleTasks(project.tasks, user.role) }}
