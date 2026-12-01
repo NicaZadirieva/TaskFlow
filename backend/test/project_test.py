@@ -22,6 +22,13 @@ def test_preliminary_estimate_uses_saved_rates_and_visible_tasks(api):  # noqa: 
         session.commit()
     actor["id"] = 1
     assert Decimal(client.get("/v1/project/1").json()["preliminary_estimate"]) == 375
+    for user_id in (1, 2, 4, 6):
+        actor["id"] = user_id
+        for project in client.get("/v1/project").json():
+            assert sum(
+                Decimal(task["preliminary_estimate"]) for task in project["tasks"]
+            ) == Decimal(project["preliminary_estimate"])
+    actor["id"] = 1
     assert Decimal(client.get("/v1/project/4").json()["preliminary_estimate"]) == 0
     actor["id"] = 2
     assert Decimal(client.get("/v1/project/1").json()["preliminary_estimate"]) == 250

@@ -229,6 +229,9 @@ class ProjectService:
                     tasks=[
                         ProjectTaskOut(
                             id=t.id,
+                            preliminary_estimate=totals.get(t.id, {}).get(
+                                "executors_estimated_budget", Decimal(0)
+                            ),
                             title=t.title,
                             status=t.status,
                             missing_knowledge_count=gaps.get(t.id, 0),

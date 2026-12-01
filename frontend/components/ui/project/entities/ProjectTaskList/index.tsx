@@ -1,6 +1,6 @@
 import styles from './ProjectTaskList.module.css';
 import Link from 'next/link';
-import { Empty, Listy, Tag } from 'antd';
+import { Checkbox, Empty, Listy, Tag } from 'antd';
 import type { ProjectSummary } from '@/api/requests/project/get_project/types';
 
 const labels: Record<string, string> = {
@@ -18,10 +18,14 @@ const colors: Record<string, string> = {
 
 export default function ProjectTaskList({
 	tasks,
-	limit
+	limit,
+	excludedTaskIds = [],
+	onExclusionChange
 }: {
 	tasks: ProjectSummary['tasks'];
 	limit?: number;
+	excludedTaskIds?: number[];
+	onExclusionChange?: (taskId: number, excluded: boolean) => void;
 }) {
 	const displayTasks = limit ? tasks.slice(0, limit) : tasks;
 
@@ -33,9 +37,26 @@ export default function ProjectTaskList({
 			rowKey="id"
 			itemRender={(task) => (
 				<div className={styles.row}>
+					{onExclusionChange && (
+						<Checkbox
+							aria-label={`Исключить из оценки: ${task.title}`}
+							checked={excludedTaskIds.includes(task.id)}
+							onChange={(event) =>
+								onExclusionChange(task.id, event.target.checked)
+							}
+						/>
+					)}
 					<Link href={`/task/${task.id}`}>{task.title}</Link>
-					{(task.missing_knowledge_count ?? 0) > 0 && <Tag color="orange">Недостаток данных: {task.missing_knowledge_count}</Tag>}
-					{task.knowledge_high_risk && <Tag color="error">Высокий риск: недостаток данных ({task.missing_knowledge_count})</Tag>}
+					{(task.missing_knowledge_count ?? 0) > 0 && (
+						<Tag color="orange">
+							Недостаток данных: {task.missing_knowledge_count}
+						</Tag>
+					)}
+					{task.knowledge_high_risk && (
+						<Tag color="error">
+							Высокий риск: недостаток данных ({task.missing_knowledge_count})
+						</Tag>
+					)}
 					<Tag color={colors[task.status]}>
 						{labels[task.status] ?? task.status}
 					</Tag>

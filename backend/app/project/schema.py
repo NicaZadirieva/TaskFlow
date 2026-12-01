@@ -8,6 +8,7 @@ from app.task.models import Status
 
 
 class ProjectTaskOut(BaseModel):
+    preliminary_estimate: Decimal = Decimal(0)
     missing_knowledge_count: int = 0
     knowledge_high_risk: bool = False
 

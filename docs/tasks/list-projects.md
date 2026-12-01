@@ -14,4 +14,7 @@ Change both the frontend and backend code (by analogy with other domain models).
 
 ## [T] Verification - when it is done
 
+- На странице проекта можно отметить задачи для исключения из предварительной оценки. Сумма обновляется по кнопке «Пересчитать стоимость»; снятие отметок и повторный пересчёт возвращают задачи в оценку. Задачи и бюджет проекта не изменяются, выбор не сохраняется после ухода со страницы.
+- API проекта возвращает `preliminary_estimate` для каждой доступной задачи по тем же сохранённым ставкам и плановым часам, что и общую оценку. Ограничения доступа к задачам сохраняются.
+
 - Pages open depending on the user's role. The backend returns an error if access is denied.
