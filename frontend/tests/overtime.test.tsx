@@ -133,13 +133,13 @@ it('shows each member cost and the unbounded assignments-per-member indicator', 
 	expect(screen.getByText('Анна')).toBeVisible();
 	expect(screen.getByRole('link', { name: 'Анна' })).toHaveAttribute(
 		'href',
-		'/tasks?view=list&ids=11,22,33'
+		'/tasks?view=list&ids=11,22,33&reportProject=allProjects&reportType=overtimeTasks'
 	);
 	expect(screen.getByText('6000.00')).toBeVisible();
 	expect(screen.getByText('Общая стоимость переработок')).toBeVisible();
 	expect(screen.getByRole('link', { name: 'Борис' })).toHaveAttribute(
 		'href',
-		'/tasks?view=list&ids=0'
+		'/tasks?view=list&ids=0&reportProject=allProjects&reportType=overtimeTasks'
 	);
 	expect(screen.getByText('7 500')).toBeVisible();
 	const table = screen.getByRole('table');

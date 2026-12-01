@@ -14,7 +14,12 @@ it('requests the backend file with translated filters, sorting, pagination and c
 	const blob = new Blob(['server file']);
 	const fetch = vi.fn().mockResolvedValue({ ok: true, blob: async () => blob });
 	vi.stubGlobal('fetch', fetch);
-	const result = await getTaskExport(new URLSearchParams('q=release&user=4&tag=2&sortBy=priority&sortOrder=asc&offset=20&limit=10&view=list'), 'excel');
+	const result = await getTaskExport(
+		new URLSearchParams(
+			'q=release&user=4&tag=2&sortBy=priority&sortOrder=asc&offset=20&limit=10&view=list&reportProject=Demo&reportType=urgentTasks'
+		),
+		'excel'
+	);
 	expect(result).toBe(blob);
 	const [url, options] = fetch.mock.calls[0];
 	const params = new URL(url, 'http://localhost').searchParams;
@@ -28,47 +33,87 @@ it('requests the backend file with translated filters, sorting, pagination and c
 	expect(params.get('limit')).toBe('10');
 	expect(params.get('format')).toBe('excel');
 	expect(params.has('view')).toBe(false);
+	expect(params.has('reportProject')).toBe(false);
+	expect(params.has('reportType')).toBe(false);
 	expect(options.credentials).toBe('include');
 });
 
 it('disables empty exports and displays backend errors without downloading', async () => {
-	const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: 'Task access denied' }), { status: 403 }));
+	const fetch = vi
+		.fn()
+		.mockResolvedValue(
+			new Response(JSON.stringify({ detail: 'Task access denied' }), {
+				status: 403
+			})
+		);
 	vi.stubGlobal('fetch', fetch);
-	const { rerender } = render(<App><TaskExport tasks={[]} search="" /></App>);
+	const { rerender } = render(
+		<App>
+			<TaskExport tasks={[]} search="" />
+		</App>
+	);
 	expect(screen.getByRole('button', { name: 'Экспорт CSV' })).toBeDisabled();
 	expect(screen.getByRole('button', { name: 'Экспорт Excel' })).toBeDisabled();
-	rerender(<App><TaskExport tasks={[{ id: 1 } as Task]} search="q=release" /></App>);
+	rerender(
+		<App>
+			<TaskExport tasks={[{ id: 1 } as Task]} search="q=release" />
+		</App>
+	);
 	await userEvent.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
 	expect(await screen.findByText('Task access denied')).toBeVisible();
-	await waitFor(() => expect(screen.getByRole('button', { name: 'Экспорт CSV' })).toBeEnabled());
+	await waitFor(() =>
+		expect(screen.getByRole('button', { name: 'Экспорт CSV' })).toBeEnabled()
+	);
 });
 
 it('reports network failures', async () => {
 	vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-	await expect(getTaskExport(new URLSearchParams(), 'csv')).rejects.toThrow('Ошибка сети');
+	await expect(getTaskExport(new URLSearchParams(), 'csv')).rejects.toThrow(
+		'Ошибка сети'
+	);
 });
 
-it.each(['csv', 'excel'] as const)('downloads the backend %s blob with the correct extension', async (format) => {
-	const blob = new Blob(['backend bytes']);
-	vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => blob }));
-	const createObjectURL = vi.fn().mockReturnValue('blob:export');
-	const revokeObjectURL = vi.fn();
-	Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
-	Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL });
-	const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-		expect(this.download).toBe(format === 'csv' ? 'tasks.csv' : 'tasks.xlsx');
-		expect(this.href).toBe('blob:export');
-	});
-	vi.useFakeTimers();
-	try {
-		await downloadTaskExport('q=release', format);
-		expect(createObjectURL).toHaveBeenCalledWith(blob);
-		expect(click).toHaveBeenCalledOnce();
-		expect(document.querySelector('a[download]')).toBeNull();
-		vi.runAllTimers();
-		expect(revokeObjectURL).toHaveBeenCalledWith('blob:export');
-	} finally {
-		vi.useRealTimers();
-		click.mockRestore();
+it.each(['csv', 'excel'] as const)(
+	'downloads the backend %s blob with the correct extension',
+	async (format) => {
+		const blob = new Blob(['backend bytes']);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({ ok: true, blob: async () => blob })
+		);
+		const createObjectURL = vi.fn().mockReturnValue('blob:export');
+		const revokeObjectURL = vi.fn();
+		Object.defineProperty(URL, 'createObjectURL', {
+			configurable: true,
+			value: createObjectURL
+		});
+		Object.defineProperty(URL, 'revokeObjectURL', {
+			configurable: true,
+			value: revokeObjectURL
+		});
+		const click = vi
+			.spyOn(HTMLAnchorElement.prototype, 'click')
+			.mockImplementation(function (this: HTMLAnchorElement) {
+				expect(this.download).toBe(
+					`20261201_Tasks_Проект_urgentTasks.${format === 'csv' ? 'csv' : 'xlsx'}`
+				);
+				expect(this.href).toBe('blob:export');
+			});
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 1, 12));
+		try {
+			await downloadTaskExport(
+				'ids=1&reportProject=Проект&reportType=urgentTasks',
+				format
+			);
+			expect(createObjectURL).toHaveBeenCalledWith(blob);
+			expect(click).toHaveBeenCalledOnce();
+			expect(document.querySelector('a[download]')).toBeNull();
+			vi.runAllTimers();
+			expect(revokeObjectURL).toHaveBeenCalledWith('blob:export');
+		} finally {
+			vi.useRealTimers();
+			click.mockRestore();
+		}
 	}
-});
+);

@@ -63,7 +63,7 @@ def _xml_text(value: str) -> str:
     )
 
 
-def _xlsx_workbook(rows: list[list[str]]) -> bytes:
+def _xlsx_sheet(rows: list[list[str]]) -> bytes:
     namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     sheet = Element("worksheet", xmlns=namespace)
     data = SubElement(sheet, "sheetData")
@@ -74,6 +74,11 @@ def _xlsx_workbook(rows: list[list[str]]) -> bytes:
             cell = SubElement(row, "c", t="inlineStr")
             text = SubElement(SubElement(cell, "is"), "t", {"xml:space": "preserve"})
             text.text = _xml_text(value)
+    return tostring(sheet, encoding="utf-8", xml_declaration=True)
+
+
+def _xlsx_workbook(rows: list[list[str]], filter_rows: list[list[str]]) -> bytes:
+    namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     output = BytesIO()
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         archive.writestr(
@@ -84,6 +89,7 @@ def _xlsx_workbook(rows: list[list[str]]) -> bytes:
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 </Types>""",
         )
         archive.writestr(
@@ -92,16 +98,17 @@ def _xlsx_workbook(rows: list[list[str]]) -> bytes:
         )
         archive.writestr(
             "xl/workbook.xml",
-            f'''<workbook xmlns="{namespace}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Задачи" sheetId="1" r:id="rId1"/></sheets></workbook>''',
+            f'''<workbook xmlns="{namespace}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Задачи" sheetId="1" r:id="rId1"/><sheet name="Фильтры" sheetId="2" r:id="rId2"/></sheets></workbook>''',
         )
         archive.writestr(
             "xl/_rels/workbook.xml.rels",
-            """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
+            """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>""",
         )
         archive.writestr(
             "xl/worksheets/sheet1.xml",
-            tostring(sheet, encoding="utf-8", xml_declaration=True),
+            _xlsx_sheet(rows),
         )
+        archive.writestr("xl/worksheets/sheet2.xml", _xlsx_sheet(filter_rows))
     return output.getvalue()
 
 
@@ -322,7 +329,48 @@ class TaskService:
             writer = csv.writer(output, delimiter=";")
             writer.writerows([[_csv_text(cell) for cell in row] for row in rows])
             return output.getvalue().encode("utf-8-sig")
-        return _xlsx_workbook(rows)
+        labels = {
+            "ids": "ID задач",
+            "q": "Поиск",
+            "priority": "Приоритет",
+            "status": "Статус",
+            "deadline": "Срок",
+            "tag_ids": "ID тегов",
+            "sort_by": "Сортировка",
+            "sort_order": "Порядок сортировки",
+            "offset": "Пропущено задач",
+            "limit": "Размер страницы",
+        }
+        filter_rows = [["Фильтр", "Значение"]]
+        values = filters.model_dump(mode="json")
+        for key, label in labels.items():
+            value = values[key]
+            if filters.ids is not None and key in (
+                "q",
+                "priority",
+                "status",
+                "deadline",
+                "tag_ids",
+            ):
+                display = "Не применяется при выборе по ID задач"
+            elif isinstance(value, list):
+                display = ", ".join(str(item) for item in value) or "Пустая выборка"
+            elif value is None or value == "":
+                display = "Не задан"
+            else:
+                display = str(value)
+            filter_rows.append([label, display])
+        filter_rows.append(
+            [
+                "ID исполнителей",
+                "Не применяется при выборе по ID задач"
+                if filters.ids is not None
+                else ", ".join(str(item) for item in user_ids)
+                if user_ids
+                else "Не задан",
+            ]
+        )
+        return _xlsx_workbook(rows, filter_rows)
 
     async def get_deadline_warnings(self, user: User) -> list[TaskDeadlineWarning]:
         """Return project and remaining-effort conflicts for the user's visible tasks."""

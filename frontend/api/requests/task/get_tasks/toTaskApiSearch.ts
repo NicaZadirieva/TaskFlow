@@ -17,5 +17,7 @@ export function toTaskApiSearch(search?: URLSearchParams): URLSearchParams {
 		}
 	}
 	params.delete('view');
+	params.delete('reportProject');
+	params.delete('reportType');
 	return params;
 }
