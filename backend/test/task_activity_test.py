@@ -112,7 +112,7 @@ def test_assignment_event_is_staged_with_actor_role_and_reason(kind, reason):
     repo.db_session.commit.assert_not_called()
 
 
-@pytest.mark.parametrize("role", [TenantRole.OWNER, TenantRole.TEAM])
+@pytest.mark.parametrize("role", [TenantRole.OWNER])
 def test_failed_estimation_records_event_once(role):
     svc, repo, user = service(role)
     task = SimpleNamespace(id=1, estimation_failed=False)
@@ -136,17 +136,19 @@ def test_failed_estimation_records_event_once(role):
     repo.db_session.commit.assert_awaited_once()
 
 
-def test_client_cannot_mark_failed_estimation():
-    svc, repo, user = service(TenantRole.CLIENT)
+@pytest.mark.parametrize("role", [TenantRole.CLIENT, TenantRole.TEAM])
+@pytest.mark.parametrize("failed", [True, False])
+def test_non_owner_cannot_change_failed_estimation(role, failed):
+    svc, repo, user = service(role)
     with pytest.raises(HTTPException) as error:
-        asyncio.run(svc.mark_estimation_failed(1, user))
+        asyncio.run(svc.mark_estimation_failed(1, user, failed=failed))
     assert error.value.status_code == 403
     repo.get_by_id.assert_not_awaited()
     repo.db_session.add.assert_not_called()
 
 
 def test_failed_estimation_requires_accessible_task():
-    svc, repo, user = service(TenantRole.TEAM)
+    svc, repo, user = service(TenantRole.OWNER)
     repo.get_by_id.return_value = None
     repo.db_session.rollback = AsyncMock()
     with pytest.raises(HTTPException) as error:

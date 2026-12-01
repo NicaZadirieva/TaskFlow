@@ -47,6 +47,15 @@ export default async function TaskList({
 	const mappedTasks = tasks.items.map(fromTaskOut);
 	const currentUser = await getCurrentUserServerReq();
 	const TasksView = sp.get('view') === 'list' ? TasksInRow : TasksInKanban;
+	const search = filtersToSearchParams(filters);
+	if (filters.ids !== undefined) {
+		for (const key of ['reportProject', 'reportType']) {
+			const value = sp.get(key);
+			if (value) {
+				search.set(key, value);
+			}
+		}
+	}
 
 	return (
 		<div className={styles.page}>
@@ -68,7 +77,7 @@ export default async function TaskList({
 				currentUser={currentUser}
 				initialTasks={mappedTasks}
 				initialUsers={userData.users}
-				search={filtersToSearchParams(filters).toString()}
+				search={search.toString()}
 			/>
 		</div>
 	);

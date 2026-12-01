@@ -1,7 +1,5 @@
 import logging
 
-from fastapi import APIRouter, HTTPException, Query
-
 from app.executor.schema import (
     AddHoursToExecutorRequest,
     AddHoursToExecutorResponse,
@@ -29,6 +27,7 @@ from app.overtime.schema import AssignmentScheduleRequest
 from app.planned_hours.routes import router as planned_hours_router
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.user.service import UserServiceDeps
+from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter(prefix="/v1/executor", tags=["Executors"])
 router.include_router(planned_hours_router)
@@ -72,7 +71,9 @@ async def correct_hours_entry(
 ):
     """Correct the caller's approved hours entry within an accessible task."""
     await access.require_task(dto.task_id)
-    await service.correct_hours_entry(dto.task_id, event_id, dto.hours, current_user)
+    await service.correct_hours_entry(
+        dto.task_id, event_id, dto.hours, current_user, dto.local_started_at
+    )
 
 
 # ---------- ADD HOURS -------

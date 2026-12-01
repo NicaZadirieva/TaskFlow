@@ -7,9 +7,11 @@ import styles from './index.module.css';
 
 /** Shows overtime costs per current specialist and assignments per team participant. */
 export default function OvertimeAnalytics({
-	data
+	data,
+	projectName = 'allProjects'
 }: {
 	data: NonNullable<TaskStatistics['overtime']>;
+	projectName?: string;
 }) {
 	return (
 		<Card title="Переработки команды">
@@ -41,7 +43,7 @@ export default function OvertimeAnalytics({
 							member: NonNullable<TaskStatistics['overtime']>['members'][number]
 						) => (
 							<Link
-								href={`/tasks?view=list&ids=${member.task_ids?.join(',') || '0'}`}
+								href={`/tasks?view=list&ids=${member.task_ids?.join(',') || '0'}&reportProject=${encodeURIComponent(projectName)}&reportType=overtimeTasks`}
 							>
 								{name}
 							</Link>

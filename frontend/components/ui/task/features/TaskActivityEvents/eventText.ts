@@ -25,10 +25,13 @@ export default function eventText(event: Activity): string {
 		return `Добавлено часов: ${event.details.hours} · Исполнитель #${event.details.user_id}${event.details.local_started_at ? ` · Местное начало: ${event.details.local_started_at.replace('T', ' ')}` : ''}${event.details.edit_allowed ? ' · Исправление разрешено' : ''}`;
 	}
 	if (event.kind === 'hours_corrected') {
-		return `Исправлены часы: ${event.details.from} → ${event.details.to}`;
+		return `Исправлены часы: ${event.details.from} → ${event.details.to}${event.details.local_started_at ? ` · Местное начало: ${event.details.from_local_started_at?.replace('T', ' ') ?? 'не указано'} → ${event.details.local_started_at.replace('T', ' ')}` : ''}`;
 	}
 	if (event.kind === 'estimation_failed') {
 		return `Отмечена неудачная оценка${event.details.reason ? ` — ${event.details.reason}` : ''}`;
+	}
+	if (event.kind === 'estimation_failed_cleared') {
+		return 'Снята отметка «Неудачная оценка»';
 	}
 	if (event.kind === 'comment') {
 		return event.details.text ?? '';

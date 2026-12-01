@@ -306,7 +306,9 @@ class TaskOut(BaseModel):
     missing_knowledge_count: int = 0
     knowledge_high_risk: bool = False
 
-    estimation_failed: bool = False
+    estimation_failed: bool | None = Field(
+        default=False, exclude_if=lambda value: value is None
+    )
     model_config = ConfigDict(from_attributes=True)
 
     id: int

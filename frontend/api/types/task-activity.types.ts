@@ -7,6 +7,7 @@ export interface TaskActivity {
 		| 'hours_added'
 		| 'hours_corrected'
 		| 'estimation_failed'
+		| 'estimation_failed_cleared'
 		| 'status'
 		| 'comment'
 		| 'assigned'
@@ -14,6 +15,7 @@ export interface TaskActivity {
 		| 'reassigned';
 	details: {
 		local_started_at?: string;
+		from_local_started_at?: string | null;
 		base?: string;
 		status?: 'pending' | 'accepted' | 'meeting';
 		hours?: string;

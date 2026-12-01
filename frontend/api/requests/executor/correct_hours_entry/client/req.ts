@@ -8,7 +8,8 @@ import mockRequest from '../req.mock';
 export default async function correctHoursEntry(
 	taskId: number,
 	eventId: number,
-	hours: number
+	hours: number,
+	localStartedAt: string
 ): Promise<void> {
 	if (isMockEnabled()) {
 		await mockRequest();
@@ -20,7 +21,11 @@ export default async function correctHoursEntry(
 			method: 'PUT',
 			credentials: 'include',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ task_id: taskId, hours })
+			body: JSON.stringify({
+				task_id: taskId,
+				hours,
+				local_started_at: localStartedAt
+			})
 		}
 	);
 	if (!response.ok) {

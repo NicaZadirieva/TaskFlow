@@ -1,7 +1,6 @@
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, TypeGuard
-
-from fastapi import Depends, HTTPException
 
 from app.executor.models import Executor
 from app.executor.repository import ExecutorRepoDeps
@@ -19,6 +18,7 @@ from app.project.repository import ProjectRepositoryDeps
 from app.task.models import TaskActivity
 from app.user.models import TenantRole, User
 from app.user.repository import UserRepoDeps
+from fastapi import Depends, HTTPException
 
 
 def _is_active_assignee(user: User | None) -> TypeGuard[User]:
@@ -96,7 +96,12 @@ class ExecutorService:
         await self.executor_repo.db_session.commit()
 
     async def correct_hours_entry(
-        self, task_id: int, event_id: int, hours: Decimal, user: User
+        self,
+        task_id: int,
+        event_id: int,
+        hours: Decimal,
+        user: User,
+        local_started_at: datetime | None = None,
     ) -> None:
         """Correct the assignee's entry once and atomically adjust totals and audit."""
         if user.role not in (TenantRole.TEAM, TenantRole.OWNER):
@@ -109,7 +114,7 @@ class ExecutorService:
                 raise HTTPException(404, "Hours entry not found")
             if entry.details.get("user_id") != user.id:
                 raise HTTPException(403, "Cannot correct another assignee's hours")
-            if entry.details.get("local_started_at"):
+            if local_started_at is not None or entry.details.get("local_started_at"):
                 await repo.lock_work_tasks(user.tenant_id, user.id)
             assignment = await repo.get_by_task_and_user(
                 task_id, user.id, user.tenant_id, for_update=True
@@ -128,7 +133,13 @@ class ExecutorService:
             if not entry.details.get("edit_allowed"):
                 raise HTTPException(403, "Owner approval required")
             previous = Decimal(entry.details["hours"])
-            if entry.details.get("local_started_at") and hours > 24:
+            previous_start = entry.details.get("local_started_at")
+            corrected_start = (
+                local_started_at.isoformat()
+                if local_started_at is not None
+                else previous_start
+            )
+            if corrected_start and hours > 24:
                 raise HTTPException(422, "A work entry cannot exceed 24 hours")
             total = (assignment.hours or Decimal(0)) + hours - previous
             if total < 0 or total > Decimal("9999.99"):
@@ -137,6 +148,7 @@ class ExecutorService:
             entry.details = {
                 **entry.details,
                 "hours": str(hours),
+                **({"local_started_at": corrected_start} if corrected_start else {}),
                 "edit_allowed": False,
             }
             session.add(
@@ -150,6 +162,14 @@ class ExecutorService:
                         "user_id": user.id,
                         "from": str(previous),
                         "to": str(hours),
+                        **(
+                            {
+                                "from_local_started_at": previous_start,
+                                "local_started_at": corrected_start,
+                            }
+                            if corrected_start
+                            else {}
+                        ),
                         "approved_by": entry.details.get("approved_by"),
                     },
                 )

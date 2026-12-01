@@ -1,4 +1,7 @@
+from typing import Literal
+
 from fastapi import APIRouter
+from fastapi.responses import Response
 
 from app.project.schema import (
     CreateProjectRequest,
@@ -14,6 +17,30 @@ from app.project.service import ProjectServiceDeps
 from app.task.access import ActiveUserDeps
 
 router = APIRouter(prefix="/v1/project", tags=["Projects"])
+
+
+@router.get("/{project_id}/assignment-history/export", response_class=Response)
+async def export_assignment_history(
+    project_id: int,
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
+    format: Literal["csv", "excel"] = "csv",
+):
+    """Download the full accessible assignment history of one project."""
+    content = await service.export_assignment_history(user, project_id, format)
+    extension = "csv" if format == "csv" else "xlsx"
+    media_type = (
+        "text/csv"
+        if format == "csv"
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    return Response(
+        content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="project_{project_id}_assignments.{extension}"'
+        },
+    )
 
 
 @router.get("/{project_id}/qualification-settings")

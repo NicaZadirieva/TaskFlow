@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Form, Modal, Switch, Typography, message } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Executor } from '@/entities/executor.interface';
@@ -27,6 +27,17 @@ export default function AssignmentWorkSchedule({
 	}>();
 	const queryClient = useQueryClient();
 	const useDefault = Form.useWatch('use_default', form);
+	useEffect(() => {
+		if (open) {
+			form.setFieldsValue({
+				use_default: !assignee.work_schedule,
+				work_schedule:
+					assignee.effective_work_schedule ??
+					assignee.work_schedule ??
+					defaultWorkSchedule
+			});
+		}
+	}, [open, form, assignee.effective_work_schedule, assignee.work_schedule]);
 	const save = async () => {
 		try {
 			const values = await form.validateFields();
@@ -55,13 +66,6 @@ export default function AssignmentWorkSchedule({
 			<Button
 				size="small"
 				onClick={() => {
-					form.setFieldsValue({
-						use_default: !assignee.work_schedule,
-						work_schedule:
-							assignee.effective_work_schedule ??
-							assignee.work_schedule ??
-							defaultWorkSchedule
-					});
 					setOpen(true);
 				}}
 			>
@@ -79,7 +83,6 @@ export default function AssignmentWorkSchedule({
 				confirmLoading={saving}
 				okText="Сохранить"
 				cancelText="Отмена"
-				forceRender
 			>
 				<Form form={form} layout="vertical" disabled={saving}>
 					<Form.Item

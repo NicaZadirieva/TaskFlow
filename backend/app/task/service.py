@@ -1,6 +1,6 @@
 import csv
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
 from io import BytesIO, StringIO
 from itertools import combinations
@@ -63,17 +63,47 @@ def _xml_text(value: str) -> str:
     )
 
 
-def _xlsx_workbook(rows: list[list[str]]) -> bytes:
+def _export_due_date(value: datetime | None, format: str) -> str:
+    if value is None:
+        return ""
+    if format != "excel":
+        return value.isoformat()
+    # Database timestamps without an offset represent UTC throughout the backend.
+    aware_value = value.replace(tzinfo=UTC) if value.tzinfo is None else value
+    return aware_value.astimezone(timezone(timedelta(hours=3))).strftime(
+        "%d.%m.%Y %H:%M МСК"
+    )
+
+
+def _xlsx_sheet(
+    rows: list[list[str]], *, task_filters: bool = False, date_column: int | None = None
+) -> bytes:
     namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     sheet = Element("worksheet", xmlns=namespace)
     data = SubElement(sheet, "sheetData")
-    for values in rows:
+    for row_index, values in enumerate(rows):
         row = SubElement(data, "row")
-        for value in values:
+        for column_index, value in enumerate(values):
+            if row_index > 0 and column_index == date_column and value:
+                cell = SubElement(row, "c", s="1")
+                SubElement(cell, "v").text = value
+                continue
             # Explicit strings keep task content literal, including formula prefixes.
-            cell = SubElement(row, "c", t="inlineStr")
+            cell = SubElement(row, "c", t="inlineStr", s="0")
             text = SubElement(SubElement(cell, "is"), "t", {"xml:space": "preserve"})
             text.text = _xml_text(value)
+    if task_filters and rows:
+        SubElement(sheet, "autoFilter", ref=f"A1:{chr(64 + len(rows[0]))}{len(rows)}")
+    return tostring(sheet, encoding="utf-8", xml_declaration=True)
+
+
+def _xlsx_workbook(
+    rows: list[list[str]],
+    filter_rows: list[list[str]],
+    *,
+    date_column: int | None = None,
+) -> bytes:
+    namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     output = BytesIO()
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         archive.writestr(
@@ -84,6 +114,8 @@ def _xlsx_workbook(rows: list[list[str]]) -> bytes:
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>""",
         )
         archive.writestr(
@@ -92,16 +124,21 @@ def _xlsx_workbook(rows: list[list[str]]) -> bytes:
         )
         archive.writestr(
             "xl/workbook.xml",
-            f'''<workbook xmlns="{namespace}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Задачи" sheetId="1" r:id="rId1"/></sheets></workbook>''',
+            f'''<workbook xmlns="{namespace}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Задачи" sheetId="1" r:id="rId1"/><sheet name="Фильтры" sheetId="2" r:id="rId2"/></sheets></workbook>''',
         )
         archive.writestr(
             "xl/_rels/workbook.xml.rels",
-            """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
+            """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""",
+        )
+        archive.writestr(
+            "xl/styles.xml",
+            f'''<styleSheet xmlns="{namespace}"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>''',
         )
         archive.writestr(
             "xl/worksheets/sheet1.xml",
-            tostring(sheet, encoding="utf-8", xml_declaration=True),
+            _xlsx_sheet(rows, task_filters=True, date_column=date_column),
         )
+        archive.writestr("xl/worksheets/sheet2.xml", _xlsx_sheet(filter_rows))
     return output.getvalue()
 
 
@@ -305,7 +342,7 @@ class TaskService:
                     task.description or "",
                     task.status.value,
                     task.priority.value,
-                    task.due_date.isoformat() if task.due_date else "",
+                    _export_due_date(task.due_date, format),
                     ", ".join(
                         executor.name
                         for executor in task.executors
@@ -315,12 +352,55 @@ class TaskService:
                     "Да" if task.estimation_failed else "Нет",
                 ]
             )
+        if user.role != TenantRole.OWNER:
+            rows = [row[:-1] for row in rows]
         if format == "csv":
             output = StringIO(newline="")
             writer = csv.writer(output, delimiter=";")
             writer.writerows([[_csv_text(cell) for cell in row] for row in rows])
             return output.getvalue().encode("utf-8-sig")
-        return _xlsx_workbook(rows)
+        labels = {
+            "ids": "ID задач",
+            "q": "Поиск",
+            "priority": "Приоритет",
+            "status": "Статус",
+            "deadline": "Срок",
+            "tag_ids": "ID тегов",
+            "sort_by": "Сортировка",
+            "sort_order": "Порядок сортировки",
+            "offset": "Пропущено задач",
+            "limit": "Размер страницы",
+        }
+        filter_rows = [["Фильтр", "Значение"]]
+        values = filters.model_dump(mode="json")
+        for key, label in labels.items():
+            value = values[key]
+            if filters.ids is not None and key in (
+                "q",
+                "priority",
+                "status",
+                "deadline",
+                "tag_ids",
+            ):
+                display = "Не применяется при выборе по ID задач"
+            elif isinstance(value, list):
+                display = ", ".join(str(item) for item in value) or "Пустая выборка"
+            elif value is None or value == "":
+                display = "Не задан"
+            else:
+                display = str(value)
+            filter_rows.append([label, display])
+        filter_rows.append(
+            [
+                "ID исполнителей",
+                "Не применяется при выборе по ID задач"
+                if filters.ids is not None
+                else ", ".join(str(item) for item in user_ids)
+                if user_ids
+                else "Не задан",
+            ]
+        )
+        return _xlsx_workbook(rows, filter_rows)
 
     async def get_deadline_warnings(self, user: User) -> list[TaskDeadlineWarning]:
         """Return project and remaining-effort conflicts for the user's visible tasks."""
@@ -727,6 +807,10 @@ class TaskService:
             )
             for event, name in rows
             if not (
+                user.role != TenantRole.OWNER
+                and event.kind in ("estimation_failed", "estimation_failed_cleared")
+            )
+            if not (
                 user.role == TenantRole.CLIENT and event.kind == "planned_hours_review"
             )
             if not (
@@ -736,25 +820,27 @@ class TaskService:
             )
         ]
 
-    async def mark_estimation_failed(self, task_id: int, user: User) -> None:
-        """Record an incorrect estimate once; reject forbidden or inaccessible tasks."""
-        if user.role not in (TenantRole.OWNER, TenantRole.TEAM):
-            raise HTTPException(403, "Owner or team access required")
+    async def mark_estimation_failed(
+        self, task_id: int, user: User, failed: bool = True
+    ) -> None:
+        """Set or clear the estimate flag; reject forbidden or inaccessible tasks."""
+        if user.role != TenantRole.OWNER:
+            raise HTTPException(403, "Owner access required")
         session = self.task_repo.db_session
         try:
             task = await self.task_repo.get_by_id(task_id, user, for_update=True)
             if task is None:
                 raise HTTPException(404, "Task not found")
-            if task.estimation_failed:
+            if task.estimation_failed == failed:
                 return
-            task.estimation_failed = True
+            task.estimation_failed = failed
             task.updated_at = datetime.now(UTC)
             session.add(
                 TaskActivity(
                     task_id=task.id,
                     tenant_id=user.tenant_id,
                     actor_id=user.id,
-                    kind="estimation_failed",
+                    kind="estimation_failed" if failed else "estimation_failed_cleared",
                     details={},
                 )
             )
@@ -800,6 +886,9 @@ class TaskService:
                     key: value or None for key, value in totals.get(task.id, {}).items()
                 },
                 "missing_knowledge_count": count,
+                "estimation_failed": (
+                    task.estimation_failed if user.role == TenantRole.OWNER else None
+                ),
                 "knowledge_high_risk": count >= threshold,
             }
         )
@@ -835,6 +924,11 @@ class TaskService:
                     update={
                         **{key: value or None for key, value in task_totals.items()},
                         "missing_knowledge_count": gaps.get(task.id, 0),
+                        "estimation_failed": (
+                            task.estimation_failed
+                            if user.role == TenantRole.OWNER
+                            else None
+                        ),
                         "knowledge_high_risk": gaps.get(task.id, 0) >= threshold,
                     }
                 )

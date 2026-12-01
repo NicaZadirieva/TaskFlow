@@ -27,7 +27,7 @@ it('retries a failed request and shows empty statistics as zeros', async () => {
 	const user = userEvent.setup();
 	render(
 		<QueryClientProvider client={client}>
-			<TaskAnalytics projectId={7} />
+			<TaskAnalytics projectId={7} projectName="Проект" />
 		</QueryClientProvider>
 	);
 	expect(
@@ -42,7 +42,10 @@ it('retries a failed request and shows empty statistics as zeros', async () => {
 	expect(screen.getByText('Просроченные задачи')).toBeVisible();
 	expect(screen.getByText('Бюджет и время')).toBeVisible();
 	expect(screen.getAllByText('0')).toHaveLength(6);
-	expect(screen.getAllByRole('link')[0]).toHaveAttribute('href', '/tasks?view=list&ids=0');
+	expect(screen.getAllByRole('link')[0]).toHaveAttribute(
+		'href',
+		'/tasks?view=list&ids=0&reportProject=%D0%9F%D1%80%D0%BE%D0%B5%D0%BA%D1%82&reportType=urgentTasks'
+	);
 	client.clear();
 });
 
@@ -62,7 +65,7 @@ it('links to exact task IDs and groups budget and hours with spaces', async () =
 	});
 	render(
 		<QueryClientProvider client={client}>
-			<TaskAnalytics projectId={7} />
+			<TaskAnalytics projectId={7} projectName="Проект" />
 		</QueryClientProvider>
 	);
 	const urgentLink = await screen.findByRole('link', {
@@ -77,6 +80,9 @@ it('links to exact task IDs and groups budget and hours with spaces', async () =
 		overdueLink.getAttribute('href')!,
 		'http://localhost'
 	);
+	expect(urgentUrl.searchParams.get('reportProject')).toBe('Проект');
+	expect(urgentUrl.searchParams.get('reportType')).toBe('urgentTasks');
+	expect(overdueUrl.searchParams.get('reportType')).toBe('overdueTasks');
 	expect(urgentUrl.pathname).toBe('/tasks');
 	expect(urgentUrl.searchParams.get('ids')).toBe('11,22,33');
 	expect(overdueUrl.pathname).toBe('/tasks');
@@ -91,12 +97,18 @@ it('links to exact task IDs and groups budget and hours with spaces', async () =
 });
 
 it('preserves explicit IDs while ignoring task filters, including empty selections', () => {
-	const filters = parseFilters(new URLSearchParams('ids=11,22&priority=low&status=DONE&q=hidden&offset=100'));
+	const filters = parseFilters(
+		new URLSearchParams(
+			'ids=11,22&priority=low&status=DONE&q=hidden&offset=100'
+		)
+	);
 	const search = filtersToSearchParams(filters);
 	expect(search.get('ids')).toBe('11,22');
 	expect(search.get('offset')).toBe('100');
 	expect(search.has('priority')).toBe(false);
 	expect(search.has('status')).toBe(false);
 	expect(search.has('q')).toBe(false);
-	expect(filtersToSearchParams(parseFilters(new URLSearchParams('ids=0'))).get('ids')).toBe('0');
+	expect(
+		filtersToSearchParams(parseFilters(new URLSearchParams('ids=0'))).get('ids')
+	).toBe('0');
 });

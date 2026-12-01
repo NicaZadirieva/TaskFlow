@@ -8,7 +8,13 @@ import styles from './TaskAnalytics.module.css';
 import OvertimeAnalytics from '../../entities/OvertimeAnalytics';
 
 /** Displays live analytics for the selected project's accessible tasks. */
-export default function TaskAnalytics({ projectId }: { projectId: number }) {
+export default function TaskAnalytics({
+	projectId,
+	projectName = 'allProjects'
+}: {
+	projectId: number;
+	projectName?: string;
+}) {
 	const statistics = useQuery({
 		queryKey: ['tasks', 'statistics', projectId],
 		queryFn: () => getTaskStatisticsReq(projectId),
@@ -36,7 +42,7 @@ export default function TaskAnalytics({ projectId }: { projectId: number }) {
 				<Card
 					title={
 						<Link
-							href={`/tasks?view=list&ids=${data.urgent_task_ids.join(',') || '0'}`}
+							href={`/tasks?view=list&ids=${data.urgent_task_ids.join(',') || '0'}&reportProject=${encodeURIComponent(projectName)}&reportType=urgentTasks`}
 						>
 							Срочные задачи
 						</Link>
@@ -50,7 +56,7 @@ export default function TaskAnalytics({ projectId }: { projectId: number }) {
 				<Card
 					title={
 						<Link
-							href={`/tasks?view=list&ids=${data.overdue_task_ids.join(',') || '0'}`}
+							href={`/tasks?view=list&ids=${data.overdue_task_ids.join(',') || '0'}&reportProject=${encodeURIComponent(projectName)}&reportType=overdueTasks`}
 						>
 							Просроченные задачи
 						</Link>
@@ -98,7 +104,9 @@ export default function TaskAnalytics({ projectId }: { projectId: number }) {
 					</Typography.Paragraph>
 				</Card>
 			</div>
-			{data.overtime && <OvertimeAnalytics data={data.overtime} />}
+			{data.overtime && (
+				<OvertimeAnalytics data={data.overtime} projectName={projectName} />
+			)}
 		</section>
 	);
 }

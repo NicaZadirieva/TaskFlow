@@ -3,6 +3,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from app.overtime.schema import WorkSchedule
 from pydantic import (
     AliasChoices,
     AliasPath,
@@ -12,8 +13,6 @@ from pydantic import (
     NaiveDatetime,
     model_validator,
 )
-
-from app.overtime.schema import WorkSchedule
 
 if TYPE_CHECKING:
     from app.executor.models import Executor
@@ -80,6 +79,7 @@ class HoursEntryRequest(BaseModel):
 
 class CorrectHoursEntryRequest(HoursEntryRequest):
     hours: Decimal = Field(ge=0, max_digits=6, decimal_places=2)
+    local_started_at: NaiveDatetime | None = None
 
 
 # -------- Change Assignee Hours ---------
