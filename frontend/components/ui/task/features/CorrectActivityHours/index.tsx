@@ -1,4 +1,4 @@
-import { InputNumber, Modal, Space } from 'antd';
+import { Input, InputNumber, Modal, Space } from 'antd';
 import type { TaskActivity } from '@/api/types/task-activity.types';
 /** Confirm a permitted hours correction while preventing concurrent saves. */
 export default function CorrectActivityHours({
@@ -7,6 +7,8 @@ export default function CorrectActivityHours({
 	saving,
 	hours,
 	onHoursChange,
+	localStartedAt,
+	onLocalStartedAtChange,
 	onSave
 }: {
 	editing: TaskActivity | null;
@@ -14,6 +16,8 @@ export default function CorrectActivityHours({
 	saving: boolean;
 	hours: number | null;
 	onHoursChange: (hours: number | null) => void;
+	localStartedAt: string;
+	onLocalStartedAtChange: (value: string) => void;
 	onSave: () => void;
 }) {
 	return (
@@ -33,20 +37,37 @@ export default function CorrectActivityHours({
 				}
 			}}
 			confirmLoading={saving}
-			okButtonProps={{ disabled: hours === null || hours < 0 }}
+			okButtonProps={{
+				disabled:
+					hours === null ||
+					!Number.isFinite(hours) ||
+					hours < 0 ||
+					hours > 24 ||
+					!localStartedAt
+			}}
 			cancelButtonProps={{ disabled: saving }}
 		>
-			<Space.Compact>
+			<Space orientation="vertical">
+				<label htmlFor="correct-work-start">
+					Дата и время начала работы (местное время)
+				</label>
+				<Input
+					id="correct-work-start"
+					type="datetime-local"
+					value={localStartedAt}
+					onChange={(event) => onLocalStartedAtChange(event.target.value)}
+					disabled={saving}
+				/>
 				<InputNumber
 					aria-label="Исправленное количество часов"
 					min={0}
-					max={9999.99}
+					max={24}
 					precision={2}
 					value={hours}
 					onChange={onHoursChange}
 					disabled={saving}
 				/>
-			</Space.Compact>
+			</Space>
 		</Modal>
 	);
 }

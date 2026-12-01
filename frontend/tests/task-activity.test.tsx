@@ -1,4 +1,9 @@
-import { render as rtlRender, screen, waitFor } from '@testing-library/react';
+import {
+	fireEvent,
+	render as rtlRender,
+	screen,
+	waitFor
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import TaskActivity from '@/components/ui/task/features/TaskActivity';
@@ -62,7 +67,12 @@ it('lets the approved assignee save corrected hours', async () => {
 			actor_name: 'Анна',
 			created_at: '2026-11-16T09:00:00Z',
 			kind: 'hours_added',
-			details: { hours: '2.00', user_id: 7, edit_allowed: true },
+			details: {
+				hours: '2.00',
+				user_id: 7,
+				edit_allowed: true,
+				local_started_at: '2026-11-16T09:00:00'
+			},
 			can_edit_hours: true
 		}
 	]);
@@ -76,6 +86,13 @@ it('lets the approved assignee save corrected hours', async () => {
 	await user.click(
 		await screen.findByRole('button', { name: 'Поправить часы' })
 	);
+	const start = screen.getByLabelText(
+		'Дата и время начала работы (местное время)'
+	);
+	expect(start).toHaveValue('2026-11-16T09:00');
+	fireEvent.change(start, { target: { value: '' } });
+	expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled();
+	fireEvent.change(start, { target: { value: '2026-11-17T10:30' } });
 	const input = screen.getByRole('spinbutton', {
 		name: 'Исправленное количество часов'
 	});
@@ -83,7 +100,12 @@ it('lets the approved assignee save corrected hours', async () => {
 	await user.type(input, '1.5');
 	await user.click(screen.getByRole('button', { name: 'Сохранить' }));
 	await waitFor(() =>
-		expect(correctHoursEntry).toHaveBeenCalledWith(1, 8, 1.5)
+		expect(correctHoursEntry).toHaveBeenCalledWith(
+			1,
+			8,
+			1.5,
+			'2026-11-17T10:30'
+		)
 	);
 });
 

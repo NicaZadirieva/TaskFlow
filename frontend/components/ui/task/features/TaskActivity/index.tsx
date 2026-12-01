@@ -47,6 +47,7 @@ export default function TaskActivity({
 	const [text, setText] = useState('');
 	const [saving, setSaving] = useState(false);
 	const [editing, setEditing] = useState<Activity | null>(null);
+	const [localStartedAt, setLocalStartedAt] = useState('');
 	const [hours, setHours] = useState<number | null>(null);
 	const queryClient = useQueryClient();
 	const router = useRouter();
@@ -54,14 +55,19 @@ export default function TaskActivity({
 		if (
 			saving ||
 			!online ||
-			(correction && (hours === null || !Number.isFinite(hours) || hours < 0))
+			(correction &&
+				(hours === null ||
+					!Number.isFinite(hours) ||
+					hours < 0 ||
+					hours > 24 ||
+					!localStartedAt))
 		) {
 			return;
 		}
 		setSaving(true);
 		try {
 			if (correction) {
-				await correctHoursEntry(taskId, event.id, hours!);
+				await correctHoursEntry(taskId, event.id, hours!, localStartedAt);
 				onHoursCorrected?.(
 					event.details.user_id!,
 					hours! - Number(event.details.hours)
@@ -132,6 +138,8 @@ export default function TaskActivity({
 				saving={saving}
 				hours={hours}
 				onHoursChange={setHours}
+				localStartedAt={localStartedAt}
+				onLocalStartedAtChange={setLocalStartedAt}
 				onSave={() => {
 					if (editing) {
 						void changeEntry(editing, true);
@@ -186,6 +194,7 @@ export default function TaskActivity({
 									onEdit={(event) => {
 										setEditing(event);
 										setHours(Number(event.details.hours));
+										setLocalStartedAt(event.details.local_started_at ?? '');
 									}}
 								/>
 								{section.key === 'comments' && (

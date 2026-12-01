@@ -1,13 +1,13 @@
 import asyncio
+from datetime import datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
-from fastapi import HTTPException
-
 from app.executor.service import ExecutorService
 from app.user.models import TenantRole
+from fastapi import HTTPException
 
 
 def setup_entry(allowed=True, role=TenantRole.TEAM, user_id=7):
@@ -110,9 +110,8 @@ def test_invalid_assignment_or_total_does_not_save(removed, active, total):
 
 
 def test_hours_entry_query_locks_and_scopes_by_tenant_task_and_kind():
-    from sqlalchemy.dialects import postgresql
-
     from app.executor.repository import ExecutorRepository
+    from sqlalchemy.dialects import postgresql
 
     session = Mock(scalar=AsyncMock(return_value=None))
     asyncio.run(ExecutorRepository(session).get_hours_entry(8, 1, 3, for_update=True))
@@ -123,3 +122,48 @@ def test_hours_entry_query_locks_and_scopes_by_tenant_task_and_kind():
     assert "task_activity.task_id =" in str(compiled)
     assert "FOR UPDATE" in str(compiled)
     assert stmt.get_execution_options()["populate_existing"] is True
+
+
+@pytest.mark.parametrize("previous_start", [None, "2026-11-16T09:00:00"])
+def test_correction_changes_start_and_recalculates_overtime(previous_start):
+    svc, repo, entry, assignment, user = setup_entry()
+    if previous_start:
+        entry.details["local_started_at"] = previous_start
+    repo.lock_work_tasks = AsyncMock()
+    repo.db_session.flush = AsyncMock()
+    start = datetime.fromisoformat("2026-11-17T10:30:00")
+    with patch(
+        "app.executor.service.mark_overtime_estimates", new_callable=AsyncMock
+    ) as recalculate:
+        asyncio.run(svc.correct_hours_entry(1, 8, Decimal("2.00"), user, start))
+        recalculate.assert_awaited_once_with(repo, 7, 3, 7)
+    assert assignment.hours == Decimal("5.00")
+    assert entry.details["local_started_at"] == start.isoformat()
+    assert entry.details["edit_allowed"] is False
+    audit = repo.db_session.add.call_args.args[0]
+    assert audit.details["from_local_started_at"] == previous_start
+    assert audit.details["local_started_at"] == start.isoformat()
+    repo.lock_work_tasks.assert_awaited_once_with(3, 7)
+
+
+def test_correction_with_new_start_rejects_more_than_one_day():
+    svc, repo, entry, _, user = setup_entry()
+    repo.lock_work_tasks = AsyncMock()
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            svc.correct_hours_entry(
+                1, 8, Decimal(25), user, datetime.fromisoformat("2026-11-17T00:00:00")
+            )
+        )
+    assert error.value.status_code == 422
+    assert entry.details["edit_allowed"] is True
+    repo.save.assert_not_awaited()
+
+
+@pytest.mark.parametrize("start", ["invalid", "2026-11-17T10:30:00Z"])
+def test_correction_rejects_invalid_or_timezone_aware_start(start):
+    from app.executor.schema import CorrectHoursEntryRequest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        CorrectHoursEntryRequest(task_id=1, hours="2", local_started_at=start)
