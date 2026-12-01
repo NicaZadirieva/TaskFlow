@@ -256,5 +256,13 @@ async def add_task_comment(
 async def mark_estimation_failed(
     task_id: int, user: ActiveUserDeps, service: TaskServiceDeps
 ) -> None:
-    """Flag an incorrect estimate for an accessible task (OWNER/TEAM only)."""
+    """Flag an incorrect estimate for an accessible task (OWNER only)."""
     await service.mark_estimation_failed(task_id, user)
+
+
+@router.delete("/{task_id}/estimation-failed", status_code=204)
+async def clear_estimation_failed(
+    task_id: int, user: ActiveUserDeps, service: TaskServiceDeps
+) -> None:
+    """Clear the estimate flag for an accessible task (OWNER only)."""
+    await service.mark_estimation_failed(task_id, user, failed=False)

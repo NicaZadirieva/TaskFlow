@@ -315,6 +315,8 @@ class TaskService:
                     "Да" if task.estimation_failed else "Нет",
                 ]
             )
+        if user.role != TenantRole.OWNER:
+            rows = [row[:-1] for row in rows]
         if format == "csv":
             output = StringIO(newline="")
             writer = csv.writer(output, delimiter=";")
@@ -727,6 +729,10 @@ class TaskService:
             )
             for event, name in rows
             if not (
+                user.role != TenantRole.OWNER
+                and event.kind in ("estimation_failed", "estimation_failed_cleared")
+            )
+            if not (
                 user.role == TenantRole.CLIENT and event.kind == "planned_hours_review"
             )
             if not (
@@ -736,25 +742,27 @@ class TaskService:
             )
         ]
 
-    async def mark_estimation_failed(self, task_id: int, user: User) -> None:
-        """Record an incorrect estimate once; reject forbidden or inaccessible tasks."""
-        if user.role not in (TenantRole.OWNER, TenantRole.TEAM):
-            raise HTTPException(403, "Owner or team access required")
+    async def mark_estimation_failed(
+        self, task_id: int, user: User, failed: bool = True
+    ) -> None:
+        """Set or clear the estimate flag; reject forbidden or inaccessible tasks."""
+        if user.role != TenantRole.OWNER:
+            raise HTTPException(403, "Owner access required")
         session = self.task_repo.db_session
         try:
             task = await self.task_repo.get_by_id(task_id, user, for_update=True)
             if task is None:
                 raise HTTPException(404, "Task not found")
-            if task.estimation_failed:
+            if task.estimation_failed == failed:
                 return
-            task.estimation_failed = True
+            task.estimation_failed = failed
             task.updated_at = datetime.now(UTC)
             session.add(
                 TaskActivity(
                     task_id=task.id,
                     tenant_id=user.tenant_id,
                     actor_id=user.id,
-                    kind="estimation_failed",
+                    kind="estimation_failed" if failed else "estimation_failed_cleared",
                     details={},
                 )
             )
@@ -800,6 +808,9 @@ class TaskService:
                     key: value or None for key, value in totals.get(task.id, {}).items()
                 },
                 "missing_knowledge_count": count,
+                "estimation_failed": (
+                    task.estimation_failed if user.role == TenantRole.OWNER else None
+                ),
                 "knowledge_high_risk": count >= threshold,
             }
         )
@@ -835,6 +846,11 @@ class TaskService:
                     update={
                         **{key: value or None for key, value in task_totals.items()},
                         "missing_knowledge_count": gaps.get(task.id, 0),
+                        "estimation_failed": (
+                            task.estimation_failed
+                            if user.role == TenantRole.OWNER
+                            else None
+                        ),
                         "knowledge_high_risk": gaps.get(task.id, 0) >= threshold,
                     }
                 )

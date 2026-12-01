@@ -130,7 +130,9 @@ reads the current database state with the same tenant and role access checks as
 `/v1/task/all`; only the selected page is exported. Empty lists disable export;
 request failures display an error. Export requires a backend in mock mode.
 Columns: ID, title, description, status, priority, deadline (ISO 8601), active
-assignees, tags and «Неудачная оценка» («Да»/«Нет» from `estimation_failed`).
+assignees and tags. Only OWNER exports include «Неудачная оценка»
+(«Да»/«Нет» from `estimation_failed`). Only OWNER can view or change this flag;
+TEAM and CLIENT receive neither the flag nor its history events from the API.
 CSV uses UTF-8 with BOM, semicolon separators and formula protection. Excel
 files use `.xlsx` with explicit text cells to keep task content literal.
 

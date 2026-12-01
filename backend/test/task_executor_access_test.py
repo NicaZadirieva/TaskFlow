@@ -1004,7 +1004,7 @@ def test_task_detail_inactive_user(api):
     assert client.get("/v1/task/1").status_code == 403
 
 
-@pytest.mark.parametrize("actor_id", [1, 4])
+@pytest.mark.parametrize("actor_id", [1])
 def test_failed_estimation_persists_and_is_idempotent(api, actor_id):
     client, actor, _ = api
     actor["id"] = actor_id
@@ -1020,16 +1020,51 @@ def test_failed_estimation_persists_and_is_idempotent(api, actor_id):
     assert len(events) == 1
     assert events[0]["actor_id"] == actor_id
 
+    for _ in range(2):
+        assert client.delete("/v1/task/1/estimation-failed").status_code == 204
+    cleared = client.get("/v1/task/1").json()
+    assert cleared["estimation_failed"] is False
+    assert cleared["version"] == after["version"] + 1
+    history = client.get("/v1/task/1/activity").json()
+    cleared_events = [event for event in history if event["kind"] == "estimation_failed_cleared"]
+    assert len(cleared_events) == 1
+    assert cleared_events[0]["actor_id"] == actor_id
+    assert client.post("/v1/task/1/estimation-failed").status_code == 204
+    assert client.get("/v1/task/1").json()["estimation_failed"] is True
+
 
 @pytest.mark.parametrize(
-    "actor_id,task_id,status", [(2, 1, 403), (1, 4, 404), (4, 4, 404), (6, 1, 404)]
+    "actor_id,task_id,status", [(2, 1, 403), (4, 1, 403), (1, 4, 404), (4, 4, 403), (6, 1, 403)]
 )
 def test_failed_estimation_rejects_forbidden_access(api, actor_id, task_id, status):
     client, actor, engine = api
     actor["id"] = actor_id
     assert client.post(f"/v1/task/{task_id}/estimation-failed").status_code == status
+    assert client.delete(f"/v1/task/{task_id}/estimation-failed").status_code == status
     with Session(engine) as session:
         assert session.get(Task, task_id).estimation_failed is False
+
+
+@pytest.mark.parametrize("actor_id", [1, 2, 4])
+def test_failed_estimation_visibility_is_owner_only(api, actor_id):
+    client, actor, _ = api
+    assert client.post("/v1/task/1/estimation-failed").status_code == 204
+    assert client.delete("/v1/task/1/estimation-failed").status_code == 204
+    assert client.post("/v1/task/1/estimation-failed").status_code == 204
+    actor["id"] = actor_id
+    task = client.get("/v1/task/1").json()
+    page = client.get("/v1/task/all").json()
+    listed = next(item for item in page["items"] if item["id"] == 1)
+    history = client.get("/v1/task/1/activity").json()
+    kinds = {event["kind"] for event in history}
+    if actor_id == 1:
+        assert task["estimation_failed"] is True
+        assert listed["estimation_failed"] is True
+        assert {"estimation_failed", "estimation_failed_cleared"} <= kinds
+    else:
+        assert "estimation_failed" not in task
+        assert "estimation_failed" not in listed
+        assert not {"estimation_failed", "estimation_failed_cleared"} & kinds
 
 
 @pytest.mark.parametrize("endpoint", ["all", "my"])
@@ -1122,7 +1157,7 @@ def test_export_preserves_list_scope_filters_sorting_and_page(api, format, actor
         response = client.get("/v1/task/export", params={**query, "format": format})
         assert response.status_code == 200, response.text
         rows = _export_rows(response, format)
-        assert rows[0][-1] == "Неудачная оценка"
+        assert ("Неудачная оценка" in rows[0]) is (actor_id == 1)
         assert [int(row[0]) for row in rows[1:]] == [
             task["id"] for task in expected.json()["items"]
         ]

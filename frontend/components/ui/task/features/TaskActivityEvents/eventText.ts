@@ -30,6 +30,9 @@ export default function eventText(event: Activity): string {
 	if (event.kind === 'estimation_failed') {
 		return `Отмечена неудачная оценка${event.details.reason ? ` — ${event.details.reason}` : ''}`;
 	}
+	if (event.kind === 'estimation_failed_cleared') {
+		return 'Снята отметка «Неудачная оценка»';
+	}
 	if (event.kind === 'comment') {
 		return event.details.text ?? '';
 	}

@@ -7,6 +7,7 @@ export interface TaskActivity {
 		| 'hours_added'
 		| 'hours_corrected'
 		| 'estimation_failed'
+		| 'estimation_failed_cleared'
 		| 'status'
 		| 'comment'
 		| 'assigned'

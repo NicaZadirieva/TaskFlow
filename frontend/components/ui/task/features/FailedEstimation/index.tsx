@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Tag, message } from 'antd';
+import { Button, message } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { TenantRole } from '@/api/types/user.types';
 import markEstimationFailed from '@/api/requests/task/mark_estimation_failed/client/req';
+import clearEstimationFailed from '@/api/requests/task/clear_estimation_failed/client/req';
 
-/** Let internal users flag an estimate; show the marker after successful persistence. */
+/** Let internal users set or clear an estimate flag after successful persistence. */
 export default function FailedEstimation({
 	taskId,
 	failed,
@@ -19,19 +20,24 @@ export default function FailedEstimation({
 }) {
 	const client = useQueryClient();
 	const router = useRouter();
-	const [saved, setSaved] = useState(false);
+	const [saved, setSaved] = useState<boolean | null>(null);
 	const [saving, setSaving] = useState(false);
-	if (role !== TenantRole.OWNER && role !== TenantRole.TEAM) {
+	const marked = saved ?? failed ?? false;
+	if (role !== TenantRole.OWNER) {
 		return null;
 	}
-	if (failed || saved) {
-		return <Tag color="warning">Неудачная оценка</Tag>;
-	}
 	const submit = async () => {
+		if (saving) {
+			return;
+		}
 		setSaving(true);
 		try {
-			await markEstimationFailed(taskId);
-			setSaved(true);
+			if (marked) {
+				await clearEstimationFailed(taskId);
+			} else {
+				await markEstimationFailed(taskId);
+			}
+			setSaved(!marked);
 			router.refresh();
 			void client.invalidateQueries({ queryKey: ['tasks'] });
 		} catch (error) {
@@ -45,6 +51,8 @@ export default function FailedEstimation({
 	return (
 		<Button
 			type="text"
+			aria-pressed={marked}
+			style={marked ? { color: 'var(--ant-color-warning)' } : undefined}
 			size="small"
 			data-stop-card-click
 			loading={saving}
