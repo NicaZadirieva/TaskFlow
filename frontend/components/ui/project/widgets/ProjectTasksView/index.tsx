@@ -1,6 +1,5 @@
 'use client';
-import Link from 'next/link';
-import { ArrowLeftOutlined } from '@ant-design/icons';
+
 import { Button, Card, Modal, Typography } from 'antd';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -48,15 +47,7 @@ export function ProjectTasksView({
 	const router = useRouter();
 	return (
 		<main className={styles.page}>
-			<Link href="/projects">
-				<Button
-					type="link"
-					icon={<ArrowLeftOutlined />}
-					className={styles.back}
-				>
-					Все проекты
-				</Button>
-			</Link>
+			
 			<Typography.Title level={2}>
 				Задачи проекта «{project.name}»
 			</Typography.Title>

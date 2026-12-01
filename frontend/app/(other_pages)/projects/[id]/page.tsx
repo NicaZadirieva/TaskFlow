@@ -14,6 +14,9 @@ import getAllGithubLabelsReq from '@/api/requests/github_label/server/get_all.re
 import getProjectServerReq from '@/api/requests/project/get_project/server/req';
 import styles from '@/components/ui/project/index.module.css';
 import { visibleTasks } from '@/utils/visibleTasks';
+import { DividerWithMargins } from '@/components/ui/shared';
+import { Button } from 'antd';
+import { ArrowLeftOutlined } from '@ant-design/icons';
 
 function isValidProjectId(id: string) {
 	return /^\d+$/.test(id);
@@ -48,8 +51,13 @@ export default async function ProjectTasksPage({
 
 	return (
 		<>
-			<Link href={`/projects/${project.id}/knowledge`}>База знаний проекта</Link>
+			<Link style={{display: 'block'}} href={`/projects/${project.id}/knowledge`}>База знаний проекта</Link>
+			<Link style={{display: 'block'}} href="/projects">
+				Все проекты
+			</Link>
+			<DividerWithMargins />
 			<ProjectAssignmentExport projectId={project.id} />
+			<DividerWithMargins />
 			<ProjectTasksView
 				draftScope={`${user.tenant_id}:${user.user_id}:${user.role}`}
 				project={{ ...project, tasks: visibleTasks(project.tasks, user.role) }}

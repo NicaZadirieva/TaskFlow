@@ -21,7 +21,7 @@ export default function ProjectAssignmentExport({ projectId }: { projectId: numb
 	}
 	return <Space wrap>
 		{contextHolder}
-		<span>История назначений проекта</span>
+		<div>История назначений проекта</div>
 		<Button loading={loading === 'csv'} disabled={loading !== null} onClick={() => download('csv')}>Экспорт CSV</Button>
 		<Button loading={loading === 'excel'} disabled={loading !== null} onClick={() => download('excel')}>Экспорт Excel</Button>
 	</Space>;
