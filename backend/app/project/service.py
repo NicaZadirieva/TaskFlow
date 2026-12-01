@@ -294,6 +294,7 @@ class ProjectService:
                         else []
                     ),
                     budget_hours=project.budget_hours,
+                    description=project.description,
                     budget=project.budget,
                     preliminary_estimate=sum(
                         (

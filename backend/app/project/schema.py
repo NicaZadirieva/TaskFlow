@@ -53,6 +53,7 @@ class ProjectClientsRequest(BaseModel):
 class ProjectOut(BaseModel):
     id: int
     name: str
+    description: str | None = None
     budget_hours: Decimal | None
     budget: Decimal | None
     deadline: datetime | None

@@ -2,7 +2,7 @@ Need to implement the task
 
 ## [C] Context
 
-List of projects with a progress bar (percentage visualization), highlighted in yellow if less than 30 days remain until the deadline. Project card: name, budget (hours), deadline, progress bar, task list (brief), "Перейти к задачам" button.
+List of projects with a progress bar (percentage visualization), highlighted in yellow if less than 30 days remain until the deadline. Project card: name, description (when provided, preserving line breaks), budget (hours), deadline, progress bar, task list (brief), "Перейти к задачам" button.
 
 ## [O] Result / Goal - what should be
 
