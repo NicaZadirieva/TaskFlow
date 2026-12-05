@@ -13,6 +13,7 @@ export default function useKnowledgeTaskLinks(projectId: number, knowledgeId: nu
 		await Promise.all([
 			client.invalidateQueries({ queryKey }),
 			client.invalidateQueries({ queryKey: ['knowledge', projectId] }),
+			client.invalidateQueries({ queryKey: ['knowledge-activity', projectId] }),
 			client.invalidateQueries({ queryKey: ['task-knowledge'] }),
 			client.invalidateQueries({ queryKey: ['tasks'] }),
 			client.invalidateQueries({ queryKey: ['knowledge-notifications'] })

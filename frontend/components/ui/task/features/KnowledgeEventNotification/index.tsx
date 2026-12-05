@@ -9,7 +9,9 @@ const titles: Record<KnowledgeEvent['kind'], string> = {
 	knowledge_created: 'Новое знание в проекте',
 	knowledge_updated: 'Знание обновлено',
 	question_created: 'Новый вопрос исполнителя',
-	question_resolved: 'Вопрос исполнителя решён'
+	question_resolved: 'Вопрос исполнителя решён',
+	knowledge_archived: 'Материал архивирован',
+	knowledge_restored: 'Материал восстановлен'
 };
 
 /** Show a durable knowledge event with actor, executor and an explicit read action. */

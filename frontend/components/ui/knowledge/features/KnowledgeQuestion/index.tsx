@@ -1,6 +1,5 @@
 'use client';
 import { Tag } from 'antd';
-import Link from 'next/link';
 import type { KnowledgeContext, KnowledgeQuestion as Question } from '@/api/types/knowledge.types';
 import { TenantRole } from '@/api/types/user.types';
 import KnowledgeAnswerForm from '../KnowledgeAnswerForm';
@@ -10,7 +9,7 @@ import styles from '../../knowledge.module.css';
 /** Display question history and actions available to the current participant. */
 export default function KnowledgeQuestion({ question, context }: { question: Question; context: KnowledgeContext }) {
 	const canResolve = context.role === TenantRole.OWNER || (context.role === TenantRole.TEAM && context.userId === question.created_by);
-	return <section className={styles.question}>
+	return <section id={`question-${question.id}`} className={styles.question}>
 		<h4>{question.text}</h4>
 		<Tag color={question.resolved ? 'green' : 'orange'}>{question.resolved ? 'Решён' : 'Открыт'}</Tag>
 		{question.answers.map((answer) => <blockquote key={answer.id} className={styles.answer}>

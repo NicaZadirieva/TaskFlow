@@ -3,21 +3,32 @@ from fastapi import APIRouter
 from app.knowledge.schema import (
     AnswerIn,
     AnswerOut,
-    KnowledgeEventOut,
+    KnowledgeActivityOut,
     KnowledgeIn,
-    KnowledgeNotification,
     KnowledgeOut,
     KnowledgeTaskOut,
     KnowledgeTasksIn,
     QuestionIn,
     QuestionOut,
     ResolutionIn,
-    TaskKnowledgeIn,
+    TaskKnowledgeNeedOut,
+    TaskKnowledgeNeedStatusIn,
 )
 from app.knowledge.service import KnowledgeServiceDeps
 from app.task.access import ActiveUserDeps
 
 router = APIRouter(prefix="/v1/project/{project_id}/knowledge", tags=["Knowledge"])
+
+
+@router.delete("/{knowledge_id}", status_code=204)
+async def delete_knowledge(
+    project_id: int,
+    knowledge_id: int,
+    service: KnowledgeServiceDeps,
+    user: ActiveUserDeps,
+):
+    """Permanently delete a project knowledge entry as its author or owner."""
+    await service.delete_entry(user, project_id, knowledge_id)
 
 
 @router.get("", response_model=list[KnowledgeOut])
@@ -26,6 +37,14 @@ async def list_knowledge(
 ):
     """Read the knowledge base of an accessible project."""
     return await service.list_entries(user, project_id)
+
+
+@router.get("/activity", response_model=list[KnowledgeActivityOut])
+async def project_knowledge_activity(
+    project_id: int, service: KnowledgeServiceDeps, user: ActiveUserDeps
+):
+    """Read the accessible project's knowledge activity timeline."""
+    return await service.project_activity(user, project_id)
 
 
 @router.post("", response_model=KnowledgeOut, status_code=201)
@@ -77,39 +96,6 @@ async def resolve_question(
     await service.resolve(user, project_id, question_id, dto)
 
 
-selection_router = APIRouter(prefix="/v1/task/{task_id}/knowledge", tags=["Knowledge"])
-
-
-@selection_router.get("", response_model=TaskKnowledgeIn)
-async def get_task_knowledge(
-    task_id: int, service: KnowledgeServiceDeps, user: ActiveUserDeps
-):
-    """Read the caller's personal knowledge needs for an assigned task."""
-    return TaskKnowledgeIn(
-        knowledge_ids=await service.get_task_selection(user, task_id)
-    )
-
-
-@selection_router.put("", status_code=204)
-async def save_task_knowledge(
-    task_id: int,
-    dto: TaskKnowledgeIn,
-    service: KnowledgeServiceDeps,
-    user: ActiveUserDeps,
-):
-    """Replace the caller's personal knowledge needs for an assigned task."""
-    await service.save_task_selection(user, task_id, dto.knowledge_ids)
-
-
-notification_router = APIRouter(prefix="/v1/knowledge", tags=["Knowledge"])
-
-
-@notification_router.get("/notifications", response_model=list[KnowledgeNotification])
-async def knowledge_notifications(service: KnowledgeServiceDeps, user: ActiveUserDeps):
-    """Notify the tenant owner about unresolved knowledge needed by task executors."""
-    return await service.notifications(user)
-
-
 @router.post("/{knowledge_id}/view", status_code=204)
 async def mark_knowledge_viewed(
     project_id: int,
@@ -133,18 +119,16 @@ async def update_knowledge(
     await service.update_entry(user, project_id, knowledge_id, dto)
 
 
-@notification_router.get("/events", response_model=list[KnowledgeEventOut])
-async def knowledge_events(service: KnowledgeServiceDeps, user: ActiveUserDeps):
-    """Read personal unread knowledge events for owners and executors."""
-    return await service.events(user)
-
-
-@notification_router.post("/events/{event_id}/read", status_code=204)
-async def read_knowledge_event(
-    event_id: int, service: KnowledgeServiceDeps, user: ActiveUserDeps
+@router.patch("/{knowledge_id}/archive", status_code=204)
+async def set_knowledge_archived(
+    project_id: int,
+    knowledge_id: int,
+    archived: bool,
+    service: KnowledgeServiceDeps,
+    user: ActiveUserDeps,
 ):
-    """Acknowledge one event belonging to the authenticated recipient."""
-    await service.read_event(user, event_id)
+    """Archive or restore a project knowledge entry as its author or owner."""
+    await service.set_archived(user, project_id, knowledge_id, archived)
 
 
 @router.get("/{knowledge_id}/tasks", response_model=list[KnowledgeTaskOut])
@@ -168,3 +152,26 @@ async def link_knowledge_tasks(
 ):
     """Replace this executor's task links without affecting others' selections."""
     await service.save_knowledge_tasks(user, project_id, knowledge_id, dto.task_ids)
+
+
+@router.get("/needs", response_model=list[TaskKnowledgeNeedOut])
+async def project_knowledge_needs(
+    project_id: int, service: KnowledgeServiceDeps, user: ActiveUserDeps
+):
+    """List the current participant's knowledge needs for accessible project tasks."""
+    return await service.project_needs(user, project_id)
+
+
+@router.patch("/needs/{task_id}/{knowledge_id}", status_code=204)
+async def update_project_knowledge_need(
+    project_id: int,
+    task_id: int,
+    knowledge_id: int,
+    dto: TaskKnowledgeNeedStatusIn,
+    service: KnowledgeServiceDeps,
+    user: ActiveUserDeps,
+):
+    """Change one personal task need status after checking assignment and project scope."""
+    await service.update_project_need(
+        user, project_id, task_id, knowledge_id, dto.status, dto.user_id
+    )

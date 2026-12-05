@@ -88,6 +88,7 @@ class KnowledgeOut(KnowledgeIn):
     id: int
     project_id: int
     created_by: int
+    is_archived: bool = False
     questions: list[QuestionOut]
     creator: KnowledgeAuthor
     viewed: bool = False
@@ -129,10 +130,38 @@ class KnowledgeEventOut(BaseModel):
         "knowledge_updated",
         "question_created",
         "question_resolved",
+        "knowledge_archived",
+        "knowledge_restored",
     ]
     actor_name: str
     executor_name: str | None
     question_id: int | None
+    created_at: datetime
+
+
+class KnowledgeActivityOut(BaseModel):
+    id: int
+    project_id: int
+    knowledge_id: int | None
+    knowledge_title: str
+    kind: Literal[
+        "knowledge_created",
+        "knowledge_updated",
+        "knowledge_archived",
+        "knowledge_restored",
+        "knowledge_deleted",
+        "question_created",
+        "answer_created",
+        "question_resolved",
+        "task_need_opened",
+        "task_need_satisfied",
+        "task_need_added",
+        "task_need_removed",
+    ]
+    actor_name: str
+    entity_title: str | None
+    question_id: int | None
+    task_id: int | None
     created_at: datetime
 
 
@@ -151,3 +180,17 @@ class KnowledgeTasksIn(BaseModel):
         if len(set(self.task_ids)) != len(self.task_ids):
             raise ValueError("Duplicate tasks")
         return self
+
+
+class TaskKnowledgeNeedOut(BaseModel):
+    user_id: int
+    task_id: int
+    task_title: str
+    knowledge_id: int
+    knowledge_title: str
+    status: Literal["open", "satisfied"]
+
+
+class TaskKnowledgeNeedStatusIn(BaseModel):
+    status: Literal["open", "satisfied"]
+    user_id: int | None = Field(default=None, gt=0)

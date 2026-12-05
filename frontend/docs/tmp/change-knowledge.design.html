@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge · интерактивный дизайн</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --border:#e5e7eb; --text:#111827; --muted:#6b7280;
+    --accent:#2563eb; --accent-soft:#dbeafe;
+    --success:#059669; --success-soft:#d1fae5;
+    --warning:#d97706; --warning-soft:#fef3c7;
+    --danger:#dc2626; --danger-soft:#fee2e2;
+    --radius:12px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.1);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;padding:32px}
+  h1{font-size:22px;margin:0 0 4px}
+  h2{font-size:15px;margin:0 0 16px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+  .page{max-width:980px;margin:0 auto}
+  .grid{display:grid;gap:16px;margin-bottom:32px}
+  .grid.cols-2{grid-template-columns:1fr 1fr}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+
+  /* Toolbar */
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:20px;padding:12px;background:#fff;border:1px solid var(--border);border-radius:var(--radius)}
+  .toolbar input[type=search]{flex:1;min-width:180px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;font:inherit;font-size:14px}
+  .toolbar input[type=search]:focus{outline:none;border-color:var(--accent)}
+  .seg{display:inline-flex;background:#f3f4f6;border-radius:8px;padding:2px}
+  .seg button{border:0;background:transparent;padding:4px 10px;font:inherit;font-size:13px;border-radius:6px;cursor:pointer;color:var(--muted)}
+  .seg button.active{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+
+  /* KnowledgeCard */
+  .k-card .k-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .k-card h3{margin:0;font-size:16px}
+  .k-card .k-desc{color:var(--muted);font-size:14px;margin:8px 0 12px}
+  .k-card .k-meta{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+  .k-card .k-stats{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .k-card .k-actions{display:flex;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);flex-wrap:wrap}
+
+  /* Badges */
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+  .badge.open{background:var(--warning-soft);color:var(--warning)}
+  .badge.resolved{background:var(--success-soft);color:var(--success)}
+  .badge.active{background:var(--success-soft);color:var(--success)}
+  .badge.archived{background:#e5e7eb;color:var(--muted)}
+  .badge.satisfied{background:var(--success-soft);color:var(--success)}
+  .badge.cancelled{background:#e5e7eb;color:var(--muted)}
+  .badge.count{background:var(--accent-soft);color:var(--accent)}
+
+  /* Buttons */
+  .btn{border:1px solid var(--border);background:#fff;color:var(--text);padding:6px 12px;border-radius:8px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:.15s}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:#1d4ed8;color:#fff}
+  .btn.ghost{border:transparent;background:transparent;color:var(--muted)}
+  .btn.ghost:hover{color:var(--danger);background:var(--danger-soft)}
+  .btn.small{padding:4px 10px;font-size:12px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+
+  /* QuestionItem */
+  .q-item{padding:14px 16px;transition:.2s}
+  .q-item:hover{box-shadow:0 4px 12px rgba(16,24,40,.08)}
+  .q-item .q-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .q-item .q-text{font-weight:500;margin:0}
+  .q-item .q-task{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--accent);text-decoration:none;margin-top:6px}
+  .q-item .q-task::before{content:"#";opacity:.6}
+  .q-item .q-foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);font-size:13px;color:var(--muted);gap:8px;flex-wrap:wrap}
+
+  /* AnswerItem */
+  .answers{display:grid;gap:10px;margin-top:14px}
+  .a-item{padding:12px 16px;border-radius:10px;background:#fafafa;border:1px solid var(--border);transition:.2s}
+  .a-item.accepted{background:var(--success-soft);border-color:#6ee7b7}
+  .a-item .a-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
+  .a-item .a-author{font-weight:600}
+  .a-item .a-type{color:var(--muted);font-size:12px}
+  .a-item .a-body{margin:0;font-size:14px}
+  .a-item .a-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .answer-editor{display:flex;gap:8px;margin-top:12px}
+  .answer-editor input{flex:1;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+  .answer-editor input:focus{outline:none;border-color:var(--accent)}
+
+  /* Need */
+  .need{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px}
+  .need .n-left{display:flex;align-items:center;gap:12px;min-width:0}
+  .need .n-icon{width:32px;height:32px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:14px;font-weight:700;flex-shrink:0}
+  .need.satisfied .n-icon{background:var(--success-soft);color:var(--success)}
+  .need .n-title{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .need .n-sub{font-size:12px;color:var(--muted)}
+  .need .n-right{display:flex;gap:8px;align-items:center;flex-shrink:0}
+
+  /* Timeline */
+  .timeline{position:relative;padding-left:24px}
+  .timeline::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:var(--border)}
+  .tl-item{position:relative;padding:10px 0 10px 12px;animation:fadeIn .3s ease}
+  .tl-item::before{content:"";position:absolute;left:-20px;top:14px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--accent)}
+  .tl-item .t-head{font-size:13px}
+  .tl-item .t-actor{font-weight:600}
+  .tl-item .t-action{color:var(--muted)}
+  .tl-item .t-time{font-size:12px;color:var(--muted);margin-top:2px}
+  .tl-item .t-entity{color:var(--accent);font-size:12px;text-decoration:none}
+
+  /* Toast */
+  .toasts{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:8px;z-index:100}
+  .toast{background:#111827;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.2);animation:slideIn .25s ease}
+  .toast.success{background:var(--success)}
+  .toast.warn{background:var(--warning)}
+  @keyframes slideIn{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+  .empty{padding:24px;text-align:center;color:var(--muted);font-size:14px}
+  @media (max-width:720px){.grid.cols-2{grid-template-columns:1fr}body{padding:16px}}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Дизайн элементов · пакет Knowledge</h1>
+  <p style="color:var(--muted);margin:0 0 20px;font-size:14px">
+    Интерактивное UI: все действия работают и пишут события в ленту.
+  </p>
+
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Поиск по материалам и вопросам…">
+    <div class="seg" id="filter">
+      <button data-f="all" class="active">Все</button>
+      <button data-f="open">Открытые</button>
+      <button data-f="resolved">Решённые</button>
+    </div>
+    <button class="btn primary" id="reset">Сбросить демо</button>
+  </div>
+
+  <!-- KNOWLEDGE -->
+  <h2>Knowledge · материал</h2>
+  <div id="knowledge" class="grid cols-2"></div>
+
+  <!-- QUESTIONS -->
+  <h2>KnowledgeQuestion + KnowledgeAnswer</h2>
+  <div id="questions" class="grid"></div>
+
+  <!-- NEEDS -->
+  <h2>TaskKnowledgeNeed · потребности</h2>
+  <div id="needs" class="grid"></div>
+
+  <!-- EVENTS -->
+  <h2>KnowledgeEvent · история</h2>
+  <div class="card">
+    <div class="timeline" id="events"></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ---------- state ----------
+const seed = () => ({
+  knowledge: [
+    { id:'k1', title:'Онбординг нового клиента', desc:'Регламент знакомства с проектом: доступы, роли, первые шаги.', author:'А. Иванов', status:'active', createdAt:'2026-12-10' },
+    { id:'k2', title:'Биллинг и тарифы (старое)', desc:'Устаревшее описание тарифных планов до перехода на v2.', author:'М. Петрова', status:'archived', createdAt:'2026-10-01' },
+    { id:'k3', title:'Настройка SSO', desc:'Интеграция с корпоративными провайдерами: SAML и OIDC.', author:'А. Иванов', status:'active', createdAt:'2026-12-05' }
+  ],
+  questions: [
+    { id:'q1', knowledgeId:'k1', taskId:'TASK-431', taskTitle:'Восстановление доступа клиента',
+      text:'Как сбросить пароль клиенту при потере доступа?', status:'resolved', acceptedAnswerId:'a1',
+      answers:[
+        { id:'a1', author:'И. Сидоров', type:'participant', body:'Через админку → «Пользователи» → кнопка «Reset password». Клиенту приходит письмо со ссылкой.' },
+        { id:'a2', author:'Клиент · ООО «Ромашка»', type:'client', body:'А если письмо не приходит?' }
+      ]},
+    { id:'q2', knowledgeId:'k1', taskId:null, taskTitle:null,
+      text:'Можно ли продлить подписку без карты?', status:'open', acceptedAnswerId:null, answers:[] },
+    { id:'q3', knowledgeId:'k3', taskId:'TASK-512', taskTitle:'Настроить SSO для клиента',
+      text:'Какой провайдер поддерживает SCIM?', status:'open', acceptedAnswerId:null, answers:[] }
+  ],
+  needs: [
+    { id:'n1', taskId:'TASK-512', taskTitle:'Настроить SSO для клиента', targetType:'knowledge', targetTitle:'Настройка SSO', status:'open' },
+    { id:'n2', taskId:'TASK-431', taskTitle:'Восстановление доступа клиента', targetType:'question', targetTitle:'Как сбросить пароль клиенту?', status:'satisfied' }
+  ],
+  events: [
+    { actor:'И. Сидоров', action:'принял ответ на вопрос', entity:'«Как сбросить пароль?»', time:'12 дек 2026, 14:32', type:'answer.accepted' },
+    { actor:'Клиент · ООО «Ромашка»', action:'оставил ответ на вопрос', entity:'«Как сбросить пароль?»', time:'12 дек 2026, 14:21', type:'answer.created' },
+    { actor:'А. Иванов', action:'создал вопрос', entity:'«Как сбросить пароль?»', time:'12 дек 2026, 12:05', type:'question.created' },
+    { actor:'А. Иванов', action:'создал материал', entity:'«Онбординг нового клиента»', time:'10 дек 2026, 09:14', type:'knowledge.created' }
+  ]
+});
+
+let state = seed();
+let filter = 'all';
+let search = '';
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nowTime = () => new Date().toLocaleString('ru-RU', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+
+function toast(msg, kind='success'){
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind;
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); }, 2200);
+}
+
+function logEvent(actor, action, entity, type){
+  state.events.unshift({ actor, action, entity, time: nowTime(), type });
+  renderEvents();
+}
+
+function matchSearch(text){
+  return !search || text.toLowerCase().includes(search.toLowerCase());
+}
+
+// ---------- render: knowledge ----------
+function renderKnowledge(){
+  const visibleQ = q => q.status === 'open';
+  const list = state.knowledge.filter(k =>
+    matchSearch(k.title + ' ' + k.desc)
+  );
+  $('#knowledge').innerHTML = list.length ? list.map(k => {
+    const qs = state.questions.filter(q => q.knowledgeId === k.id);
+    const openCount = qs.filter(visibleQ).length;
+    return `
+      <div class="card k-card">
+        <div class="k-head">
+          <h3>${esc(k.title)}</h3>
+          <span class="badge ${k.status}">${k.status}</span>
+        </div>
+        <p class="k-desc">${esc(k.desc)}</p>
+        <div class="k-meta">
+          <span>Автор: <strong>${esc(k.author)}</strong></span>
+          <span>·</span>
+          <span>${esc(k.createdAt)}</span>
+        </div>
+        <div class="k-stats">
+          <span class="badge count">${qs.length} вопросов</span>
+          ${openCount ? `<span class="badge open">${openCount} открытых</span>` : `<span class="badge resolved">все resolved</span>`}
+        </div>
+        <div class="k-actions">
+          <button class="btn primary small" data-kact="open" data-id="${k.id}">Открыть</button>
+          <button class="btn small" data-kact="toggle" data-id="${k.id}">
+            ${k.status === 'active' ? 'Архивировать' : 'Восстановить'}
+          </button>
+          <button class="btn ghost small" data-kact="delete" data-id="${k.id}">Удалить</button>
+        </div>
+      </div>`;
+  }).join('') : `<div class="empty">Материалов не найдено</div>`;
+}
+
+// ---------- render: questions ----------
+function renderQuestions(){
+  let list = state.questions.filter(q =>
+    matchSearch(q.text + ' ' + (q.taskTitle || ''))
+  );
+  if (filter !== 'all') list = list.filter(q => q.status === filter);
+
+  $('#questions').innerHTML = list.length ? list.map(q => `
+    <div class="card q-item" data-qid="${q.id}">
+      <div class="q-head">
+        <div>
+          <p class="q-text">${esc(q.text)}</p>
+          ${q.taskId ? `<a class="q-task" href="#">${esc(q.taskId)} · ${esc(q.taskTitle)}</a>` : ''}
+        </div>
+        <span class="badge ${q.status}">${q.status}</span>
+      </div>
+
+      ${q.answers.length ? `<div class="answers">${q.answers.map(a => `
+        <div class="a-item ${a.id === q.acceptedAnswerId ? 'accepted' : ''}">
+          <div class="a-head">
+            <div>
+              <span class="a-author">${esc(a.author)}</span>
+              <span class="a-type">· ${esc(a.type)}</span>
+            </div>
+            ${a.id === q.acceptedAnswerId ? `<span class="badge resolved">Принятый</span>` : ''}
+          </div>
+          <p class="a-body">${esc(a.body)}</p>
+          <div class="a-actions">
+            ${a.id === q.acceptedAnswerId
+              ? `<button class="btn small" data-act="unaccept" data-qid="${q.id}">Снять принятие</button>`
+              : `<button class="btn primary small" data-act="accept" data-qid="${q.id}" data-aid="${a.id}">Принять ответ</button>`}
+          </div>
+        </div>`).join('')}</div>` : ''}
+
+      <div class="q-foot">
+        <span>${q.answers.length} ответов · принят ${q.acceptedAnswerId ? '1' : '0'}</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${q.status === 'resolved'
+            ? `<button class="btn small" data-act="reopen" data-qid="${q.id}">Переоткрыть</button>`
+            : `<button class="btn small" data-act="resolve" data-qid="${q.id}">Отметить resolved</button>`}
+        </div>
+      </div>
+
+      <div class="answer-editor">
+        <input data-inp="answer" data-qid="${q.id}" placeholder="Написать ответ…">
+        <button class="btn primary small" data-act="answer" data-qid="${q.id}">Ответить</button>
+      </div>
+    </div>
+  `).join('') : `<div class="empty">Вопросов не найдено</div>`;
+}
+
+// ---------- render: needs ----------
+function renderNeeds(){
+  $('#needs').innerHTML = state.needs.length ? state.needs.map(n => `
+    <div class="card need ${n.status === 'satisfied' ? 'satisfied' : ''}">
+      <div class="n-left">
+        <div class="n-icon">${n.status === 'satisfied' ? '✓' : '?'}</div>
+        <div>
+          <div class="n-title">${esc(n.taskId)} · ${esc(n.taskTitle)}</div>
+          <div class="n-sub">${n.targetType === 'knowledge' ? 'Материал' : 'Вопрос'}: «${esc(n.targetTitle)}»</div>
+        </div>
+      </div>
+      <div class="n-right">
+        <span class="badge ${n.status}">${n.status}</span>
+        ${n.status === 'open'
+          ? `<button class="btn small" data-act="need-satisfy" data-id="${n.id}">Закрыть</button>`
+          : `<button class="btn small" data-act="need-open" data-id="${n.id}">Открыть</button>`}
+      </div>
+    </div>
+  `).join('') : `<div class="empty">Потребностей нет</div>`;
+}
+
+// ---------- render: events ----------
+function renderEvents(){
+  $('#events').innerHTML = state.events.length ? state.events.map(e => `
+    <div class="tl-item">
+      <div class="t-head">
+        <span class="t-actor">${esc(e.actor)}</span>
+        <span class="t-action"> ${esc(e.action)} </span>
+        <a class="t-entity" href="#">${esc(e.entity)}</a>
+      </div>
+      <div class="t-time">${esc(e.time)} · ${esc(e.type)}</div>
+    </div>
+  `).join('') : `<div class="empty">Событий нет</div>`;
+}
+
+function renderAll(){
+  renderKnowledge();
+  renderQuestions();
+  renderNeeds();
+  renderEvents();
+}
+
+// ---------- actions ----------
+function findQ(id){ return state.questions.find(q => q.id === id); }
+
+function acceptAnswer(qid, aid){
+  const q = findQ(qid); if (!q) return;
+  q.acceptedAnswerId = aid;
+  q.status = 'resolved';
+  toast('Ответ принят');
+  logEvent('Вы', 'принял ответ на вопрос', '«' + q.text.slice(0,40) + '…»', 'answer.accepted');
+  renderQuestions(); renderKnowledge();
+}
+
+function unacceptAnswer(qid){
+  const q = findQ(qid); if (!q) return;
+  q.acceptedAnswerId = null;
+  q.status = 'open';
+  toast('Принятие снято', 'warn');
+  logEvent('Вы', 'снял принятие ответа', '«' + q.text.slice(0,40) + '…»', 'answer.unaccepted');
+  renderQuestions(); renderKnowledge();
+}
+
+function resolveQuestion(qid){
+  const q = findQ(qid); if (!q) return;
+  q.status = 'resolved';
+  toast('Вопрос помечен решённым');
+  logEvent('Вы', 'пометил вопрос решённым', '«' + q.text.slice(0,40) + '…»', 'question.resolved');
+  renderQuestions(); renderKnowledge();
+}
+
+function reopenQuestion(qid){
+  const q = findQ(qid); if (!q) return;
+  q.status = 'open';
+  q.acceptedAnswerId = null;
+  toast('Вопрос переоткрыт', 'warn');
+  logEvent('Вы', 'переоткрыл вопрос', '«' + q.text.slice(0,40) + '…»', 'question.reopened');
+  renderQuestions(); renderKnowledge();
+}
+
+function addAnswer(qid){
+  const q = findQ(qid); if (!q) return;
+  const inp = document.querySelector(`input[data-inp="answer"][data-qid="${qid}"]`);
+  const val = inp.value.trim();
+  if (!val) { toast('Пустой ответ', 'warn'); return; }
+  q.answers.push({ id: 'a' + Date.now(), author: 'Вы', type: 'participant', body: val });
+  toast('Ответ добавлен');
+  logEvent('Вы', 'оставил ответ на вопрос', '«' + q.text.slice(0,40) + '…»', 'answer.created');
+  renderQuestions();
+}
+
+// ---------- delegation ----------
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  const act = btn.dataset.act;
+  const kact = btn.dataset.kact;
+
+  if (act === 'accept')  return acceptAnswer(btn.dataset.qid, btn.dataset.aid);
+  if (act === 'unaccept')return unacceptAnswer(btn.dataset.qid);
+  if (act === 'resolve') return resolveQuestion(btn.dataset.qid);
+  if (act === 'reopen')  return reopenQuestion(btn.dataset.qid);
+  if (act === 'answer')  return addAnswer(btn.dataset.qid);
+
+  if (act === 'need-satisfy' || act === 'need-open'){
+    const n = state.needs.find(x => x.id === btn.dataset.id); if (!n) return;
+    n.status = act === 'need-satisfy' ? 'satisfied' : 'open';
+    toast(n.status === 'satisfied' ? 'Потребность закрыта' : 'Потребность переоткрыта', n.status === 'satisfied' ? 'success' : 'warn');
+    logEvent('Вы', n.status === 'satisfied' ? 'закрыл потребность' : 'переоткрыл потребность', '«' + n.taskTitle + '»', 'task_knowledge_need.' + n.status);
+    renderNeeds();
+    return;
+  }
+
+  if (kact === 'toggle'){
+    const k = state.knowledge.find(x => x.id === btn.dataset.id); if (!k) return;
+    k.status = k.status === 'active' ? 'archived' : 'active';
+    toast('Материал ' + (k.status === 'active' ? 'восстановлен' : 'архивирован'), k.status === 'active' ? 'success' : 'warn');
+    logEvent('Вы', k.status === 'active' ? 'восстановил материал' : 'архивировал материал', '«' + k.title + '»', 'knowledge.' + (k.status === 'active' ? 'updated' : 'archived'));
+    renderKnowledge(); return;
+  }
+  if (kact === 'delete'){
+    const k = state.knowledge.find(x => x.id === btn.dataset.id); if (!k) return;
+    if (!confirm(`Удалить материал «${k.title}»?`)) return;
+    state.knowledge = state.knowledge.filter(x => x.id !== k.id);
+    state.questions = state.questions.filter(q => q.knowledgeId !== k.id);
+    toast('Материал удалён', 'warn');
+    logEvent('Вы', 'удалил материал', '«' + k.title + '»', 'knowledge.deleted');
+    renderAll(); return;
+  }
+  if (kact === 'open'){
+    toast('Открытие материала (демо)');
+    return;
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('input[data-inp="answer"]')){
+    e.preventDefault();
+    addAnswer(e.target.dataset.qid);
+  }
+});
+
+// ---------- toolbar ----------
+$('#search').addEventListener('input', e => { search = e.target.value; renderAll(); });
+$('#filter').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  filter = b.dataset.f;
+  [...$('#filter').children].forEach(x => x.classList.toggle('active', x === b));
+  renderQuestions();
+});
+$('#reset').addEventListener('click', () => {
+  if (!confirm('Сбросить демо к исходному состоянию?')) return;
+  state = seed(); filter = 'all'; search = '';
+  $('#search').value = '';
+  [...$('#filter').children].forEach((x,i) => x.classList.toggle('active', i === 0));
+  toast('Демо сброшено', 'warn');
+  renderAll();
+});
+
+// ---------- init ----------
+renderAll();
+</script>
+</body>
+</html>

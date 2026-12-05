@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from inspect import isawaitable
 from typing import Annotated
 
 from fastapi import Depends
@@ -6,6 +7,7 @@ from sqlalchemy import delete, exists, func, or_, select, update
 
 from app.knowledge.models import (
     Knowledge,
+    KnowledgeActivity,
     KnowledgeEvent,
     KnowledgeQuestion,
     KnowledgeView,
@@ -29,6 +31,17 @@ class KnowledgeRepository:
                 select(Knowledge)
                 .where(Knowledge.project_id == project_id)
                 .order_by(Knowledge.id)
+            )
+        )
+
+    async def list_activity(self, project_id: int, limit: int = 200):
+        """Return recent activity only from the already-authorized project."""
+        return list(
+            await self.session.scalars(
+                select(KnowledgeActivity)
+                .where(KnowledgeActivity.project_id == project_id)
+                .order_by(KnowledgeActivity.created_at.desc(), KnowledgeActivity.id.desc())
+                .limit(limit)
             )
         )
 
@@ -176,6 +189,33 @@ class KnowledgeRepository:
             )
         )
 
+    async def project_needs(self, user, project_id: int):
+        """List needs selected by the current owner or active executor in a project."""
+        stmt = (
+            select(TaskKnowledgeNeed, Task.title, Knowledge.title)
+            .join(Task, Task.id == TaskKnowledgeNeed.task_id)
+            .join(Knowledge, Knowledge.id == TaskKnowledgeNeed.knowledge_id)
+            .where(
+                Task.project_id == project_id,
+                Task.tenant_id == user.tenant_id,
+                Knowledge.project_id == project_id,
+                task_scope(user),
+            )
+        )
+        if user.role != TenantRole.OWNER:
+            stmt = stmt.where(TaskKnowledgeNeed.user_id == user.id)
+        return list((await self.session.execute(stmt)).all())
+
+    async def personal_need(self, user_id: int, task_id: int, knowledge_id: int):
+        """Return a personal need row for an authorized task and knowledge pair."""
+        return await self.session.scalar(
+            select(TaskKnowledgeNeed).where(
+                TaskKnowledgeNeed.user_id == user_id,
+                TaskKnowledgeNeed.task_id == task_id,
+                TaskKnowledgeNeed.knowledge_id == knowledge_id,
+            ).with_for_update()
+        )
+
     async def replace_knowledge_tasks(
         self,
         user_id: int,
@@ -228,6 +268,13 @@ class KnowledgeRepository:
             .where(Knowledge.id == knowledge_id, Knowledge.project_id == project_id)
             .with_for_update()
         )
+
+    async def delete_entry(self, entry):
+        """Delete an entry and rely on its declared cascades for dependent knowledge data."""
+        deletion = self.session.delete(entry)
+        if isawaitable(deletion):
+            await deletion
+        await self.session.commit()
 
     async def stage(self, item):
         """Flush a change so its generated ID can be used by events in the same transaction."""

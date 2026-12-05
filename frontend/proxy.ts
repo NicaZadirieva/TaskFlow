@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 const PUBLIC_PATHS = ['/login'];
 const COOKIE_NAME = 'jwt';
 
-export function proxy(req: NextRequest) {
+export function proxy (req: NextRequest) {
 	const { pathname } = req.nextUrl;
 	// API authentication belongs to the backend so callers receive JSON errors.
 	if (pathname === '/api/backend' || pathname.startsWith('/api/backend/')) {
