@@ -11,14 +11,13 @@ export default function KnowledgeEventHistory({ events, loading, error, onRetry 
 	error: Error | null;
 	onRetry: () => void;
 }) {
-	const completedSteps = events.filter((event) => ['knowledge_created', 'question_resolved', 'task_need_satisfied'].includes(event.kind)).length;
+	
 	return <section className={styles.eventSection} aria-labelledby="knowledge-events-title">
 		<div className={styles.progressHeader}><div><h3 id="knowledge-events-title">История знаний</h3><p>Хронология изменений и решений</p></div></div>
 		{loading && <Spin />}
 		{error && <Alert type="error" title="Не удалось загрузить историю" description={error.message} action={<Button onClick={onRetry}>Повторить</Button>} />}
 		{!loading && !error && events.length === 0 && <p>Событий пока нет.</p>}
 		{events.length > 0 && <>
-			<progress className={styles.progressTrack} aria-label="Завершённые этапы истории" value={completedSteps} max={events.length} />
 			<ol className={styles.timeline}>
 				{events.map((event) => <li key={event.id} className={styles.timelineItem}>
 					<span className={styles.progressDot} data-complete={['knowledge_created', 'question_resolved', 'task_need_satisfied'].includes(event.kind)} aria-hidden="true" />
