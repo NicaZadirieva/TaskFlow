@@ -23,6 +23,7 @@ from fastapi import Depends, HTTPException
 from sqlalchemy import select
 
 
+# TODO: переименовать. Пользователь которого можно назначить исполнителем задачи
 def _is_active_assignee(user: User | None) -> TypeGuard[User]:
     if user is None:
         return False
@@ -37,6 +38,7 @@ def _is_current_assignment(
     return executor.id == assignment_id and not executor.removed
 
 
+# TODO: переименовать.
 def _has_assignment_version_conflict(
     executor: Executor | None, version: int | None
 ) -> bool:
@@ -120,6 +122,7 @@ class ExecutorService:
                 raise HTTPException(404, "Hours entry not found")
             if entry.details.get("user_id") != user.id:
                 raise HTTPException(403, "Cannot correct another assignee's hours")
+            # либо измененное начало работы, либо предыдущее - изменяем только фактические часы
             if local_started_at is not None or entry.details.get("local_started_at"):
                 await repo.lock_work_tasks(user.tenant_id, user.id)
             assignment = await repo.get_by_task_and_user(
@@ -129,6 +132,7 @@ class ExecutorService:
                 for_update=True,
                 assignment_id=entry.details.get("assignment_id"),
             )
+            # TODO: зачем еще раз вызывать
             entry = await repo.get_hours_entry(
                 event_id, task_id, user.tenant_id, for_update=True
             )
@@ -166,6 +170,7 @@ class ExecutorService:
                     task_id=task_id,
                     tenant_id=user.tenant_id,
                     actor_id=user.id,
+                    # TODO: ввести kind="hours_corrected"
                     kind="hours_corrected",
                     details={
                         "entry_id": entry.id,
@@ -178,6 +183,7 @@ class ExecutorService:
                                 "local_started_at": corrected_start,
                             }
                             if corrected_start
+                            # TODO: когда такое может быть
                             else {}
                         ),
                         "approved_by": entry.details.get("approved_by"),
@@ -210,6 +216,7 @@ class ExecutorService:
             )
         )
 
+    # TODO: описать стратегию выбора ставки из README. Переименовать метод
     async def get_user_hourly_rate(self, task_id: int, user_id: int, tenant_id):
         existing = await self.executor_repo.get_by_task_and_user(
             task_id=task_id,
@@ -218,6 +225,7 @@ class ExecutorService:
         )
         return existing.hourly_rate if existing is not None else None
 
+    # TODO: описать стратегию изменения плановых часов из README. Переименовать метод
     async def change_hours_to_task(
         self, tenant_id, dto: OwnerChangeAssigneeHoursRequest
     ):
@@ -272,9 +280,11 @@ class ExecutorService:
         # Если была soft-deleted запись — реактивируем её, а не создаём дубль
         if existing is not None and existing.removed:
             if existing.role_in_task != dto.role_in_task:
+                # если существующий исполнитель удален когда-то с исполнения, то нельзя менять ему роль
                 raise HTTPException(
                     409, "Cannot change the role of a historical assignment"
                 )
+            # TODO: выделить в отдельный метод переназначение
             existing.removed = False
             existing.remove_reason = None
             existing.role_in_task = dto.role_in_task
@@ -299,7 +309,9 @@ class ExecutorService:
         await require_qualified_roles(
             self.executor_repo.db_session,
             tenant_id,
+            # новое назначение
             [(existing_user.id, dto.role_in_task)],
+            # существующие назначения у пользователя с id=Executor.user_id
             existing_roles,
         )
         executor = Executor(

@@ -53,6 +53,7 @@ class Executor(Base):
 
     # значение для роли текущего исполнителя этой задачи
     hourly_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # TODO: посмотреть как вычисляется. Можно ли улучшить производительность
     work_schedule: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     assigned_by: Mapped[int | None] = mapped_column(
@@ -67,6 +68,7 @@ class Executor(Base):
     )
     task: Mapped["Task"] = relationship(back_populates="executors")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # TODO(docs): проконсультироваться зачем и описать в комменты
     # Satisfies Ruff, suppresses the known Pylance override false positive
     __mapper_args__: ClassVar[dict[str, Any]] = {"version_id_col": version}  # type: ignore[override]
 
@@ -81,8 +83,11 @@ class Executor(Base):
         from app.overtime.schema import WorkSchedule
 
         return (
+            # расписание конкретного исполнителя
             self.work_schedule
+            # расписание пользователя, который является исполнителем
             or getattr(self.user, "work_schedule", None)
+            # по умолчанию
             or WorkSchedule().model_dump(mode="json")
         )
 

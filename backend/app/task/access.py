@@ -111,6 +111,7 @@ async def require_assignees_in_tenant(
         raise HTTPException(404, "Assignee not found")
 
 
+# TODO: выделить для отдельных сущностей свой аналогичный метод
 async def require_qualified_roles(
     session: AsyncSession,
     tenant_id: int,
@@ -124,15 +125,19 @@ async def require_qualified_roles(
     """
     roles: dict[int, set[str]] = {}
     for user_id, role in [*(existing or []), *assignments]:
+        # добавляем только уникальные роли к пользователю
         roles.setdefault(user_id, set()).add(role)
     for user_id, role in assignments:
+        # TODO: упростить условие. Убрать existing or [] или - объяснить в комментах, зачем нужен []
         if len(roles[user_id]) < 2 or (user_id, role) in (existing or []):
+            # роль есть у пользователя и добавленных на текущий момент ролей - нет
             continue
         user = await session.scalar(
             select(User).where(User.id == user_id, User.tenant_id == tenant_id)
         )
         if user is None:
             raise HTTPException(404, "Assignee not found")
+        # TODO: не тяни legacy. Переделай User, чтобы не использовать JSON user.qualifications
         if role not in {entry["role"] for entry in user.qualifications}:
             raise HTTPException(422, "Role is not in the specialist's qualifications")
 

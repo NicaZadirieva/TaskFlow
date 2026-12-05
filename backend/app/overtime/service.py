@@ -10,6 +10,7 @@ from app.overtime.schema import (
 )
 
 
+# TODO: отрефакторить. Изменить название переменных возврата
 def calculate_overtime(entries: list[dict]) -> dict[int, tuple[Decimal, Decimal]]:
     """Allocate overtime by local work date across tasks, returning hours and cost per assignment.
 

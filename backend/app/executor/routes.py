@@ -1,5 +1,7 @@
 import logging
 
+from fastapi import APIRouter, HTTPException, Query
+
 from app.executor.schema import (
     AddHoursToExecutorRequest,
     AddHoursToExecutorResponse,
@@ -27,7 +29,6 @@ from app.overtime.schema import AssignmentScheduleRequest
 from app.planned_hours.routes import router as planned_hours_router
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.user.service import UserServiceDeps
-from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter(prefix="/v1/executor", tags=["Executors"])
 router.include_router(planned_hours_router)
@@ -102,6 +103,7 @@ async def add_hours_to_executor(
     )
 
 
+# TODO: не используется фронтендом
 @router.put(
     "/admin/hours/change",
     response_model=OwnerChangeAssigneeHoursResponse,

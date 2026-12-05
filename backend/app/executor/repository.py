@@ -2,6 +2,11 @@ from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
+from fastapi import Depends, HTTPException
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.orm import selectinload, with_loader_criteria
+from sqlalchemy.orm.exc import StaleDataError
+
 from app.executor.models import Executor
 from app.executor.schema import AddHoursToExecutorRequest
 from app.github_label.models import GithubLabel
@@ -11,10 +16,6 @@ from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Task, TaskActivity
 from app.user.models import TenantRole, User
-from fastapi import Depends, HTTPException
-from sqlalchemy import func, or_, select, update
-from sqlalchemy.orm import selectinload, with_loader_criteria
-from sqlalchemy.orm.exc import StaleDataError
 
 
 class ExecutorRepository:
@@ -26,10 +27,12 @@ class ExecutorRepository:
         stmt = (
             select(Task)
             .where(Task.id == task_id, Task.tenant_id == tenant_id)
+            # TODO(docs): записать зачем нужен здесь with_for_update
             .with_for_update()
         )
         return await self.db_session.scalar(stmt)
 
+    # TODO(docs): почему делать так лучше
     async def save(self, assigned: Executor) -> Executor:
         self.db_session.add(assigned)
         try:
@@ -47,6 +50,7 @@ class ExecutorRepository:
         actor_id: int | None = None,
     ) -> Executor:
         if dto.local_started_at is not None and actor_id is not None:
+            # TODO: описать что значит это условие
             await self.lock_work_tasks(tenant_id, dto.user_id)
         hours = dto.today_hours_to_add.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         stmt = (
@@ -58,6 +62,7 @@ class ExecutorRepository:
                 Executor.tenant_id == tenant_id,
                 Executor.removed.is_(False),
                 Executor.is_active.is_(True),
+                # TODO: зачем использовать это условие
                 Executor.user.has(User.tenant_id == tenant_id),
             )
             .values(
@@ -65,6 +70,7 @@ class ExecutorRepository:
                 version=Executor.version + 1,
             )
             .returning(Executor)
+            # TODO(docs): что это значит
             .execution_options(populate_existing=True, synchronize_session=False)
         )
         result = await self.db_session.execute(stmt)
@@ -72,9 +78,12 @@ class ExecutorRepository:
         if assigned is None:
             await self.db_session.rollback()
             raise HTTPException(404, "Active assignment not found")
+
         if actor_id is not None:
+            # если есть исполнитель, изменивший часы
             local_details = {}
             if dto.local_started_at is not None:
+                # если исполнитель заполнил дату начала работы
                 specialist = await self.db_session.scalar(
                     select(User).where(
                         User.id == dto.user_id, User.tenant_id == tenant_id
@@ -88,11 +97,13 @@ class ExecutorRepository:
                     "work_schedule": schedule.model_dump(mode="json"),
                     "hourly_rate": assigned.hourly_rate,
                 }
+            # если исполнитель добавил часы и необязательно, что указал дату и время начала
             self.db_session.add(
                 TaskActivity(
                     task_id=dto.task_id,
                     tenant_id=tenant_id,
                     actor_id=actor_id,
+                    # TODO: добавить в доку kind="hours_added"
                     kind="hours_added",
                     details={
                         "assignment_id": assigned.id,
@@ -104,16 +115,19 @@ class ExecutorRepository:
                 )
             )
         if dto.comment and dto.comment.strip():
+            # добавляем необязательный коммент к часам
             self.db_session.add(
                 TaskActivity(
                     task_id=dto.task_id,
                     tenant_id=tenant_id,
                     actor_id=actor_id,
+                    # TODO: добавить в доку kind="comment"
                     kind="comment",
                     details={"text": dto.comment.strip()},
                 )
             )
         if dto.local_started_at is not None and actor_id is not None:
+            # TODO: описать что значит это условие
             await self.db_session.flush()
             await mark_overtime_estimates(self, dto.user_id, tenant_id, actor_id)
         await self.db_session.commit()
@@ -166,7 +180,9 @@ class ExecutorRepository:
                     User.role.in_([TenantRole.OWNER, TenantRole.TEAM]),
                     Task.tenant_id == tenant_id,
                     or_(
-                        Task.project_id.is_(None), Task.project.has(tenant_id=tenant_id)
+                        # TODO(test): то есть проекта может и не быть для задачи
+                        Task.project_id.is_(None),
+                        Task.project.has(tenant_id=tenant_id),
                     ),
                 )
                 .order_by(Executor.task_id)
@@ -185,12 +201,14 @@ class ExecutorRepository:
             .where(
                 TaskActivity.task_id == task_id,
                 TaskActivity.tenant_id == tenant_id,
+                # TODO: добавить в доку kind="estimation_failed"
                 TaskActivity.kind == "estimation_failed",
                 TaskActivity.details["source"].as_string() == "overtime",
             )
             .limit(1)
         )
         if not task.estimation_failed:
+            # фиксировать изменения по переработкам первого исполнителя задачи. Далее - только уведомления без изменения версии задачи
             task.estimation_failed = True
             task.version += 1
             task.updated_at = datetime.now(UTC)
@@ -221,6 +239,7 @@ class ExecutorRepository:
             TaskActivity.kind == "hours_added",
         )
         if for_update:
+            # TODO(docs): здесь запрет мутации?
             stmt = stmt.with_for_update().execution_options(populate_existing=True)
         return await self.db_session.scalar(stmt)
 
@@ -236,6 +255,7 @@ class ExecutorRepository:
     ) -> Executor | None:
         stmt = (
             select(Executor)
+            # TODO(docs): зачем join?
             .join(Executor.user)
             .where(
                 Executor.task_id == task_id,
@@ -249,8 +269,10 @@ class ExecutorRepository:
         if role_in_task is not None:
             stmt = stmt.where(Executor.role_in_task == role_in_task)
         if for_update:
+            # TODO(docs): зачем of?
             stmt = stmt.with_for_update(of=Executor)
         result = await self.db_session.execute(stmt)
+        # TODO: рефакторинг. Упростить логику
         assignments = list(result.scalars())
         if len(assignments) > 1:
             raise HTTPException(422, "Assignment ID is required for multiple roles")
@@ -290,6 +312,7 @@ class ExecutorRepository:
             .distinct()
             .order_by(User.name)
         )
+        # TODO: отрефакторить. Вынести в метод
         if only_active:
             stmt = stmt.where(
                 Executor.removed.is_(False),
@@ -316,12 +339,14 @@ class ExecutorRepository:
             .options(
                 selectinload(Executor.user),
                 selectinload(Executor.task).selectinload(Task.tags),
+                # TODO: описать зачем with_loader_criteria
                 with_loader_criteria(
                     GithubLabel, GithubLabel.tenant_id == user.tenant_id
                 ),
             )
             .order_by(Executor.task_id, Executor.id)
         )
+        # TODO: отрефакторить. Вынести в метод
         if only_active:
             stmt = stmt.where(
                 Executor.removed.is_(False),
