@@ -118,7 +118,7 @@ async def change_hours_to_executor(
 ):
     access.require_owner()
     await access.require_task(dto.task_id)
-    executor = await service.change_hours_to_task(current_user.tenant_id, dto)
+    executor = await service.update_planned_hours(current_user.tenant_id, dto)
     if executor is None:
         raise HTTPException(404, "Executor not exists")
     totals = await get_assignment_hours_response(

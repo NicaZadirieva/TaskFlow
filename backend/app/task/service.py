@@ -9,6 +9,7 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from app.executor.models import Executor
+from app.executor.repository import QualificationRepoDeps
 from app.github_label.models import GithubLabel
 from app.github_label.repository import GithubLabelRepoDeps
 from app.project.models import ProjectRate
@@ -429,10 +430,12 @@ class TaskService:
     def __init__(
         self,
         task_repo: TaskRepoDeps,
+        qualification_repo: QualificationRepoDeps,
         github_label_repo: GithubLabelRepoDeps,
         project_repo: ProjectRepositoryDeps,
     ):
         self.task_repo = task_repo
+        self.qualification_repo = qualification_repo
         self.github_label_repo = github_label_repo
         self.project_repo = project_repo
 
@@ -606,17 +609,21 @@ class TaskService:
     async def _create_executors(
         self, task: Task, assigned_by: int, assignments: list[CreateTaskExecutor]
     ) -> list[Executor]:
-        await require_qualified_roles(
-            self.task_repo.db_session,
-            task.tenant_id,
-            [
-                (assignment.user_id, assignment.role_in_task)
-                for assignment in assignments
-            ],
-            [
-                (assignment.user_id, assignment.role_in_task)
-                for assignment in task.executors
-            ],
+        assignment_pairs = [
+            (assignment.user_id, assignment.role_in_task)
+            for assignment in assignments
+        ]
+        existing_pairs = [
+            (assignment.user_id, assignment.role_in_task)
+            for assignment in task.executors
+        ]
+        qualified = await self.qualification_repo.get_qualified_roles(
+            task.tenant_id, {user_id for user_id, _ in assignment_pairs}
+        )
+        require_qualified_roles(
+            assignment_pairs,
+            qualified,
+            existing_pairs,
         )
         executors = []
         for assignment in assignments:
@@ -999,10 +1006,11 @@ class TaskService:
 
 def get_task_service(
     task_repo: TaskRepoDeps,
+    qualification_repo: QualificationRepoDeps,
     github_label_repo: GithubLabelRepoDeps,
     project_repo: ProjectRepositoryDeps,
 ) -> TaskService:
-    return TaskService(task_repo, github_label_repo, project_repo)
+    return TaskService(task_repo, qualification_repo, github_label_repo, project_repo)
 
 
 TaskServiceDeps = Annotated[TaskService, Depends(get_task_service)]

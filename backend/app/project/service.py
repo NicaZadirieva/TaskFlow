@@ -4,6 +4,7 @@ from decimal import Decimal
 from io import StringIO
 from typing import Annotated
 
+from app.executor.repository import QualificationRepoDeps
 from app.project.models import Project, ProjectClient
 from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import (
@@ -95,10 +96,14 @@ class ProjectService:
         )
 
     def __init__(
-        self, repository: ProjectRepositoryDeps, task_repository: TaskRepoDeps
+        self,
+        repository: ProjectRepositoryDeps,
+        task_repository: TaskRepoDeps,
+        qualification_repo: QualificationRepoDeps,
     ):
         self.repository = repository
         self.task_repository = task_repository
+        self.qualification_repo = qualification_repo
 
     async def _get_owned_project(self, user: User, project_id: int) -> Project:
         if user.role != TenantRole.OWNER:
@@ -134,17 +139,25 @@ class ProjectService:
 
     async def replace_project_rates(self, user: User, project_id: int, rates):
         existing = await self.get_project_rates(user, project_id)
+        # TODO: дубликат строки
         keys = {(rate.user_id, rate.role) for rate in rates}
         if len(keys) != len(rates):
             raise HTTPException(422, "Duplicate user and role")
         await require_assignees_in_tenant(
-            self.repository.db_session, {rate.user_id for rate in rates}, user.tenant_id
-        )
-        await require_qualified_roles(
             self.repository.db_session,
+            # TODO: дубликат строки
+            {rate.user_id for rate in rates},
             user.tenant_id,
-            [(rate.user_id, rate.role) for rate in rates],
-            [(rate.user_id, rate.role) for rate in existing],
+        )
+        assignments = [(rate.user_id, rate.role) for rate in rates]
+        existing_pairs = [(rate.user_id, rate.role) for rate in existing]
+        qualified = await self.qualification_repo.get_qualified_roles(
+            user.tenant_id, {user_id for user_id, _ in assignments}
+        )
+        require_qualified_roles(
+            assignments,
+            qualified,
+            existing_pairs,
         )
         previous = {(rate.user_id, rate.role): rate.hourly_rate for rate in existing}
         updated = {(rate.user_id, rate.role): rate.hourly_rate for rate in rates}
@@ -334,9 +347,11 @@ class ProjectService:
 
 
 def get_project_service(
-    repository: ProjectRepositoryDeps, task_repository: TaskRepoDeps
+    repository: ProjectRepositoryDeps,
+    task_repository: TaskRepoDeps,
+    qualification_repo: QualificationRepoDeps,
 ) -> ProjectService:
-    return ProjectService(repository, task_repository)
+    return ProjectService(repository, task_repository, qualification_repo)
 
 
 ProjectServiceDeps = Annotated[ProjectService, Depends(get_project_service)]

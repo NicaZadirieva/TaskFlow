@@ -15,6 +15,11 @@ from pydantic import (
 
 from app.overtime.schema import WorkSchedule
 
+
+class TaskActivityKind(str, Enum):
+    HOURS_ADDED = "hours_added"
+    HOURS_CORRECTED = "hours_corrected"
+
 if TYPE_CHECKING:
     from app.executor.models import Executor
     from app.user.models import User
@@ -193,11 +198,11 @@ class OwnerChangeAssigneeHoursRequest(BaseModel):
     id: int
 
     # Новое значение фактических часов (полная замена).
-    hours: Decimal
+    hours: Decimal = Field(ge=0, max_digits=6, decimal_places=2)
 
     # Новое значение плановых часов (полная замена).
     # None — не менять.
-    planned: Decimal | None = None
+    planned: Decimal | None = Field(default=None, ge=0, max_digits=6, decimal_places=2)
 
     task_id: int
     user_id: int

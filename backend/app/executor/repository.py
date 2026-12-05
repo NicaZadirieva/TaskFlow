@@ -8,19 +8,56 @@ from sqlalchemy.orm import selectinload, with_loader_criteria
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.executor.models import Executor
-from app.executor.schema import AddHoursToExecutorRequest
+from app.executor.schema import AddHoursToExecutorRequest, TaskActivityKind
 from app.github_label.models import GithubLabel
 from app.overtime.schema import WorkSchedule
 from app.overtime.service import mark_overtime_estimates
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Task, TaskActivity
-from app.user.models import TenantRole, User
+from app.user.models import TenantRole, User, UserQualification
 
+
+class QualificationRepository:
+    """Load normalized role qualifications for users within a tenant."""
+
+    def __init__(self, db_session: DbSessionDeps):
+        self.db_session = db_session
+
+    async def get_qualified_roles(
+        self, tenant_id: int, user_ids: set[int]
+    ) -> dict[int, set[str]]:
+        """Return found users and their roles, including empty sets for unqualified users."""
+        if not user_ids:
+            return {}
+        rows = await self.db_session.execute(
+            select(User.id, UserQualification.role)
+            .outerjoin(UserQualification, UserQualification.user_id == User.id)
+            .where(User.tenant_id == tenant_id, User.id.in_(user_ids))
+        )
+        qualified: dict[int, set[str]] = {}
+        for user_id, role in rows:
+            qualified.setdefault(user_id, set())
+            if role is not None:
+                qualified[user_id].add(role)
+        return qualified
 
 class ExecutorRepository:
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
+
+    async def get_user_roles_on_task(
+        self, task_id: int, tenant_id: int, user_id: int
+    ) -> list[tuple[int, str]]:
+        """Return active and historical role pairs for one tenant-scoped user and task."""
+        rows = await self.db_session.execute(
+            select(Executor.user_id, Executor.role_in_task).where(
+                Executor.task_id == task_id,
+                Executor.tenant_id == tenant_id,
+                Executor.user_id == user_id,
+            )
+        )
+        return [(user_id, role) for user_id, role in rows]
 
     async def get_task_for_update(self, task_id: int, tenant_id: int) -> Task | None:
         """Lock and return a task in the specified tenant, or None when absent."""
@@ -104,7 +141,7 @@ class ExecutorRepository:
                     tenant_id=tenant_id,
                     actor_id=actor_id,
                     # TODO: добавить в доку kind="hours_added"
-                    kind="hours_added",
+                    kind=TaskActivityKind.HOURS_ADDED.value,
                     details={
                         "assignment_id": assigned.id,
                         "user_id": dto.user_id,
@@ -361,3 +398,12 @@ def get_executor_repository(db_session: DbSessionDeps) -> ExecutorRepository:
 
 
 ExecutorRepoDeps = Annotated[ExecutorRepository, Depends(get_executor_repository)]
+
+
+def get_qualification_repository(db_session: DbSessionDeps) -> QualificationRepository:
+    return QualificationRepository(db_session)
+
+
+QualificationRepoDeps = Annotated[
+    QualificationRepository, Depends(get_qualification_repository)
+]

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from app.executor.service import ExecutorService
+from app.executor.repository import QualificationRepository
 from app.user.models import TenantRole
 from fastapi import HTTPException
 
@@ -31,7 +32,13 @@ def setup_entry(allowed=True, role=TenantRole.TEAM, user_id=7):
     repo.db_session.commit = AsyncMock()
     repo.db_session.rollback = AsyncMock()
     user = SimpleNamespace(id=user_id, tenant_id=3, role=role)
-    return ExecutorService(repo, Mock(), Mock()), repo, entry, assignment, user
+    return (
+        ExecutorService(repo, QualificationRepository(repo.db_session), Mock(), Mock()),
+        repo,
+        entry,
+        assignment,
+        user,
+    )
 
 
 def test_correction_updates_total_consumes_permission_and_records_audit():
@@ -49,12 +56,30 @@ def test_correction_updates_total_consumes_permission_and_records_audit():
         "to": "1.50",
         "approved_by": 9,
     }
-    repo.get_by_task_and_user.assert_awaited_once_with(1, 7, 3, for_update=True)
+    repo.get_by_task_and_user.assert_awaited_once_with(
+        1, 7, 3, for_update=True, assignment_id=4
+    )
     repo.get_hours_entry.assert_awaited_with(8, 1, 3, for_update=True)
     repo.save.assert_awaited_once_with(assignment)
     with pytest.raises(HTTPException) as error:
         asyncio.run(svc.correct_hours_entry(1, 8, Decimal(1), user))
     assert error.value.status_code == 403
+
+
+def test_correction_uses_locked_entry_and_normalizes_assignment_id():
+    svc, repo, entry, assignment, user = setup_entry()
+    entry.details["assignment_id"] = str(assignment.id)
+    asyncio.run(svc.correct_hours_entry(1, 8, Decimal("2.00"), user))
+    repo.get_hours_entry.assert_awaited_once_with(8, 1, 3, for_update=True)
+    assert assignment.hours == Decimal("5.00")
+
+
+def test_correction_defaults_missing_entry_hours_to_zero():
+    svc, repo, entry, assignment, user = setup_entry()
+    entry.details.pop("hours")
+    asyncio.run(svc.correct_hours_entry(1, 8, Decimal("2.00"), user))
+    assert assignment.hours == Decimal("7.00")
+    assert repo.db_session.add.call_args.args[0].details["from"] == "0"
 
 
 @pytest.mark.parametrize(

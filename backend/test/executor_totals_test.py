@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.ext.compiler import compiles
 
 from app.executor.models import Executor
-from app.executor.repository import ExecutorRepository
+from app.executor.repository import ExecutorRepository, QualificationRepository
 from app.executor.routes import add_hours_to_executor, change_hours_to_executor
 from app.executor.schema import (
     AddHoursToExecutorRequest,
@@ -39,7 +39,6 @@ def test_hours_response_totals(tmp_path, operation):
                 session.add_all(
                     [
                         User(
-                            id=i,
                             tenant_id=1,
                             role=TenantRole.TEAM,
                             login=f"u{i}",
@@ -73,7 +72,9 @@ def test_hours_response_totals(tmp_path, operation):
                         )
                     )
                 await session.commit()
-                service = ExecutorService(ExecutorRepository(session), None, None)
+                service = ExecutorService(
+                    ExecutorRepository(session), QualificationRepository(session), None, None
+                )
                 user = SimpleNamespace(id=1, tenant_id=1, role=TenantRole.OWNER)
                 access = Mock(require_task=AsyncMock())
                 if operation == "add":
