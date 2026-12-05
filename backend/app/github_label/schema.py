@@ -3,6 +3,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class CreateGithubLabelRequest(BaseModel):
     name: str
+    tenant_id: int
+    description: str | None = None  # TODO: добавить во фронтенд
 
 
 class CreateGithubLabelResponse(BaseModel):
