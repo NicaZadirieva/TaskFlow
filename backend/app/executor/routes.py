@@ -103,7 +103,6 @@ async def add_hours_to_executor(
     )
 
 
-# TODO: не используется фронтендом
 @router.put(
     "/admin/hours/change",
     response_model=OwnerChangeAssigneeHoursResponse,

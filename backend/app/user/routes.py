@@ -46,12 +46,7 @@ async def create_user(
     """,
 )
 async def login(data: UserLoginRequest, service: UserServiceDeps):
-    jwt = await service.authenticate(data)
-    if jwt is None:
-        raise HTTPException(401, "Wrong email or password")
-    if isinstance(jwt, TenantSelectionResponse):
-        return jwt
-    return JWTResponse(jwt=jwt)
+    return await service.authenticate(data)
 
 
 @router.get(

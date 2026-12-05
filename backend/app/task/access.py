@@ -112,7 +112,6 @@ async def require_assignees_in_tenant(
         raise HTTPException(404, "Assignee not found")
 
 
-# TODO: выделить для отдельных сущностей свой аналогичный метод
 def require_qualified_roles(
     assignments: list[tuple[int, str]],
     qualified: dict[int, set[str]],
@@ -165,22 +164,25 @@ class TaskAccess:
                 self.session, project_id, self.user.tenant_id
             )
         if self.user.role == TenantRole.TEAM:
-            assigned = (
-                select(Task.id)
-                .where(
-                    Task.project_id == project_id,
-                    task_scope(self.user),
-                    active_assignment(self.user.id),
-                )
-                .limit(1)
-            )
-            if project_id is None or await self.session.scalar(assigned) is None:
-                raise HTTPException(403, "Project assignment required")
+            await self._ensure_team_project_assignment(project_id)
 
         if assignee_ids:
             await require_assignees_in_tenant(
                 self.session, assignee_ids, self.user.tenant_id
             )
+
+    async def _ensure_team_project_assignment(self, project_id: int | None) -> None:
+        assigned = (
+            select(Task.id)
+            .where(
+                Task.project_id == project_id,
+                task_scope(self.user),
+                active_assignment(self.user.id),
+            )
+            .limit(1)
+        )
+        if project_id is None or await self.session.scalar(assigned) is None:
+            raise HTTPException(403, "Project assignment required")
 
 
 TaskAccessDeps = Annotated[TaskAccess, Depends(TaskAccess)]

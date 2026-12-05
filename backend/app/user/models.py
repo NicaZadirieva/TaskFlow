@@ -41,7 +41,6 @@ class User(Base):
         Enum(TenantRole), default=TenantRole.CLIENT
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    # TODO: добавить login в авторизацию и добавление исполнителя (вместо name)
     login: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)

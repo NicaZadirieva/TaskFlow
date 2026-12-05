@@ -19,6 +19,7 @@ from app.overtime.schema import WorkSchedule
 class TaskActivityKind(str, Enum):
     HOURS_ADDED = "hours_added"
     HOURS_CORRECTED = "hours_corrected"
+    ESTIMATION_FAILED = "estimation_failed"
 
 if TYPE_CHECKING:
     from app.executor.models import Executor

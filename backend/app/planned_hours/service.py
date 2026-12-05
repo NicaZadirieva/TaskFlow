@@ -13,6 +13,44 @@ from app.task.models import TaskActivity
 from app.user.models import TenantRole, User
 
 
+def _proposed_hours(review):
+    if review is None:
+        return None
+    return Decimal(review.details["hours"])
+
+
+def _proposal_delta(proposed, planned: Decimal, status: str) -> Decimal:
+    if proposed is None or status == "accepted":
+        return Decimal(0)
+    return proposed - planned
+
+
+def _projected_hours(hours, delta):
+    if hours is None:
+        return None
+    return hours + delta
+
+
+def _projected_budget(budget, delta, hourly_rate):
+    if budget is None:
+        return None
+    return budget + delta * (hourly_rate or 0)
+
+
+def _is_stale_proposal(assignment, dto, review) -> bool:
+    if assignment.version != dto.version:
+        return True
+    return review is not None and review.details["status"] == "pending"
+
+
+def _is_decidable_review(review, review_id: int) -> bool:
+    if review is None:
+        return False
+    if review.id != review_id:
+        return False
+    return review.details["status"] in ("pending", "meeting")
+
+
 def current_review(events, assignment):
     """Ignore reviews superseded by a changed assignment estimate or role."""
     matching = [
@@ -63,13 +101,9 @@ class PlannedHoursService:
             details = review.details if review else {}
             status = details.get("status", "assigned")
             planned = assignment.planned or Decimal(0)
-            proposed = Decimal(details["hours"]) if review else None
+            proposed = _proposed_hours(review)
             hours, budget = totals.get(task.project_id, (None, None))
-            delta = (
-                proposed - planned
-                if proposed is not None and status != "accepted"
-                else Decimal(0)
-            )
+            delta = _proposal_delta(proposed, planned, status)
             result.append(
                 HoursNotification(
                     assignment_id=assignment.id,
@@ -90,11 +124,10 @@ class PlannedHoursService:
                     project_name=project_name,
                     project_hours=hours,
                     project_budget=budget,
-                    proposed_project_hours=hours + delta if hours is not None else None,
-                    proposed_project_budget=budget
-                    + delta * (assignment.hourly_rate or 0)
-                    if budget is not None
-                    else None,
+                    proposed_project_hours=_projected_hours(hours, delta),
+                    proposed_project_budget=_projected_budget(
+                        budget, delta, assignment.hourly_rate
+                    ),
                 )
             )
         return result
@@ -113,9 +146,7 @@ class PlannedHoursService:
         review = current_review(
             await self.repo.reviews([dto.task_id], user.tenant_id), assignment
         )
-        if assignment.version != dto.version or (
-            review and review.details["status"] == "pending"
-        ):
+        if _is_stale_proposal(assignment, dto, review):
             raise HTTPException(409, "Estimate has changed or is awaiting a decision")
         self.repo.session.add(
             TaskActivity(
@@ -148,11 +179,7 @@ class PlannedHoursService:
         review = current_review(
             await self.repo.reviews([dto.task_id], user.tenant_id), assignment
         )
-        if (
-            review is None
-            or review.id != dto.review_id
-            or review.details["status"] not in ("pending", "meeting")
-        ):
+        if not _is_decidable_review(review, dto.review_id):
             raise HTTPException(409, "Review has changed; refresh notifications")
         if dto.decision == "meeting" and review.details["status"] == "meeting":
             raise HTTPException(409, "Meeting already requested")

@@ -5,10 +5,11 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
-from app.executor.service import ExecutorService
-from app.executor.repository import QualificationRepository
-from app.user.models import TenantRole
 from fastapi import HTTPException
+
+from app.executor.repository import QualificationRepository
+from app.executor.service import ExecutorService
+from app.user.models import TenantRole
 
 
 def setup_entry(allowed=True, role=TenantRole.TEAM, user_id=7):
@@ -135,8 +136,9 @@ def test_invalid_assignment_or_total_does_not_save(removed, active, total):
 
 
 def test_hours_entry_query_locks_and_scopes_by_tenant_task_and_kind():
-    from app.executor.repository import ExecutorRepository
     from sqlalchemy.dialects import postgresql
+
+    from app.executor.repository import ExecutorRepository
 
     session = Mock(scalar=AsyncMock(return_value=None))
     asyncio.run(ExecutorRepository(session).get_hours_entry(8, 1, 3, for_update=True))
@@ -187,8 +189,9 @@ def test_correction_with_new_start_rejects_more_than_one_day():
 
 @pytest.mark.parametrize("start", ["invalid", "2026-11-17T10:30:00Z"])
 def test_correction_rejects_invalid_or_timezone_aware_start(start):
-    from app.executor.schema import CorrectHoursEntryRequest
     from pydantic import ValidationError
+
+    from app.executor.schema import CorrectHoursEntryRequest
 
     with pytest.raises(ValidationError):
         CorrectHoursEntryRequest(task_id=1, hours="2", local_started_at=start)

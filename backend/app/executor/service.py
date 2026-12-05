@@ -2,6 +2,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, TypeGuard
 
+from fastapi import Depends, HTTPException
+
 from app.executor.models import Executor
 from app.executor.repository import ExecutorRepoDeps, QualificationRepoDeps
 from app.executor.schema import (
@@ -20,9 +22,8 @@ from app.task.access import require_qualified_roles
 from app.task.models import TaskActivity
 from app.user.models import TenantRole, User
 from app.user.repository import UserRepoDeps
-from fastapi import Depends, HTTPException
 
-MAX_HOURS_PER_ENTRY = Decimal("24")
+MAX_HOURS_PER_ENTRY = Decimal(24)
 MAX_ASSIGNMENT_HOURS = Decimal("9999.99")
 
 
@@ -38,6 +39,14 @@ def _is_current_assignment(
     if executor is None:
         return False
     return executor.id == assignment_id and not executor.removed
+
+
+def _is_current_active_assignment(executor: Executor | None) -> TypeGuard[Executor]:
+    if executor is None:
+        return False
+    if executor.removed:
+        return False
+    return executor.is_active
 
 
 def _is_stale_assignment_version(
@@ -58,6 +67,24 @@ def _hours_entry_assignment_id(details: dict) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _needs_overtime_recalculation(
+    local_started_at: datetime | None, details: dict
+) -> bool:
+    return local_started_at is not None or bool(details.get("local_started_at"))
+
+
+def _is_valid_hours_assignment(
+    assignment: Executor | None, entry: TaskActivity | None
+) -> TypeGuard[Executor]:
+    if assignment is None:
+        return False
+    if entry is None:
+        return False
+    if assignment.removed or not assignment.is_active:
+        return False
+    return _hours_entry_assignment_id(entry.details) == assignment.id
 
 
 def _is_assignee_in_tenant(user: User | None, tenant_id: int) -> TypeGuard[User]:
@@ -85,7 +112,7 @@ class ExecutorService:
             for_update=True,
             assignment_id=dto.assignment_id,
         )
-        if assignment is None or assignment.removed or not assignment.is_active:
+        if not _is_current_active_assignment(assignment):
             raise HTTPException(404, "Active assignment not found")
         assignment.work_schedule = (
             dto.work_schedule.model_dump(mode="json") if dto.work_schedule else None
@@ -137,13 +164,10 @@ class ExecutorService:
                 raise HTTPException(404, "Hours entry not found")
             if entry.details.get("user_id") != user.id:
                 raise HTTPException(403, "Cannot correct another assignee's hours")
-            if local_started_at is not None or entry.details.get("local_started_at"):
-                await repo.lock_work_tasks(user.tenant_id, user.id)
-                entry = await repo.get_hours_entry(
-                    event_id, task_id, user.tenant_id, for_update=True
+            if _needs_overtime_recalculation(local_started_at, entry.details):
+                entry = await self._lock_and_reload_hours_entry(
+                    repo, event_id, task_id, user
                 )
-                if entry is None:
-                    raise HTTPException(404, "Hours entry not found")
             assignment = await repo.get_by_task_and_user(
                 task_id,
                 user.id,
@@ -151,13 +175,7 @@ class ExecutorService:
                 for_update=True,
                 assignment_id=entry.details.get("assignment_id"),
             )
-            if (
-                assignment is None
-                or assignment.removed
-                or not assignment.is_active
-                or entry is None
-                or _hours_entry_assignment_id(entry.details) != assignment.id
-            ):
+            if not _is_valid_hours_assignment(assignment, entry):
                 raise HTTPException(404, "Active assignment not found")
             if not entry.details.get("edit_allowed"):
                 raise HTTPException(403, "Owner approval required")
@@ -204,12 +222,33 @@ class ExecutorService:
                 )
             )
             if entry.details.get("local_started_at"):
-                await session.flush()
-                await mark_overtime_estimates(repo, user.id, user.tenant_id, user.id)
+                await self._recalculate_overtime(repo, user)
             await repo.save(assignment)
         except Exception:
             await session.rollback()
             raise
+
+    async def _reload_hours_entry_after_lock(
+        self, repo, event_id: int, task_id: int, tenant_id: int
+    ) -> TaskActivity:
+        entry = await repo.get_hours_entry(
+            event_id, task_id, tenant_id, for_update=True
+        )
+        if entry is None:
+            raise HTTPException(404, "Hours entry not found")
+        return entry
+
+    async def _lock_and_reload_hours_entry(
+        self, repo, event_id: int, task_id: int, user: User
+    ) -> TaskActivity:
+        await repo.lock_work_tasks(user.tenant_id, user.id)
+        return await self._reload_hours_entry_after_lock(
+            repo, event_id, task_id, user.tenant_id
+        )
+
+    async def _recalculate_overtime(self, repo, user: User) -> None:
+        await repo.db_session.flush()
+        await mark_overtime_estimates(repo, user.id, user.tenant_id, user.id)
 
     def record_assignment(
         self, executor: Executor, actor_id: int, kind: str, reason: str | None = None
@@ -398,10 +437,22 @@ class ExecutorService:
         if not _is_assignee_in_tenant(user, tenant_id):
             raise HTTPException(404, "Assignee not found")
 
+        await self._ensure_assignment_role_is_qualified(
+            tenant_id, user, executor.role_in_task
+        )
+
         executor.removed = False
         executor.reassigned_reason = dto.reassigned_reason
         self.record_assignment(executor, actor_id, "reassigned", dto.reassigned_reason)
         return await self.executor_repo.save(executor)
+
+    async def _ensure_assignment_role_is_qualified(
+        self, tenant_id: int, user: User, role: str
+    ) -> None:
+        qualified = await self.qualification_repo.get_qualified_roles(
+            tenant_id, {user.id}
+        )
+        require_qualified_roles([(user.id, role)], qualified)
 
     async def get_executors(self, user: User, only_active=True):
         return await self.executor_repo.get_all_executors(user, only_active)

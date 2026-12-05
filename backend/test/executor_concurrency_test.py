@@ -6,8 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.executor.models import Executor
-from app.executor.repository import ExecutorRepository
-from app.executor.repository import QualificationRepository
+from app.executor.repository import ExecutorRepository, QualificationRepository
 from app.executor.schema import (
     AddHoursToExecutorRequest,
     OwnerChangeAssigneeHoursRequest,

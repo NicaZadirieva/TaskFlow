@@ -16,8 +16,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.executor.models import Executor
-from app.executor.repository import ExecutorRepository
-from app.executor.repository import QualificationRepository
+from app.executor.repository import ExecutorRepository, QualificationRepository
 from app.executor.routes import router as executor_router
 from app.executor.schema import CreateExecutorRequest
 from app.executor.service import ExecutorService

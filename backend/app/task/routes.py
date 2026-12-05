@@ -1,5 +1,8 @@
 from typing import Annotated, Literal
 
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import Response
+
 from app.github_label.schema import GithubLabelOut
 from app.overtime.schema import ProjectOvertimeWarning
 from app.shared.settings import settings
@@ -24,8 +27,6 @@ from app.task.schema import (
     UserShortOut,
 )
 from app.task.service import TaskServiceDeps
-from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import Response
 
 router = APIRouter(prefix="/v1/task", tags=["Tasks"])
 
@@ -144,7 +145,6 @@ async def update_task_project(
     await service.update_project(task_id, user, dto.project_id)
 
 
-# TODO: добавить updated_at в редактирование задачи
 @router.post(
     "/create",
     response_model=CreateTaskResponse,

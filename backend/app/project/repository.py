@@ -18,25 +18,33 @@ class ProjectRepository:
     async def get_hourly_rate(
         self, tenant_id: int, project_id: int | None, user_id: int, role: str
     ) -> int | None:
-        if project_id is not None:
-            stmt = (
-                select(ProjectRate.hourly_rate)
-                .join(Project, Project.id == ProjectRate.project_id)
-                .where(
-                    ProjectRate.project_id == project_id,
-                    ProjectRate.user_id == user_id,
-                    ProjectRate.role == role,
-                    Project.tenant_id == tenant_id,
-                )
-            )
-            rate = await self.db_session.scalar(stmt)
-            if rate is not None:
-                return rate
+        rate = await self._get_project_hourly_rate(
+            tenant_id, project_id, user_id, role
+        )
+        if rate is not None:
+            return rate
         return await self.db_session.scalar(
             select(User.hourly_rate).where(
                 User.id == user_id, User.tenant_id == tenant_id
             )
         )
+
+    async def _get_project_hourly_rate(
+        self, tenant_id: int, project_id: int | None, user_id: int, role: str
+    ) -> int | None:
+        if project_id is None:
+            return None
+        stmt = (
+            select(ProjectRate.hourly_rate)
+            .join(Project, Project.id == ProjectRate.project_id)
+            .where(
+                ProjectRate.project_id == project_id,
+                ProjectRate.user_id == user_id,
+                ProjectRate.role == role,
+                Project.tenant_id == tenant_id,
+            )
+        )
+        return await self.db_session.scalar(stmt)
 
     async def list_project_rates(self, project_id: int) -> list[ProjectRate]:
         return list(
@@ -59,27 +67,34 @@ class ProjectRepository:
         )
         await self.db_session.flush()
         if changed_keys:
-            assignments = await self.db_session.scalars(
-                select(Executor)
-                .join(Task, Task.id == Executor.task_id)
-                .where(
-                    Task.project_id == project_id,
-                    Task.tenant_id == tenant_id,
-                    Executor.tenant_id == tenant_id,
-                    Executor.user_id.in_({user_id for user_id, _ in changed_keys}),
-                    Executor.is_active.is_(True),
-                    Executor.removed.is_(False),
-                )
+            await self._refresh_changed_assignment_rates(
+                project_id, tenant_id, changed_keys
             )
-            for assignment in assignments:
-                if (assignment.user_id, assignment.role_in_task) in changed_keys:
-                    assignment.hourly_rate = await self.get_hourly_rate(
-                        tenant_id,
-                        project_id,
-                        assignment.user_id,
-                        assignment.role_in_task,
-                    )
         await self.db_session.commit()
+
+    async def _refresh_changed_assignment_rates(
+        self, project_id: int, tenant_id: int, changed_keys: set[tuple[int, str]]
+    ) -> None:
+        assignments = await self.db_session.scalars(
+            select(Executor)
+            .join(Task, Task.id == Executor.task_id)
+            .where(
+                Task.project_id == project_id,
+                Task.tenant_id == tenant_id,
+                Executor.tenant_id == tenant_id,
+                Executor.user_id.in_({user_id for user_id, _ in changed_keys}),
+                Executor.is_active.is_(True),
+                Executor.removed.is_(False),
+            )
+        )
+        for assignment in assignments:
+            if (assignment.user_id, assignment.role_in_task) in changed_keys:
+                assignment.hourly_rate = await self.get_hourly_rate(
+                    tenant_id,
+                    project_id,
+                    assignment.user_id,
+                    assignment.role_in_task,
+                )
 
     async def get_started_task_assignee_ids(
         self, project_id: int, tenant_id: int

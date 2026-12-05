@@ -233,20 +233,30 @@ class KnowledgeService:
         entry = await self.repository.entry(project_id, question.knowledge_id)
         values = dto.model_dump()
         if user.role == TenantRole.CLIENT:
-            values.update(is_client=True, client_name=user.name, client_job_title=None)
-            projects = await self.projects.list_accessible_projects(user, project_id)
-            for client in projects[0].clients:
-                if client.user_id == user.id:
-                    values["client_job_title"] = client.job_title
+            values.update(await self._client_answer_attribution(user, project_id))
         answer = KnowledgeAnswer(question_id=question_id, created_by=user.id, **values)
         return await self._save_change(answer, entry, user, question=question)
+
+    async def _client_answer_attribution(self, user, project_id: int) -> dict:
+        projects = await self.projects.list_accessible_projects(user, project_id)
+        job_title = self._client_job_title(projects[0].clients, user.id)
+        return {
+            "is_client": True,
+            "client_name": user.name,
+            "client_job_title": job_title,
+        }
+
+    @staticmethod
+    def _client_job_title(clients, user_id: int) -> str | None:
+        for client in clients:
+            if client.user_id == user_id:
+                return client.job_title
+        return None
 
     async def resolve(self, user, project_id: int, question_id: int, dto: ResolutionIn):
         """Close a question as its author or owner; accepted answers must belong to it."""
         question = await self._question(user, project_id, question_id)
-        if user.role != TenantRole.OWNER and (
-            user.role != TenantRole.TEAM or question.created_by != user.id
-        ):
+        if not _is_question_author_or_owner(user, question):
             raise HTTPException(403, "Question author or owner access required")
         if dto.accepted_answer_id is not None and dto.accepted_answer_id not in {
             answer.id for answer in question.answers
@@ -271,3 +281,9 @@ class KnowledgeService:
 
 
 KnowledgeServiceDeps = Annotated[KnowledgeService, Depends(KnowledgeService)]
+
+
+def _is_question_author_or_owner(user, question: KnowledgeQuestion) -> bool:
+    if user.role == TenantRole.OWNER:
+        return True
+    return user.role == TenantRole.TEAM and question.created_by == user.id

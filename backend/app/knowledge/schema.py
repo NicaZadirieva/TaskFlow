@@ -8,6 +8,16 @@ from app.user.models import TenantRole
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+def _has_client_details(client_name: str | None, client_job_title: str | None) -> bool:
+    return bool(client_name or client_job_title)
+
+
+def _requires_client_attribution(
+    is_client: bool, client_name: str | None, client_job_title: str | None
+) -> bool:
+    return not is_client and _has_client_details(client_name, client_job_title)
+
+
 class KnowledgeIn(BaseModel):
     title: Text = Field(max_length=200)
     description: Text = Field(max_length=10000)
@@ -29,7 +39,9 @@ class AnswerIn(BaseModel):
         """Require attribution for externally supplied client answers."""
         if self.is_client and not self.client_name:
             raise ValueError("Client full name is required")
-        if not self.is_client and (self.client_name or self.client_job_title):
+        if _requires_client_attribution(
+            self.is_client, self.client_name, self.client_job_title
+        ):
             raise ValueError("Client details require a client answer")
         return self
 

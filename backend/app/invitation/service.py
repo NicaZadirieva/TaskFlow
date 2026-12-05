@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import Depends, HTTPException
@@ -18,6 +19,7 @@ from app.user.models import TenantRole, User
 from app.user.security import get_hashed_password
 
 INVITATION_TTL_DAYS = 7
+InvitationStatus = Literal["assigned", "invited"]
 
 
 def hash_token(token: str) -> str:
@@ -74,17 +76,18 @@ class InvitationService:
 
     async def invite(
         self, dto: InviteToTaskRequest, actor: User
-    ) -> Literal["assigned", "invited"]:
+    ) -> InvitationStatus:
         """Assign eligible members or email a seven-day registration link to new users."""
         self._ensure_owner(actor)
-        task = await self._get_task_for_invitation(dto.task_id, actor.tenant_id)
+        task = await self._lock_task_for_invitation(dto.task_id, actor.tenant_id)
         email = _normalize_email(str(dto.email))
         user = await self.repo.get_user(email, actor.tenant_id)
-        if user is not None:
-            await self._assign_existing_member(user, task.id, dto, actor)
-            return "assigned"
-        await self._invite_by_email(email, task.id, dto, actor)
-        return "invited"
+        if user is None:
+            result = await self._invite_by_email(email, task.id, dto, actor)
+        else:
+            self._ensure_existing_member_is_assignable(user, actor.tenant_id)
+            result = await self._assign_existing_member(user, task.id, dto, actor)
+        return result
 
     async def accept(self, dto: AcceptTaskInvitationRequest) -> None:
         """Atomically register a team member and consume a valid invitation; reject reuse."""
@@ -103,7 +106,7 @@ class InvitationService:
         if actor.role != TenantRole.OWNER or not actor.is_active:
             raise HTTPException(403, "Owner access required")
 
-    async def _get_task_for_invitation(self, task_id: int, tenant_id: int):
+    async def _lock_task_for_invitation(self, task_id: int, tenant_id: int):
         task = await self.executors.executor_repo.get_task_for_update(
             task_id, tenant_id
         )
@@ -117,20 +120,19 @@ class InvitationService:
         task_id: int,
         dto: InviteToTaskRequest,
         actor: User,
-    ) -> None:
-        if not _is_valid_assignee(user, actor.tenant_id):
-            raise HTTPException(409, "Email is not available for assignment")
+    ) -> InvitationStatus:
         await self.executors.create_executor(
             actor.id,
             actor.tenant_id,
-            CreateExecutorRequest(
-                task_id=task_id,
-                login=user.login,
-                role_in_task=dto.role_in_task,
-                hours=0,
-                planned=dto.planned,
-            ),
+            _create_executor_request(task_id, user.login, dto.role_in_task, dto.planned),
         )
+        return "assigned"
+
+    def _ensure_existing_member_is_assignable(
+        self, user: User, tenant_id: int
+    ) -> None:
+        if not _is_valid_assignee(user, tenant_id):
+            raise HTTPException(409, "Email is not available for assignment")
 
     async def _invite_by_email(
         self,
@@ -138,15 +140,19 @@ class InvitationService:
         task_id: int,
         dto: InviteToTaskRequest,
         actor: User,
-    ) -> None:
-        if not _is_invitation_email_configured():
-            raise HTTPException(503, "Invitation email is not configured")
+    ) -> InvitationStatus:
+        self._ensure_invitation_email_configured()
         invitation = await self._create_or_replace_invitation(
             email, task_id, dto, actor
         )
         token = _generate_invitation_token()
         invitation.token_hash = hash_token(token)
         await self._send_invitation_and_commit(email, token)
+        return "invited"
+
+    def _ensure_invitation_email_configured(self) -> None:
+        if not _is_invitation_email_configured():
+            raise HTTPException(503, "Invitation email is not configured")
 
     async def _create_or_replace_invitation(
         self,
@@ -155,18 +161,37 @@ class InvitationService:
         dto: InviteToTaskRequest,
         actor: User,
     ) -> TaskInvitation:
-        invitation = await self.repo.get_pending(task_id, email)
+        invitation = await self._find_pending_invitation(task_id, email)
         if invitation is None:
-            invitation = TaskInvitation(
-                task_id=task_id, tenant_id=actor.tenant_id, email=email
-            )
-            self.repo.session.add(invitation)
+            invitation = self._create_invitation(task_id, email, actor.tenant_id)
+        self._update_invitation(invitation, dto, actor)
+        return invitation
+
+    async def _find_pending_invitation(
+        self, task_id: int, email: str
+    ) -> TaskInvitation | None:
+        return await self.repo.get_pending(task_id, email)
+
+    def _build_invitation(
+        self, task_id: int, tenant_id: int, email: str
+    ) -> TaskInvitation:
+        return TaskInvitation(task_id=task_id, tenant_id=tenant_id, email=email)
+
+    def _create_invitation(
+        self, task_id: int, email: str, tenant_id: int
+    ) -> TaskInvitation:
+        invitation = self._build_invitation(task_id, tenant_id, email)
+        self.repo.session.add(invitation)
+        return invitation
+
+    def _update_invitation(
+        self, invitation: TaskInvitation, dto: InviteToTaskRequest, actor: User
+    ) -> None:
         invitation.invited_by = actor.id
         invitation.role_in_task = dto.role_in_task
         invitation.planned = dto.planned
         invitation.expires_at = _utcnow() + timedelta(days=INVITATION_TTL_DAYS)
         invitation.accepted_at = None
-        return invitation
 
     async def _send_invitation_and_commit(self, email: str, token: str) -> None:
         """Commit after sending; delivery may succeed even if the following commit fails."""
@@ -182,9 +207,10 @@ class InvitationService:
 
     async def _accept_flow(self, dto: AcceptTaskInvitationRequest) -> None:
         name = _validate_new_account(dto)
-        invitation = await self._find_invitation_by_token(hash_token(dto.token))
+        token_hash = hash_token(dto.token)
+        invitation = await self._find_invitation_by_token(token_hash)
         await self._lock_invitation_task(invitation)
-        invitation = await self._reload_locked_invitation(hash_token(dto.token))
+        invitation = await self._reload_locked_invitation(token_hash)
         self._validate_invitation_expiry(invitation)
         actor = await self._load_valid_inviter(invitation)
         await self._ensure_email_is_free(invitation)
@@ -251,6 +277,7 @@ class InvitationService:
             tenant_id=invitation.tenant_id,
             role=TenantRole.TEAM,
             password_hash=get_hashed_password(password),
+            qualifications=[{"role": invitation.role_in_task, "level": 1}],
         )
 
     async def _assign_invited_user(
@@ -259,14 +286,25 @@ class InvitationService:
         await self.executors.create_executor(
             actor.id,
             invitation.tenant_id,
-            CreateExecutorRequest(
-                task_id=invitation.task_id,
-                login=user.login,
-                role_in_task=invitation.role_in_task,
-                hours=0,
-                planned=invitation.planned,
+            _create_executor_request(
+                invitation.task_id,
+                user.login,
+                invitation.role_in_task,
+                invitation.planned,
             ),
         )
+
+
+def _create_executor_request(
+    task_id: int, login: str, role_in_task: str, planned: Decimal | None
+) -> CreateExecutorRequest:
+    return CreateExecutorRequest(
+        task_id=task_id,
+        login=login,
+        role_in_task=role_in_task,
+        hours=0,
+        planned=planned,
+    )
 
 
 InvitationServiceDeps = Annotated[InvitationService, Depends(InvitationService)]

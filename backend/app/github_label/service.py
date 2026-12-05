@@ -18,7 +18,7 @@ class GithubLabelService:
         if github_label is not None:
             raise ValueError("Github label already exists")
         new_github_label = GithubLabel(
-            name=dto.name, tenant_id=dto.tenant_id, description=dto.description
+            name=dto.name, tenant_id=tenant_id
         )
         return await self.github_label_repo.save(new_github_label)
 

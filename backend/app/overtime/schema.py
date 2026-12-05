@@ -5,6 +5,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+def _is_local_minute_time(value: time) -> bool:
+    return value.tzinfo is None and value.second == 0 and value.microsecond == 0
+
+
 class WorkSchedule(BaseModel):
     strategy: Literal["interval", "daily_norm"] = "interval"
     start: time = time(9)
@@ -15,7 +19,7 @@ class WorkSchedule(BaseModel):
     @model_validator(mode="after")
     def validate_interval(self) -> "WorkSchedule":
         """Require minute precision and local wall times; allow overnight shifts."""
-        if any(t.tzinfo or t.second or t.microsecond for t in (self.start, self.end)):
+        if not all(_is_local_minute_time(value) for value in (self.start, self.end)):
             raise ValueError("Working hours must be local times with minute precision")
         if self.start == self.end:
             raise ValueError("Working interval must have different start and end")
