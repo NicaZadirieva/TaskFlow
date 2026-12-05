@@ -7,6 +7,7 @@ from app.user.jwt import create_access_token
 from app.user.models import TenantRole, User
 from app.user.schema import (
     CreateUserRequest,
+    JWTResponse,
     LoginTenant,
     TenantSelectionResponse,
     UpdateUserRequest,
@@ -65,19 +66,35 @@ class UserService:
         user.role = TenantRole[data.role.value]
         user.is_active = data.is_active
         user.hourly_rate = None if data.role.value == "CLIENT" else data.hourly_rate
-        if "work_schedule" in data.model_fields_set:
-            user.work_schedule = (
-                data.work_schedule.model_dump(mode="json")
-                if data.work_schedule
-                else None
-            )
-        if user.role == TenantRole.CLIENT:
-            user.qualifications = []
-            user.qualification_level = None
-        elif "qualifications" in data.model_fields_set:
-            user.qualifications = [entry.model_dump() for entry in data.qualifications]
-            user.qualification_level = None
+        self._update_work_schedule(user, data)
+        self._update_qualifications(user, data)
         await self.user_repo.save(user)
+
+    def _update_work_schedule(self, user: User, data: UpdateUserRequest) -> None:
+        if "work_schedule" not in data.model_fields_set:
+            return
+        user.work_schedule = (
+            data.work_schedule.model_dump(mode="json")
+            if data.work_schedule
+            else None
+        )
+
+    def _update_qualifications(self, user: User, data: UpdateUserRequest) -> None:
+        if user.role == TenantRole.CLIENT:
+            return self._clear_qualifications(user)
+        if "qualifications" not in data.model_fields_set:
+            return
+        self._set_qualifications(user, data)
+
+    @staticmethod
+    def _clear_qualifications(user: User) -> None:
+        user.qualifications = []
+        user.qualification_level = None
+
+    @staticmethod
+    def _set_qualifications(user: User, data: UpdateUserRequest) -> None:
+        user.qualifications = [entry.model_dump() for entry in data.qualifications]
+        user.qualification_level = None
 
     async def change_password(
         self, user_id: int, new_password: str, current_user: User
@@ -94,8 +111,10 @@ class UserService:
     async def get_user(self, user_id: int):
         return await self.user_repo.get_by_id(user_id)
 
-    async def authenticate(self, data: UserLoginRequest):
-        """Verify active accounts; return a token or the matching tenant choices."""
+    async def authenticate(
+        self, data: UserLoginRequest
+    ) -> JWTResponse | TenantSelectionResponse:
+        """Verify credentials or return matching tenant choices; raise 401 on failure."""
         candidates = await self.user_repo.get_all_by_email(data.email)
         users = [
             user
@@ -105,9 +124,9 @@ class UserService:
             and verify_password(data.password, user.password_hash)
         ]
         if not users:
-            return None
+            raise HTTPException(401, "Wrong email or password")
         if len(users) == 1:
-            return create_access_token(users[0].id)
+            return JWTResponse(jwt=create_access_token(users[0].id))
         tenants = []
         for user in users:
             tenant = await self.tenant_repo.get_by_id(user.tenant_id)

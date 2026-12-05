@@ -20,6 +20,7 @@ export interface KnowledgeQuestion {
 	answers: KnowledgeAnswer[];
 }
 export interface Knowledge {
+	is_archived: boolean;
 	creator: { name: string; role: import('./user.types').TenantRole };
 	viewed: boolean;
 	task_ids: number[];
@@ -58,9 +59,22 @@ export interface KnowledgeEvent {
 	project_id: number;
 	knowledge_id: number;
 	knowledge_title: string;
-	kind: 'knowledge_created' | 'knowledge_updated' | 'question_created' | 'question_resolved';
+	kind: 'knowledge_created' | 'knowledge_updated' | 'question_created' | 'question_resolved' | 'knowledge_archived' | 'knowledge_restored';
 	actor_name: string;
 	executor_name: string | null;
 	question_id: number | null;
+	created_at: string;
+}
+
+export interface KnowledgeActivity {
+	id: number;
+	project_id: number;
+	knowledge_id: number | null;
+	knowledge_title: string;
+	kind: 'knowledge_created' | 'knowledge_updated' | 'knowledge_archived' | 'knowledge_restored' | 'knowledge_deleted' | 'question_created' | 'answer_created' | 'question_resolved' | 'task_need_opened' | 'task_need_satisfied' | 'task_need_added' | 'task_need_removed';
+	actor_name: string;
+	entity_title: string | null;
+	question_id: number | null;
+	task_id: number | null;
 	created_at: string;
 }

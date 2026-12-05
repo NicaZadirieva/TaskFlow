@@ -32,7 +32,7 @@ def test_excel_styles_and_contains_filters(role, column):
         tags=[SimpleNamespace(name="backend"), SimpleNamespace(name="urgent")],
         estimation_failed=False,
     )
-    service = TaskService(None, None, None)
+    service = TaskService(None, None, None, None)
     service.list_tasks = AsyncMock(return_value=SimpleNamespace(items=[task]))
     content = asyncio.run(
         service.export_tasks(SimpleNamespace(role=role), TaskFilters(), None, "excel")
@@ -80,7 +80,7 @@ def test_excel_empty_selection_has_filters_and_blank_deadlines():
 
 
 def test_excel_export_includes_applied_filters_and_pagination():
-    service = TaskService(None, None, None)
+    service = TaskService(None, None, None, None)
     service.list_tasks = AsyncMock(return_value=SimpleNamespace(items=[]))
     user = SimpleNamespace(role=TenantRole.OWNER)
     filters = TaskFilters(
@@ -130,7 +130,7 @@ def test_excel_export_includes_applied_filters_and_pagination():
 
 
 def test_csv_export_keeps_only_task_rows():
-    service = TaskService(None, None, None)
+    service = TaskService(None, None, None, None)
     service.list_tasks = AsyncMock(return_value=SimpleNamespace(items=[]))
     content = asyncio.run(
         service.export_tasks(
@@ -143,7 +143,7 @@ def test_csv_export_keeps_only_task_rows():
 
 
 def test_excel_id_selection_marks_other_filters_as_unused():
-    service = TaskService(None, None, None)
+    service = TaskService(None, None, None, None)
     service.list_tasks = AsyncMock(return_value=SimpleNamespace(items=[]))
     content = asyncio.run(
         service.export_tasks(

@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.executor.models import Executor
-from app.executor.repository import ExecutorRepository
+from app.executor.repository import ExecutorRepository, QualificationRepository
 from app.executor.schema import (
     AddHoursToExecutorRequest,
     OwnerChangeAssigneeHoursRequest,
@@ -54,7 +54,7 @@ def test_concurrent_additions_and_stale_edit(tmp_path, initial):
                 dto = {"id": 1, "task_id": 1, "user_id": 1}
                 await asyncio.gather(
                     ExecutorService(
-                        ExecutorRepository(first), None, None
+                        ExecutorRepository(first), QualificationRepository(first), None, None
                     ).add_hours_to_task(
                         1,
                         AddHoursToExecutorRequest(
@@ -62,7 +62,7 @@ def test_concurrent_additions_and_stale_edit(tmp_path, initial):
                         ),
                     ),
                     ExecutorService(
-                        ExecutorRepository(second), None, None
+                        ExecutorRepository(second), QualificationRepository(second), None, None
                     ).add_hours_to_task(
                         1,
                         AddHoursToExecutorRequest(
@@ -82,8 +82,8 @@ def test_concurrent_additions_and_stale_edit(tmp_path, initial):
                 )
                 with pytest.raises(HTTPException) as conflict:
                     await ExecutorService(
-                        ExecutorRepository(editor), None, None
-                    ).change_hours_to_task(
+                        ExecutorRepository(editor), QualificationRepository(editor), None, None
+                    ).update_planned_hours(
                         1, OwnerChangeAssigneeHoursRequest(**dto, hours=99)
                     )
                 assert conflict.value.status_code == 409

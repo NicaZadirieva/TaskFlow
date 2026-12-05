@@ -4,6 +4,9 @@ from decimal import Decimal
 from io import StringIO
 from typing import Annotated
 
+from fastapi import Depends, HTTPException
+
+from app.executor.repository import QualificationRepoDeps
 from app.project.models import Project, ProjectClient
 from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import (
@@ -19,7 +22,54 @@ from app.task.access import require_assignees_in_tenant, require_qualified_roles
 from app.task.models import Status
 from app.task.repository import TaskRepoDeps
 from app.user.models import TenantRole, User
-from fastapi import Depends, HTTPException
+
+
+def _assignment_history_date(created_at: datetime, format: str) -> str:
+    """Keep spreadsheet timestamps as Moscow wall time while CSV uses ISO format."""
+    from app.task.service import _export_due_date
+
+    if format != "excel":
+        return _export_due_date(created_at, format)
+    timestamp = created_at
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=UTC)
+    local = timestamp.astimezone(timezone(timedelta(hours=3))).replace(tzinfo=UTC)
+    return str(
+        (local - datetime(1899, 12, 30, tzinfo=UTC)).total_seconds() / 86400
+    )
+
+
+def _assignment_history_row(
+    event, title: str, name: str | None, actor: str, format: str
+) -> list[str]:
+    labels = {
+        "assigned": "Назначение",
+        "reassigned": "Переназначение",
+        "removed": "Удаление",
+    }
+    details = event.details
+    return [
+        str(event.task_id),
+        title,
+        str(details.get("user_id", "")),
+        name or details.get("name", ""),
+        details.get("role", ""),
+        labels[event.kind],
+        _assignment_history_date(event.created_at, format),
+        actor,
+        details.get("reason") or "" if event.kind == "removed" else "",
+        details.get("reason") or "" if event.kind == "reassigned" else "",
+    ]
+
+
+def _assignment_history_csv(rows: list[list[str]]) -> bytes:
+    from app.task.service import _csv_text
+
+    output = StringIO(newline="")
+    csv.writer(output, delimiter=";").writerows(
+        [[_csv_text(cell) for cell in row] for row in rows]
+    )
+    return output.getvalue().encode("utf-8-sig")
 
 
 class ProjectService:
@@ -27,7 +77,7 @@ class ProjectService:
         self, user: User, project_id: int, format: str
     ) -> bytes:
         """Export accessible project assignment events; raise 404 for inaccessible projects."""
-        from app.task.service import _csv_text, _export_due_date, _xlsx_workbook
+        from app.task.service import _xlsx_workbook
 
         project = await self.get_accessible_project(user, project_id)
         events = await self.task_repository.project_assignment_history(user, project_id)
@@ -45,45 +95,12 @@ class ProjectService:
                 "Причина переназначения",
             ]
         ]
-        labels = {
-            "assigned": "Назначение",
-            "reassigned": "Переназначение",
-            "removed": "Удаление",
-        }
         for event, title, name, actor in events:
-            details = event.details
-            date = _export_due_date(event.created_at, format)
-            if format == "excel":
-                timestamp = event.created_at
-                if timestamp.tzinfo is None:
-                    timestamp = timestamp.replace(tzinfo=UTC)
-                local = timestamp.astimezone(timezone(timedelta(hours=3))).replace(
-                    tzinfo=UTC
-                )
-                # Excel stores wall time without a timezone; retain Moscow clock values.
-                date = str(
-                    (local - datetime(1899, 12, 30, tzinfo=UTC)).total_seconds() / 86400
-                )
             rows.append(
-                [
-                    str(event.task_id),
-                    title,
-                    str(details.get("user_id", "")),
-                    name or details.get("name", ""),
-                    details.get("role", ""),
-                    labels[event.kind],
-                    date,
-                    actor,
-                    details.get("reason") or "" if event.kind == "removed" else "",
-                    details.get("reason") or "" if event.kind == "reassigned" else "",
-                ]
+                _assignment_history_row(event, title, name, actor, format)
             )
         if format == "csv":
-            output = StringIO(newline="")
-            csv.writer(output, delimiter=";").writerows(
-                [[_csv_text(cell) for cell in row] for row in rows]
-            )
-            return output.getvalue().encode("utf-8-sig")
+            return _assignment_history_csv(rows)
         return _xlsx_workbook(
             rows,
             [
@@ -95,10 +112,14 @@ class ProjectService:
         )
 
     def __init__(
-        self, repository: ProjectRepositoryDeps, task_repository: TaskRepoDeps
+        self,
+        repository: ProjectRepositoryDeps,
+        task_repository: TaskRepoDeps,
+        qualification_repo: QualificationRepoDeps,
     ):
         self.repository = repository
         self.task_repository = task_repository
+        self.qualification_repo = qualification_repo
 
     async def _get_owned_project(self, user: User, project_id: int) -> Project:
         if user.role != TenantRole.OWNER:
@@ -138,13 +159,19 @@ class ProjectService:
         if len(keys) != len(rates):
             raise HTTPException(422, "Duplicate user and role")
         await require_assignees_in_tenant(
-            self.repository.db_session, {rate.user_id for rate in rates}, user.tenant_id
-        )
-        await require_qualified_roles(
             self.repository.db_session,
+            {rate.user_id for rate in rates},
             user.tenant_id,
-            [(rate.user_id, rate.role) for rate in rates],
-            [(rate.user_id, rate.role) for rate in existing],
+        )
+        assignments = [(rate.user_id, rate.role) for rate in rates]
+        existing_pairs = [(rate.user_id, rate.role) for rate in existing]
+        qualified = await self.qualification_repo.get_qualified_roles(
+            user.tenant_id, {user_id for user_id, _ in assignments}
+        )
+        require_qualified_roles(
+            assignments,
+            qualified,
+            existing_pairs,
         )
         previous = {(rate.user_id, rate.role): rate.hourly_rate for rate in existing}
         updated = {(rate.user_id, rate.role): rate.hourly_rate for rate in rates}
@@ -152,15 +179,9 @@ class ProjectService:
             rate.user_id for rate in rates
         }
         if removed_user_ids:
-            started_assignee_ids = await self.repository.get_started_task_assignee_ids(
-                project_id, user.tenant_id
+            await self._ensure_removed_assignees_have_no_started_tasks(
+                project_id, user.tenant_id, removed_user_ids
             )
-            if removed_user_ids & started_assignee_ids:
-                raise HTTPException(
-                    409,
-                    "Нельзя удалить исполнителя из проекта: у него есть задачи "
-                    "в статусе IN_PROGRESS или DONE",
-                )
         changed_keys = {
             (user_id, role)
             for user_id, role in previous.keys() | updated.keys()
@@ -176,6 +197,19 @@ class ProjectService:
         await self.repository.replace_project_rates(
             project_id, rates, user.tenant_id, changed_keys
         )
+
+    async def _ensure_removed_assignees_have_no_started_tasks(
+        self, project_id: int, tenant_id: int, removed_user_ids: set[int]
+    ) -> None:
+        started_assignee_ids = await self.repository.get_started_task_assignee_ids(
+            project_id, tenant_id
+        )
+        if removed_user_ids & started_assignee_ids:
+            raise HTTPException(
+                409,
+                "Нельзя удалить исполнителя из проекта: у него есть задачи "
+                "в статусе IN_PROGRESS или DONE",
+            )
 
     async def _validate_clients(self, user: User, clients) -> None:
         for entry in clients:
@@ -334,9 +368,11 @@ class ProjectService:
 
 
 def get_project_service(
-    repository: ProjectRepositoryDeps, task_repository: TaskRepoDeps
+    repository: ProjectRepositoryDeps,
+    task_repository: TaskRepoDeps,
+    qualification_repo: QualificationRepoDeps,
 ) -> ProjectService:
-    return ProjectService(repository, task_repository)
+    return ProjectService(repository, task_repository, qualification_repo)
 
 
 ProjectServiceDeps = Annotated[ProjectService, Depends(get_project_service)]

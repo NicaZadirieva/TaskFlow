@@ -1,28 +1,66 @@
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Annotated
+from typing import Annotated, NoReturn
+
+from fastapi import Depends, HTTPException
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.orm import selectinload, with_loader_criteria
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.executor.models import Executor
-from app.executor.schema import AddHoursToExecutorRequest
+from app.executor.schema import AddHoursToExecutorRequest, TaskActivityKind
 from app.github_label.models import GithubLabel
 from app.overtime.schema import WorkSchedule
 from app.overtime.service import mark_overtime_estimates
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Task, TaskActivity
-from app.user.models import TenantRole, User
-from fastapi import Depends, HTTPException
-from sqlalchemy import func, or_, select, update
-from sqlalchemy.orm import selectinload, with_loader_criteria
-from sqlalchemy.orm.exc import StaleDataError
+from app.user.models import TenantRole, User, UserQualification
 
+
+class QualificationRepository:
+    """Load normalized role qualifications for users within a tenant."""
+
+    def __init__(self, db_session: DbSessionDeps):
+        self.db_session = db_session
+
+    async def get_qualified_roles(
+        self, tenant_id: int, user_ids: set[int]
+    ) -> dict[int, set[str]]:
+        """Return found users and their roles, including empty sets for unqualified users."""
+        if not user_ids:
+            return {}
+        rows = await self.db_session.execute(
+            select(User.id, UserQualification.role)
+            .outerjoin(UserQualification, UserQualification.user_id == User.id)
+            .where(User.tenant_id == tenant_id, User.id.in_(user_ids))
+        )
+        qualified: dict[int, set[str]] = {}
+        for user_id, role in rows:
+            qualified.setdefault(user_id, set())
+            if role is not None:
+                qualified[user_id].add(role)
+        return qualified
 
 class ExecutorRepository:
     def __init__(self, db_session: DbSessionDeps):
         self.db_session = db_session
 
+    async def get_user_roles_on_task(
+        self, task_id: int, tenant_id: int, user_id: int
+    ) -> list[tuple[int, str]]:
+        """Return active and historical role pairs for one tenant-scoped user and task."""
+        rows = await self.db_session.execute(
+            select(Executor.user_id, Executor.role_in_task).where(
+                Executor.task_id == task_id,
+                Executor.tenant_id == tenant_id,
+                Executor.user_id == user_id,
+            )
+        )
+        return [(user_id, role) for user_id, role in rows]
+
     async def get_task_for_update(self, task_id: int, tenant_id: int) -> Task | None:
-        """Lock and return a task in the specified tenant, or None when absent."""
+        """Lock a tenant task to serialize assignment changes against it."""
         stmt = (
             select(Task)
             .where(Task.id == task_id, Task.tenant_id == tenant_id)
@@ -31,6 +69,7 @@ class ExecutorRepository:
         return await self.db_session.scalar(stmt)
 
     async def save(self, assigned: Executor) -> Executor:
+        """Commit the assignment and staged audit events as one versioned transaction."""
         self.db_session.add(assigned)
         try:
             await self.db_session.commit()
@@ -58,6 +97,7 @@ class ExecutorRepository:
                 Executor.tenant_id == tenant_id,
                 Executor.removed.is_(False),
                 Executor.is_active.is_(True),
+                # The assignment tenant alone is insufficient if its user link is inconsistent.
                 Executor.user.has(User.tenant_id == tenant_id),
             )
             .values(
@@ -65,60 +105,101 @@ class ExecutorRepository:
                 version=Executor.version + 1,
             )
             .returning(Executor)
+            # Refresh the returned ORM entity without a second synchronization pass for this bulk update.
             .execution_options(populate_existing=True, synchronize_session=False)
         )
         result = await self.db_session.execute(stmt)
-        assigned = result.scalar_one_or_none()
-        if assigned is None:
-            await self.db_session.rollback()
-            raise HTTPException(404, "Active assignment not found")
+        assigned = await self._require_active_assignment(result.scalar_one_or_none())
         if actor_id is not None:
-            local_details = {}
-            if dto.local_started_at is not None:
-                specialist = await self.db_session.scalar(
-                    select(User).where(
-                        User.id == dto.user_id, User.tenant_id == tenant_id
-                    )
-                )
-                schedule = WorkSchedule.model_validate(
-                    assigned.work_schedule or specialist.work_schedule or {}
-                )
-                local_details = {
-                    "local_started_at": dto.local_started_at.isoformat(),
-                    "work_schedule": schedule.model_dump(mode="json"),
-                    "hourly_rate": assigned.hourly_rate,
-                }
-            self.db_session.add(
-                TaskActivity(
-                    task_id=dto.task_id,
-                    tenant_id=tenant_id,
-                    actor_id=actor_id,
-                    kind="hours_added",
-                    details={
-                        "assignment_id": assigned.id,
-                        "user_id": dto.user_id,
-                        "hours": str(hours),
-                        "edit_allowed": False,
-                        **local_details,
-                    },
-                )
-            )
-        if dto.comment and dto.comment.strip():
-            self.db_session.add(
-                TaskActivity(
-                    task_id=dto.task_id,
-                    tenant_id=tenant_id,
-                    actor_id=actor_id,
-                    kind="comment",
-                    details={"text": dto.comment.strip()},
-                )
+            await self._record_hours_activity(tenant_id, dto, hours, actor_id, assigned)
+        if dto.comment is not None and dto.comment.strip():
+            self._record_hours_comment(
+                dto.task_id, dto.comment.strip(), tenant_id, actor_id
             )
         if dto.local_started_at is not None and actor_id is not None:
-            await self.db_session.flush()
-            await mark_overtime_estimates(self, dto.user_id, tenant_id, actor_id)
+            await self._mark_dated_overtime(tenant_id, dto.user_id, actor_id)
         await self.db_session.commit()
         await self.db_session.refresh(assigned)
         return assigned
+
+    async def _require_active_assignment(self, assigned: Executor | None) -> Executor:
+        if assigned is None:
+            await self._rollback_missing_assignment()
+        return assigned
+
+    async def _rollback_missing_assignment(self) -> NoReturn:
+        await self.db_session.rollback()
+        raise HTTPException(404, "Active assignment not found")
+
+    async def _record_hours_activity(
+        self,
+        tenant_id: int,
+        dto: AddHoursToExecutorRequest,
+        hours: Decimal,
+        actor_id: int,
+        assigned: Executor,
+    ) -> None:
+        local_details = {}
+        if dto.local_started_at is not None:
+            local_details = await self._dated_work_details(tenant_id, dto, assigned)
+        self.db_session.add(
+            TaskActivity(
+                task_id=dto.task_id,
+                tenant_id=tenant_id,
+                actor_id=actor_id,
+                kind=TaskActivityKind.HOURS_ADDED.value,
+                details={
+                    "assignment_id": assigned.id,
+                    "user_id": dto.user_id,
+                    "hours": str(hours),
+                    "edit_allowed": False,
+                    **local_details,
+                },
+            )
+        )
+
+    async def _dated_work_details(
+        self, tenant_id: int, dto: AddHoursToExecutorRequest, assigned: Executor
+    ) -> dict:
+        local_started_at = dto.local_started_at
+        if local_started_at is None:
+            return {}
+        specialist = await self.db_session.scalar(
+            select(User).where(User.id == dto.user_id, User.tenant_id == tenant_id)
+        )
+        if specialist is None:
+            raise HTTPException(404, "Assignee not found")
+        schedule = WorkSchedule.model_validate(
+            assigned.work_schedule or specialist.work_schedule or {}
+        )
+        return {
+            "local_started_at": local_started_at.isoformat(),
+            "work_schedule": schedule.model_dump(mode="json"),
+            "hourly_rate": assigned.hourly_rate,
+        }
+
+    def _record_hours_comment(
+        self,
+        task_id: int,
+        comment: str,
+        tenant_id: int,
+        actor_id: int | None,
+    ) -> None:
+        self.db_session.add(
+            TaskActivity(
+                task_id=task_id,
+                tenant_id=tenant_id,
+                actor_id=actor_id,
+                kind="comment",
+                details={"text": comment},
+            )
+        )
+
+    async def _mark_dated_overtime(
+        self, tenant_id: int, user_id: int, actor_id: int
+    ) -> None:
+        await self.db_session.flush()
+        await mark_overtime_estimates(self, user_id, tenant_id, actor_id)
 
     async def get_work_entries(self, tenant_id: int, user_id: int) -> list[dict]:
         """Load this specialist's tenant-scoped entries across tasks for daily accounting."""
@@ -166,7 +247,8 @@ class ExecutorRepository:
                     User.role.in_([TenantRole.OWNER, TenantRole.TEAM]),
                     Task.tenant_id == tenant_id,
                     or_(
-                        Task.project_id.is_(None), Task.project.has(tenant_id=tenant_id)
+                        Task.project_id.is_(None),
+                        Task.project.has(tenant_id=tenant_id),
                     ),
                 )
                 .order_by(Executor.task_id)
@@ -185,30 +267,44 @@ class ExecutorRepository:
             .where(
                 TaskActivity.task_id == task_id,
                 TaskActivity.tenant_id == tenant_id,
-                TaskActivity.kind == "estimation_failed",
+                TaskActivity.kind == TaskActivityKind.ESTIMATION_FAILED.value,
                 TaskActivity.details["source"].as_string() == "overtime",
             )
             .limit(1)
         )
         if not task.estimation_failed:
-            task.estimation_failed = True
-            task.version += 1
-            task.updated_at = datetime.now(UTC)
+            self._mark_task_estimation_failed(task)
         if existing is None:
-            self.db_session.add(
-                TaskActivity(
-                    task_id=task_id,
-                    tenant_id=tenant_id,
-                    actor_id=actor_id,
-                    kind="estimation_failed",
-                    details={
-                        "source": "overtime",
-                        "reason": "Переработка",
-                        "user_id": user_id,
-                        "hours": str(hours.quantize(Decimal("0.01"))),
-                    },
-                )
+            self._record_overtime_estimation(task_id, tenant_id, actor_id, user_id, hours)
+
+    @staticmethod
+    def _mark_task_estimation_failed(task: Task) -> None:
+        task.estimation_failed = True
+        task.version += 1
+        task.updated_at = datetime.now(UTC)
+
+    def _record_overtime_estimation(
+        self,
+        task_id: int,
+        tenant_id: int,
+        actor_id: int,
+        user_id: int,
+        hours: Decimal,
+    ) -> None:
+        self.db_session.add(
+            TaskActivity(
+                task_id=task_id,
+                tenant_id=tenant_id,
+                actor_id=actor_id,
+                kind=TaskActivityKind.ESTIMATION_FAILED.value,
+                details={
+                    "source": "overtime",
+                    "reason": "Переработка",
+                    "user_id": user_id,
+                    "hours": str(hours.quantize(Decimal("0.01"))),
+                },
             )
+        )
 
     async def get_hours_entry(
         self, event_id: int, task_id: int, tenant_id: int, *, for_update: bool = False
@@ -221,6 +317,7 @@ class ExecutorRepository:
             TaskActivity.kind == "hours_added",
         )
         if for_update:
+            # Lock the event so concurrent corrections cannot both consume approval.
             stmt = stmt.with_for_update().execution_options(populate_existing=True)
         return await self.db_session.scalar(stmt)
 
@@ -236,6 +333,7 @@ class ExecutorRepository:
     ) -> Executor | None:
         stmt = (
             select(Executor)
+            # Enforce tenant scope through both sides of the assignment relation.
             .join(Executor.user)
             .where(
                 Executor.task_id == task_id,
@@ -249,12 +347,20 @@ class ExecutorRepository:
         if role_in_task is not None:
             stmt = stmt.where(Executor.role_in_task == role_in_task)
         if for_update:
+            # Lock the assignment row without locking its joined user row.
             stmt = stmt.with_for_update(of=Executor)
         result = await self.db_session.execute(stmt)
-        assignments = list(result.scalars())
+        return self._single_assignment_or_raise(list(result.scalars()))
+
+    @staticmethod
+    def _single_assignment_or_raise(assignments: list[Executor]) -> Executor | None:
         if len(assignments) > 1:
             raise HTTPException(422, "Assignment ID is required for multiple roles")
         return assignments[0] if assignments else None
+
+    @staticmethod
+    def _active_assignments(stmt):
+        return stmt.where(Executor.removed.is_(False), Executor.is_active.is_(True))
 
     # ---------- helpers ----------
 
@@ -291,10 +397,7 @@ class ExecutorRepository:
             .order_by(User.name)
         )
         if only_active:
-            stmt = stmt.where(
-                Executor.removed.is_(False),
-                Executor.is_active.is_(True),
-            )
+            stmt = self._active_assignments(stmt)
         result = await self.db_session.execute(stmt)
         return list(result.scalars().all())
 
@@ -316,6 +419,7 @@ class ExecutorRepository:
             .options(
                 selectinload(Executor.user),
                 selectinload(Executor.task).selectinload(Task.tags),
+                # Keep nested task labels within the same tenant as their assignments.
                 with_loader_criteria(
                     GithubLabel, GithubLabel.tenant_id == user.tenant_id
                 ),
@@ -323,10 +427,7 @@ class ExecutorRepository:
             .order_by(Executor.task_id, Executor.id)
         )
         if only_active:
-            stmt = stmt.where(
-                Executor.removed.is_(False),
-                Executor.is_active.is_(True),
-            )
+            stmt = self._active_assignments(stmt)
         result = await self.db_session.execute(stmt)
         return list(result.scalars().all())
 
@@ -336,3 +437,12 @@ def get_executor_repository(db_session: DbSessionDeps) -> ExecutorRepository:
 
 
 ExecutorRepoDeps = Annotated[ExecutorRepository, Depends(get_executor_repository)]
+
+
+def get_qualification_repository(db_session: DbSessionDeps) -> QualificationRepository:
+    return QualificationRepository(db_session)
+
+
+QualificationRepoDeps = Annotated[
+    QualificationRepository, Depends(get_qualification_repository)
+]

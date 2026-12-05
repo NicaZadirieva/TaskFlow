@@ -1,7 +1,8 @@
 import pytest
+from sqlalchemy.orm import Session
+
 from app.project.routes import router as project_router
 from app.user.models import User
-from sqlalchemy.orm import Session
 from test.task_executor_access_test import api  # noqa: F401
 
 

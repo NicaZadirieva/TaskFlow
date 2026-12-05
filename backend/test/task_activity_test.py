@@ -19,7 +19,7 @@ def service(role=TenantRole.OWNER):
     repo.get_by_id = AsyncMock(return_value=SimpleNamespace(id=1))
     repo.list_activity = AsyncMock(return_value=[])
     repo.db_session.commit = AsyncMock()
-    return TaskService(repo, Mock(), Mock()), repo, user
+    return TaskService(repo, Mock(), Mock(), Mock()), repo, user
 
 
 def test_comment_is_trimmed_and_scoped():
@@ -100,7 +100,7 @@ def test_assignment_event_is_staged_with_actor_role_and_reason(kind, reason):
 
     repo = Mock()
     executor = SimpleNamespace(task_id=4, tenant_id=3, user_id=9, role_in_task="QA")
-    ExecutorService(repo, Mock(), Mock()).record_assignment(executor, 7, kind, reason)
+    ExecutorService(repo, Mock(), Mock(), Mock()).record_assignment(executor, 7, kind, reason)
     event = repo.db_session.add.call_args.args[0]
     assert (event.task_id, event.tenant_id, event.actor_id, event.kind) == (
         4,

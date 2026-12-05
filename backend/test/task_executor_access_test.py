@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.executor.models import Executor
-from app.executor.repository import ExecutorRepository
+from app.executor.repository import ExecutorRepository, QualificationRepository
 from app.executor.routes import router as executor_router
 from app.executor.schema import CreateExecutorRequest
 from app.executor.service import ExecutorService
@@ -33,7 +33,7 @@ from app.task.schema import CreateTaskRequest
 from app.task.service import TaskService
 from app.tenant.models import Tenant
 from app.user.current_user import get_current_user
-from app.user.models import TenantRole, User
+from app.user.models import TenantRole, User, UserQualification
 from app.user.repository import UserRepository
 
 
@@ -423,6 +423,15 @@ def api():
             session.add(user)
         session.add_all(
             [
+                UserQualification(user_id=1, role="Backend", level=1, position=0),
+                UserQualification(user_id=4, role="executor", level=1, position=0),
+                UserQualification(user_id=5, role="executor", level=1, position=0),
+                UserQualification(user_id=5, role="Backend", level=1, position=1),
+                UserQualification(user_id=5, role="Frontend", level=1, position=2),
+            ]
+        )
+        session.add_all(
+            [
                 Project(id=1, tenant_id=1, client_id=2, name="Client 2"),
                 Project(id=2, tenant_id=1, client_id=3, name="Client 3"),
                 Project(id=3, tenant_id=2, name="Other tenant"),
@@ -522,6 +531,7 @@ def test_create_task_service_validates_tenant_before_writing(
         adapter = async_session_adapter(session)
         service = TaskService(
             TaskRepository(adapter),
+            QualificationRepository(adapter),
             GithubLabelRepo(adapter),
             ProjectRepository(adapter),
         )
@@ -562,6 +572,7 @@ def test_create_executor_service_validates_tenant_before_writing(
         adapter = async_session_adapter(session)
         service = ExecutorService(
             ExecutorRepository(adapter),
+            QualificationRepository(adapter),
             UserRepository(adapter),
             ProjectRepository(adapter),
         )

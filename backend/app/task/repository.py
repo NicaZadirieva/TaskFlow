@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy import Select, and_, cast, exists, func, literal, or_, select
 from sqlalchemy.orm import aliased, selectinload, with_loader_criteria
+from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.types import Numeric
 
 from app.executor.models import Executor
@@ -196,12 +197,19 @@ class TaskRepository:
     async def save(self, task: Task, *, commit: bool = True) -> Task:
         if task.version:
             task.version += 1
-        self.db_session.add(task)
         if commit:
-            await self.db_session.commit()
-            await self.db_session.refresh(task)
-        else:
-            await self.db_session.flush()
+            return await self._commit_task(task)
+        return await self._flush_task(task)
+
+    async def _commit_task(self, task: Task) -> Task:
+        self.db_session.add(task)
+        await self.db_session.commit()
+        await self.db_session.refresh(task)
+        return task
+
+    async def _flush_task(self, task: Task) -> Task:
+        self.db_session.add(task)
+        await self.db_session.flush()
         return task
 
     # ---------- helpers ----------
@@ -220,7 +228,40 @@ class TaskRepository:
         return list(await self.db_session.scalars(stmt))
 
     @staticmethod
-    def _deadline_conditions(deadlines: list[TaskDeadline]) -> list:
+    def _deadline_condition(
+        deadline: TaskDeadline, boundaries: dict[str, datetime]
+    ) -> ColumnElement[bool] | None:
+        if deadline == TaskDeadline.overdue:
+            return and_(
+                Task.due_date.is_not(None),
+                Task.due_date < boundaries["today"],
+                Task.status != Status.DONE,
+            )
+        if deadline == TaskDeadline.today:
+            return and_(
+                Task.due_date.is_not(None),
+                Task.due_date >= boundaries["today"],
+                Task.due_date < boundaries["tomorrow"],
+            )
+        if deadline == TaskDeadline.this_week:
+            return and_(
+                Task.due_date.is_not(None),
+                Task.due_date >= boundaries["tomorrow"],
+                Task.due_date < boundaries["five_days"],
+            )
+        if deadline == TaskDeadline.next_week:
+            return and_(
+                Task.due_date.is_not(None),
+                Task.due_date >= boundaries["eight_days"],
+            )
+        if deadline == TaskDeadline.done:
+            return Task.status == Status.DONE
+        return None
+
+    @classmethod
+    def _deadline_conditions(
+        cls, deadlines: list[TaskDeadline]
+    ) -> list[ColumnElement[bool]]:
         """OR-условия по Task.due_date / Task.status.
 
         Границы — календарные, полуинтервалы [start, end).
@@ -233,42 +274,18 @@ class TaskRepository:
         start_in_5_days = start_of_today + timedelta(days=5)
         start_in_8_days = start_of_today + timedelta(days=8)
 
-        conds = []
-        for d in deadlines:
-            if d == TaskDeadline.overdue:
-                conds.append(
-                    and_(
-                        Task.due_date.is_not(None),
-                        Task.due_date < start_of_today,
-                        Task.status != Status.DONE,
-                    )
-                )
-            elif d == TaskDeadline.today:
-                conds.append(
-                    and_(
-                        Task.due_date.is_not(None),
-                        Task.due_date >= start_of_today,
-                        Task.due_date < start_of_tomorrow,
-                    )
-                )
-            elif d == TaskDeadline.this_week:
-                conds.append(
-                    and_(
-                        Task.due_date.is_not(None),
-                        Task.due_date >= start_of_tomorrow,
-                        Task.due_date < start_in_5_days,
-                    )
-                )
-            elif d == TaskDeadline.next_week:
-                conds.append(
-                    and_(
-                        Task.due_date.is_not(None),
-                        Task.due_date >= start_in_8_days,
-                    )
-                )
-            elif d == TaskDeadline.done:
-                conds.append(Task.status == Status.DONE)
-        return conds
+        boundaries: dict[str, datetime] = {
+            "today": start_of_today,
+            "tomorrow": start_of_tomorrow,
+            "five_days": start_in_5_days,
+            "eight_days": start_in_8_days,
+        }
+        conditions = []
+        for deadline in deadlines:
+            condition = cls._deadline_condition(deadline, boundaries)
+            if condition is not None:
+                conditions.append(condition)
+        return conditions
 
     def _apply_filters(
         self,
@@ -280,13 +297,7 @@ class TaskRepository:
             return stmt.where(Task.id.in_(f.ids))
 
         if f.q.strip():
-            query = f.q.strip()
-            stmt = stmt.where(
-                or_(
-                    Task.title.icontains(query, autoescape=True),
-                    Task.description.icontains(query, autoescape=True),
-                )
-            )
+            stmt = self._apply_text_filter(stmt, f.q.strip())
 
         if f.priority:
             stmt = stmt.where(Task.priority.in_(f.priority))
@@ -312,6 +323,15 @@ class TaskRepository:
             )
 
         return stmt
+
+    @staticmethod
+    def _apply_text_filter(stmt: Select, query: str) -> Select:
+        return stmt.where(
+            or_(
+                Task.title.icontains(query, autoescape=True),
+                Task.description.icontains(query, autoescape=True),
+            )
+        )
 
     @staticmethod
     def _apply_sort_and_pagination(stmt: Select, f: TaskFilters) -> Select:

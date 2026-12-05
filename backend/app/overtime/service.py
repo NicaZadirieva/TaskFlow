@@ -9,47 +9,67 @@ from app.overtime.schema import (
     WorkSchedule,
 )
 
+type OvertimeTotals = dict[int, tuple[Decimal, Decimal]]
 
-def calculate_overtime(entries: list[dict]) -> dict[int, tuple[Decimal, Decimal]]:
+def _entry_segments(entry: dict) -> list[tuple[datetime, int, datetime, dict]]:
+    local_started_at = entry.get("local_started_at")
+    if not local_started_at:
+        return []
+    start = datetime.fromisoformat(local_started_at)
+    segments = []
+    end = start + timedelta(hours=float(Decimal(entry["hours"])))
+    while start < end:
+        boundary = datetime.combine(start.date() + timedelta(days=1), time())
+        stop = min(end, boundary)
+        segments.append((start, entry["id"], stop, entry))
+        start = stop
+    return segments
+
+
+def _regular_seconds(start: datetime, end: datetime, schedule: WorkSchedule) -> float:
+    regular_seconds = 0.0
+    for offset in (-1, 0):
+        day = start.date() + timedelta(days=offset)
+        shift_start = datetime.combine(day, schedule.start)
+        shift_end = datetime.combine(day, schedule.end)
+        if shift_end <= shift_start:
+            shift_end += timedelta(days=1)
+        overlap_start = max(start, shift_start)
+        overlap_end = min(end, shift_end)
+        regular_seconds += max(0, (overlap_end - overlap_start).total_seconds())
+    return regular_seconds
+
+
+def _daily_norm_overtime(daily_hours: Decimal, hours: Decimal, norm: Decimal) -> Decimal:
+    return max(Decimal(0), daily_hours + hours - norm) - max(
+        Decimal(0), daily_hours - norm
+    )
+
+
+def _segment_overtime(start, end, entry, daily) -> tuple[Decimal, Decimal]:
+    schedule = WorkSchedule.model_validate(entry["work_schedule"])
+    hours = Decimal(str((end - start).total_seconds())) / Decimal(3600)
+    key = (entry["user_id"], start.date())
+    if schedule.strategy == "daily_norm":
+        overtime = _daily_norm_overtime(daily[key], hours, schedule.daily_hours)
+    else:
+        regular = Decimal(str(_regular_seconds(start, end, schedule))) / Decimal(3600)
+        overtime = hours - regular
+    return overtime, hours
+
+
+def calculate_overtime(entries: list[dict]) -> OvertimeTotals:
     """Allocate overtime by local work date across tasks, returning hours and cost per assignment.
 
     Entries without a local start are intentionally excluded. Daily limits count all
     recorded work, including work on assignments outside the displayed project.
     """
-    segments = []
-    for entry in entries:
-        if not entry.get("local_started_at"):
-            continue
-        start = datetime.fromisoformat(entry["local_started_at"])
-        end = start + timedelta(hours=float(Decimal(entry["hours"])))
-        while start < end:
-            boundary = datetime.combine(start.date() + timedelta(days=1), time())
-            stop = min(end, boundary)
-            segments.append((start, entry["id"], stop, entry))
-            start = stop
+    segments = [segment for entry in entries for segment in _entry_segments(entry)]
     daily = defaultdict(Decimal)
     totals = defaultdict(lambda: (Decimal(0), Decimal(0)))
     for start, _, end, entry in sorted(segments, key=lambda s: (s[0], s[1])):
-        schedule = WorkSchedule.model_validate(entry["work_schedule"])
-        hours = Decimal(str((end - start).total_seconds())) / Decimal(3600)
         key = (entry["user_id"], start.date())
-        if schedule.strategy == "daily_norm":
-            overtime = max(Decimal(0), daily[key] + hours - schedule.daily_hours) - max(
-                Decimal(0), daily[key] - schedule.daily_hours
-            )
-        else:
-            regular_seconds = 0.0
-            # An overnight shift can start on the preceding local date.
-            for offset in (-1, 0):
-                day = start.date() + timedelta(days=offset)
-                shift_start = datetime.combine(day, schedule.start)
-                shift_end = datetime.combine(day, schedule.end)
-                if shift_end <= shift_start:
-                    shift_end += timedelta(days=1)
-                regular_seconds += max(
-                    0, (min(end, shift_end) - max(start, shift_start)).total_seconds()
-                )
-            overtime = hours - Decimal(str(regular_seconds)) / Decimal(3600)
+        overtime, hours = _segment_overtime(start, end, entry, daily)
         daily[key] += hours
         assignment = entry["assignment_id"]
         previous_hours, previous_cost = totals[assignment]
@@ -80,9 +100,7 @@ def summarize_overtime(assignments: list, entries: list[dict]) -> OvertimeStatis
         member.hours += hours
         member.cost += cost
         if hours > 0:
-            member.assignments += 1
-            member.task_ids.append(assignment.task_id)
-            count += 1
+            count += _record_overtime_assignment(member, assignment)
     for member in members.values():
         member.task_ids = sorted(set(member.task_ids))
         member.hours = member.hours.quantize(Decimal("0.01"))
@@ -97,6 +115,12 @@ def summarize_overtime(assignments: list, entries: list[dict]) -> OvertimeStatis
         if members
         else Decimal(0),
     )
+
+
+def _record_overtime_assignment(member: OvertimeMember, assignment) -> int:
+    member.assignments += 1
+    member.task_ids.append(assignment.task_id)
+    return 1
 
 
 async def mark_overtime_estimates(

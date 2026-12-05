@@ -2,8 +2,10 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, TypeGuard
 
+from fastapi import Depends, HTTPException
+
 from app.executor.models import Executor
-from app.executor.repository import ExecutorRepoDeps
+from app.executor.repository import ExecutorRepoDeps, QualificationRepoDeps
 from app.executor.schema import (
     AddHoursToExecutorRequest,
     AddHoursToExecutorResponse,
@@ -11,6 +13,7 @@ from app.executor.schema import (
     OwnerChangeAssigneeHoursRequest,
     ReassignedUserTaskRequest,
     RemoveUserFromTaskRequest,
+    TaskActivityKind,
 )
 from app.overtime.schema import AssignmentScheduleRequest
 from app.overtime.service import mark_overtime_estimates
@@ -19,11 +22,12 @@ from app.task.access import require_qualified_roles
 from app.task.models import TaskActivity
 from app.user.models import TenantRole, User
 from app.user.repository import UserRepoDeps
-from fastapi import Depends, HTTPException
-from sqlalchemy import select
+
+MAX_HOURS_PER_ENTRY = Decimal(24)
+MAX_ASSIGNMENT_HOURS = Decimal("9999.99")
 
 
-def _is_active_assignee(user: User | None) -> TypeGuard[User]:
+def _is_assignable_user(user: User | None) -> TypeGuard[User]:
     if user is None:
         return False
     return user.is_active and user.role in (TenantRole.OWNER, TenantRole.TEAM)
@@ -37,7 +41,15 @@ def _is_current_assignment(
     return executor.id == assignment_id and not executor.removed
 
 
-def _has_assignment_version_conflict(
+def _is_current_active_assignment(executor: Executor | None) -> TypeGuard[Executor]:
+    if executor is None:
+        return False
+    if executor.removed:
+        return False
+    return executor.is_active
+
+
+def _is_stale_assignment_version(
     executor: Executor | None, version: int | None
 ) -> bool:
     if executor is None:
@@ -47,8 +59,36 @@ def _has_assignment_version_conflict(
     return executor.version != version
 
 
+def _hours_entry_assignment_id(details: dict) -> int | None:
+    value = details.get("assignment_id")
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _needs_overtime_recalculation(
+    local_started_at: datetime | None, details: dict
+) -> bool:
+    return local_started_at is not None or bool(details.get("local_started_at"))
+
+
+def _is_valid_hours_assignment(
+    assignment: Executor | None, entry: TaskActivity | None
+) -> TypeGuard[Executor]:
+    if assignment is None:
+        return False
+    if entry is None:
+        return False
+    if assignment.removed or not assignment.is_active:
+        return False
+    return _hours_entry_assignment_id(entry.details) == assignment.id
+
+
 def _is_assignee_in_tenant(user: User | None, tenant_id: int) -> TypeGuard[User]:
-    if not _is_active_assignee(user):
+    if not _is_assignable_user(user):
         return False
     return user.tenant_id == tenant_id
 
@@ -72,7 +112,7 @@ class ExecutorService:
             for_update=True,
             assignment_id=dto.assignment_id,
         )
-        if assignment is None or assignment.removed or not assignment.is_active:
+        if not _is_current_active_assignment(assignment):
             raise HTTPException(404, "Active assignment not found")
         assignment.work_schedule = (
             dto.work_schedule.model_dump(mode="json") if dto.work_schedule else None
@@ -82,10 +122,12 @@ class ExecutorService:
     def __init__(
         self,
         executor_repo: ExecutorRepoDeps,
+        qualification_repo: QualificationRepoDeps,
         user_repo: UserRepoDeps,
         project_repo: ProjectRepositoryDeps,
     ):
         self.executor_repo = executor_repo
+        self.qualification_repo = qualification_repo
         self.user_repo = user_repo
         self.project_repo = project_repo
 
@@ -115,13 +157,17 @@ class ExecutorService:
         repo = self.executor_repo
         session = repo.db_session
         try:
-            entry = await repo.get_hours_entry(event_id, task_id, user.tenant_id)
+            entry = await repo.get_hours_entry(
+                event_id, task_id, user.tenant_id, for_update=True
+            )
             if entry is None:
                 raise HTTPException(404, "Hours entry not found")
             if entry.details.get("user_id") != user.id:
                 raise HTTPException(403, "Cannot correct another assignee's hours")
-            if local_started_at is not None or entry.details.get("local_started_at"):
-                await repo.lock_work_tasks(user.tenant_id, user.id)
+            if _needs_overtime_recalculation(local_started_at, entry.details):
+                entry = await self._lock_and_reload_hours_entry(
+                    repo, event_id, task_id, user
+                )
             assignment = await repo.get_by_task_and_user(
                 task_id,
                 user.id,
@@ -129,30 +175,21 @@ class ExecutorService:
                 for_update=True,
                 assignment_id=entry.details.get("assignment_id"),
             )
-            entry = await repo.get_hours_entry(
-                event_id, task_id, user.tenant_id, for_update=True
-            )
-            if (
-                assignment is None
-                or assignment.removed
-                or not assignment.is_active
-                or entry is None
-                or entry.details.get("assignment_id") != assignment.id
-            ):
+            if not _is_valid_hours_assignment(assignment, entry):
                 raise HTTPException(404, "Active assignment not found")
             if not entry.details.get("edit_allowed"):
                 raise HTTPException(403, "Owner approval required")
-            previous = Decimal(entry.details["hours"])
+            previous = Decimal(entry.details.get("hours", "0"))
             previous_start = entry.details.get("local_started_at")
             corrected_start = (
                 local_started_at.isoformat()
                 if local_started_at is not None
                 else previous_start
             )
-            if corrected_start and hours > 24:
+            if corrected_start and hours > MAX_HOURS_PER_ENTRY:
                 raise HTTPException(422, "A work entry cannot exceed 24 hours")
             total = (assignment.hours or Decimal(0)) + hours - previous
-            if total < 0 or total > Decimal("9999.99"):
+            if total < 0 or total > MAX_ASSIGNMENT_HOURS:
                 raise HTTPException(409, "Correction conflicts with assignment total")
             assignment.hours = total
             entry.details = {
@@ -166,7 +203,7 @@ class ExecutorService:
                     task_id=task_id,
                     tenant_id=user.tenant_id,
                     actor_id=user.id,
-                    kind="hours_corrected",
+                    kind=TaskActivityKind.HOURS_CORRECTED.value,
                     details={
                         "entry_id": entry.id,
                         "user_id": user.id,
@@ -185,12 +222,33 @@ class ExecutorService:
                 )
             )
             if entry.details.get("local_started_at"):
-                await session.flush()
-                await mark_overtime_estimates(repo, user.id, user.tenant_id, user.id)
+                await self._recalculate_overtime(repo, user)
             await repo.save(assignment)
         except Exception:
             await session.rollback()
             raise
+
+    async def _reload_hours_entry_after_lock(
+        self, repo, event_id: int, task_id: int, tenant_id: int
+    ) -> TaskActivity:
+        entry = await repo.get_hours_entry(
+            event_id, task_id, tenant_id, for_update=True
+        )
+        if entry is None:
+            raise HTTPException(404, "Hours entry not found")
+        return entry
+
+    async def _lock_and_reload_hours_entry(
+        self, repo, event_id: int, task_id: int, user: User
+    ) -> TaskActivity:
+        await repo.lock_work_tasks(user.tenant_id, user.id)
+        return await self._reload_hours_entry_after_lock(
+            repo, event_id, task_id, user.tenant_id
+        )
+
+    async def _recalculate_overtime(self, repo, user: User) -> None:
+        await repo.db_session.flush()
+        await mark_overtime_estimates(repo, user.id, user.tenant_id, user.id)
 
     def record_assignment(
         self, executor: Executor, actor_id: int, kind: str, reason: str | None = None
@@ -210,17 +268,27 @@ class ExecutorService:
             )
         )
 
-    async def get_user_hourly_rate(self, task_id: int, user_id: int, tenant_id):
+    async def resolve_hourly_rate(
+        self,
+        task_id: int,
+        user_id: int,
+        tenant_id: int,
+        assignment_id: int | None = None,
+        role_in_task: str | None = None,
+    ) -> int | None:
+        """Return the stored rate for a specific assignment or role."""
         existing = await self.executor_repo.get_by_task_and_user(
             task_id=task_id,
             user_id=user_id,
             tenant_id=tenant_id,
+            assignment_id=assignment_id,
+            role_in_task=role_in_task,
         )
         return existing.hourly_rate if existing is not None else None
 
-    async def change_hours_to_task(
-        self, tenant_id, dto: OwnerChangeAssigneeHoursRequest
-    ):
+    async def update_planned_hours(
+        self, tenant_id: int, dto: OwnerChangeAssigneeHoursRequest
+    ) -> Executor | None:
         existing = await self.executor_repo.get_by_task_and_user(
             task_id=dto.task_id,
             user_id=dto.user_id,
@@ -256,7 +324,7 @@ class ExecutorService:
             raise HTTPException(404, "Task not found")
 
         existing_user = await self.user_repo.get_by_login(dto.login, tenant_id)
-        if not _is_active_assignee(existing_user):
+        if not _is_assignable_user(existing_user):
             raise HTTPException(404, "Assignee not found")
         existing = await self.executor_repo.get_by_task_and_user(
             task_id=dto.task_id,
@@ -267,41 +335,29 @@ class ExecutorService:
         )
         if existing is not None and not existing.removed:
             raise HTTPException(409, "User is already assigned to this task")
-        if _has_assignment_version_conflict(existing, dto.version):
+        if _is_stale_assignment_version(existing, dto.version):
             raise HTTPException(409, "Assignment version is out of date")
-        # Если была soft-deleted запись — реактивируем её, а не создаём дубль
-        if existing is not None and existing.removed:
-            if existing.role_in_task != dto.role_in_task:
-                raise HTTPException(
-                    409, "Cannot change the role of a historical assignment"
-                )
-            existing.removed = False
-            existing.remove_reason = None
-            existing.role_in_task = dto.role_in_task
-            self.record_assignment(existing, user_id, "reassigned")
-            if existing.hours and dto.hours:
-                existing.hours = existing.hours + dto.hours
-            elif dto.hours:
-                existing.hours = dto.hours
-            existing.planned = dto.planned
-            # Reactivation retains the historical rate attached to recorded hours.
-            return await self.executor_repo.save(existing), existing_user
-
-        existing_roles = list(
-            await self.executor_repo.db_session.execute(
-                select(Executor.user_id, Executor.role_in_task).where(
-                    Executor.task_id == dto.task_id,
-                    Executor.tenant_id == tenant_id,
-                    Executor.user_id == existing_user.id,
-                )
-            )
+        existing_roles = await self.executor_repo.get_user_roles_on_task(
+            dto.task_id, tenant_id, existing_user.id
         )
-        await require_qualified_roles(
-            self.executor_repo.db_session,
-            tenant_id,
-            [(existing_user.id, dto.role_in_task)],
+        assignments = [(existing_user.id, dto.role_in_task)]
+        qualified = await self.qualification_repo.get_qualified_roles(
+            tenant_id, {existing_user.id}
+        )
+        require_qualified_roles(
+            assignments,
+            qualified,
             existing_roles,
         )
+        if existing is not None and existing.removed:
+            return await self._reactivate_assignment(
+                existing, existing_user, user_id, dto
+            )
+        hourly_rate = dto.hourly_rate
+        if hourly_rate is None:
+            hourly_rate = await self.project_repo.get_hourly_rate(
+                tenant_id, task.project_id, existing_user.id, dto.role_in_task
+            )
         executor = Executor(
             tenant_id=tenant_id,
             task_id=dto.task_id,
@@ -309,15 +365,31 @@ class ExecutorService:
             role_in_task=dto.role_in_task,
             hours=dto.hours,
             planned=dto.planned,
-            hourly_rate=await self.project_repo.get_hourly_rate(
-                tenant_id, task.project_id, existing_user.id, dto.role_in_task
-            ),
+            hourly_rate=hourly_rate,
             removed=False,
             assigned_by=user_id,  # кто назначил — текущий пользователь
         )
         self.record_assignment(executor, user_id, "assigned")
         refreshed_executor = await self.executor_repo.save(executor)
         return refreshed_executor, existing_user
+
+    async def _reactivate_assignment(
+        self,
+        existing: Executor,
+        user: User,
+        actor_id: int,
+        dto: CreateExecutorRequest,
+    ) -> tuple[Executor, User]:
+        """Restore a validated historical assignment while preserving its rate."""
+        existing.removed = False
+        existing.remove_reason = None
+        self.record_assignment(existing, actor_id, "reassigned")
+        if existing.hours and dto.hours:
+            existing.hours += dto.hours
+        elif dto.hours:
+            existing.hours = dto.hours
+        existing.planned = dto.planned
+        return await self.executor_repo.save(existing), user
 
     # -------- Soft Delete User (removed=True) ------------
 
@@ -365,10 +437,22 @@ class ExecutorService:
         if not _is_assignee_in_tenant(user, tenant_id):
             raise HTTPException(404, "Assignee not found")
 
+        await self._ensure_assignment_role_is_qualified(
+            tenant_id, user, executor.role_in_task
+        )
+
         executor.removed = False
         executor.reassigned_reason = dto.reassigned_reason
         self.record_assignment(executor, actor_id, "reassigned", dto.reassigned_reason)
         return await self.executor_repo.save(executor)
+
+    async def _ensure_assignment_role_is_qualified(
+        self, tenant_id: int, user: User, role: str
+    ) -> None:
+        qualified = await self.qualification_repo.get_qualified_roles(
+            tenant_id, {user.id}
+        )
+        require_qualified_roles([(user.id, role)], qualified)
 
     async def get_executors(self, user: User, only_active=True):
         return await self.executor_repo.get_all_executors(user, only_active)
@@ -376,10 +460,11 @@ class ExecutorService:
 
 def get_executor_service(
     executor_repo: ExecutorRepoDeps,
+    qualification_repo: QualificationRepoDeps,
     user_repo: UserRepoDeps,
     project_repo: ProjectRepositoryDeps,
 ):
-    return ExecutorService(executor_repo, user_repo, project_repo)
+    return ExecutorService(executor_repo, qualification_repo, user_repo, project_repo)
 
 
 async def get_assignment_hours_response(

@@ -2,7 +2,6 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from app.shared.db import Base
 from sqlalchemy import (
     JSON,
     Boolean,
@@ -16,6 +15,8 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.shared.db import Base
 
 if TYPE_CHECKING:
     from app.task.models import Task
@@ -81,8 +82,11 @@ class Executor(Base):
         from app.overtime.schema import WorkSchedule
 
         return (
+            # расписание конкретного исполнителя
             self.work_schedule
+            # расписание пользователя, который является исполнителем
             or getattr(self.user, "work_schedule", None)
+            # по умолчанию
             or WorkSchedule().model_dump(mode="json")
         )
 

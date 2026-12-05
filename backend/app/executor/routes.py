@@ -1,5 +1,7 @@
 import logging
 
+from fastapi import APIRouter, HTTPException, Query
+
 from app.executor.schema import (
     AddHoursToExecutorRequest,
     AddHoursToExecutorResponse,
@@ -27,7 +29,6 @@ from app.overtime.schema import AssignmentScheduleRequest
 from app.planned_hours.routes import router as planned_hours_router
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.user.service import UserServiceDeps
-from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter(prefix="/v1/executor", tags=["Executors"])
 router.include_router(planned_hours_router)
@@ -116,7 +117,7 @@ async def change_hours_to_executor(
 ):
     access.require_owner()
     await access.require_task(dto.task_id)
-    executor = await service.change_hours_to_task(current_user.tenant_id, dto)
+    executor = await service.update_planned_hours(current_user.tenant_id, dto)
     if executor is None:
         raise HTTPException(404, "Executor not exists")
     totals = await get_assignment_hours_response(

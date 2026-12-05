@@ -256,6 +256,106 @@ def test_task_selection_risk_notifications_and_tenant_threshold(knowledge_api):
     assert client.get("/v1/knowledge/notifications").json() == []
 
 
+def test_project_needs_can_be_listed_and_closed_with_project_access(knowledge_api):
+    client, actor, _engine = knowledge_api
+    actor["id"] = 4
+    entry = client.post(
+        "/v1/project/1/knowledge",
+        json={"title": "Need", "description": "Need details"},
+    ).json()
+    assert client.put(
+        "/v1/task/1/knowledge", json={"knowledge_ids": [entry["id"]]}
+    ).status_code == 204
+    needs_url = "/v1/project/1/knowledge/needs"
+    needs = client.get(needs_url)
+    assert needs.status_code == 200
+    assert needs.json() == [{
+        "user_id": 4,
+        "task_id": 1,
+        "task_title": "Task 1",
+        "knowledge_id": entry["id"],
+        "knowledge_title": "Need",
+        "status": "open",
+    }]
+    actor["id"] = 1
+    assert client.get(needs_url).json()[0]["user_id"] == 4
+    update_url = f"{needs_url}/1/{entry['id']}"
+    assert client.patch(update_url, json={"status": "satisfied", "user_id": 4}).status_code == 204
+    actor["id"] = 4
+    assert client.get(needs_url).json()[0]["status"] == "satisfied"
+    assert client.patch(update_url, json={"status": "open", "user_id": 5}).status_code == 403
+    assert client.get("/v1/project/2/knowledge/needs").status_code == 404
+
+
+def test_knowledge_archive_restore_and_delete_permissions(knowledge_api):
+    client, actor, _engine = knowledge_api
+    actor["id"] = 4
+    entry = client.post(
+        "/v1/project/1/knowledge",
+        json={"title": "Archive me", "description": "Details"},
+    ).json()
+    archive_url = f"/v1/project/1/knowledge/{entry['id']}/archive"
+    delete_url = f"/v1/project/1/knowledge/{entry['id']}"
+    actor["id"] = 5
+    assert client.patch(archive_url, params={"archived": True}).status_code == 403
+    assert client.delete(delete_url).status_code == 403
+    actor["id"] = 4
+    assert client.patch(archive_url, params={"archived": True}).status_code == 204
+    assert client.get("/v1/project/1/knowledge").json()[0]["is_archived"] is True
+    actor["id"] = 1
+    assert client.patch(archive_url, params={"archived": False}).status_code == 204
+    assert client.get("/v1/project/1/knowledge").json()[0]["is_archived"] is False
+    assert client.delete(delete_url).status_code == 204
+    assert client.get("/v1/project/1/knowledge").json() == []
+    assert client.delete(delete_url).status_code == 404
+
+
+def test_project_activity_is_visible_independently_of_unread_notifications(knowledge_api):
+    client, actor, _engine = knowledge_api
+    actor["id"] = 4
+    entry = client.post(
+        "/v1/project/1/knowledge",
+        json={"title": "Timeline entry", "description": "Details"},
+    ).json()
+    assert client.put(
+        "/v1/task/1/knowledge", json={"knowledge_ids": [entry["id"]]}
+    ).status_code == 204
+    question = client.post(
+        f"/v1/project/1/knowledge/{entry['id']}/questions",
+        json={"text": "Timeline question", "task_id": 1},
+    ).json()
+    answer = client.post(
+        f"/v1/project/1/knowledge/questions/{question['id']}/answers",
+        json={"text": "Timeline answer"},
+    ).json()
+    assert answer["text"] == "Timeline answer"
+    assert client.post(
+        f"/v1/project/1/knowledge/questions/{question['id']}/resolve",
+        json={"accepted_answer_id": answer["id"]},
+    ).status_code == 204
+    assert client.patch(
+        f"/v1/project/1/knowledge/needs/1/{entry['id']}",
+        json={"status": "satisfied"},
+    ).status_code == 204
+    actor["id"] = 1
+    notifications = client.get("/v1/knowledge/events").json()
+    for notification in notifications:
+        client.post(f"/v1/knowledge/events/{notification['id']}/read")
+    actor["id"] = 4
+    activity = client.get("/v1/project/1/knowledge/activity")
+    assert activity.status_code == 200
+    assert {item["kind"] for item in activity.json()} >= {
+        "knowledge_created",
+        "question_created",
+        "answer_created",
+        "question_resolved",
+        "task_need_added",
+        "task_need_satisfied",
+    }
+    assert all(item["knowledge_title"] == "Timeline entry" for item in activity.json())
+    assert client.get("/v1/project/2/knowledge/activity").status_code == 404
+
+
 def test_selection_permissions_other_projects_and_removed_executors(knowledge_api):
     client, actor, engine = knowledge_api
     create_question(client)

@@ -24,6 +24,7 @@ export default function TaskKnowledgeSelection({ taskId, projectId, scope }: { t
 		await Promise.all([
 			client.invalidateQueries({ queryKey: ['task-knowledge', taskId] }),
 			client.invalidateQueries({ queryKey: ['knowledge-notifications'] }),
+			client.invalidateQueries({ queryKey: ['knowledge-activity', projectId] }),
 			client.invalidateQueries({ queryKey: ['tasks'] })
 		]);
 		router.refresh();

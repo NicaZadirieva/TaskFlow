@@ -34,7 +34,6 @@ def test_project_rates_are_scoped_and_recalculate_assignments(api):  # noqa: F81
         "role_in_task": "Backend",
         "hours": 2,
         "planned": 3,
-        "hourly_rate": 1,
     }
     assigned = client.post("/v1/executor/create", json=payload)
     assert assigned.status_code == 201

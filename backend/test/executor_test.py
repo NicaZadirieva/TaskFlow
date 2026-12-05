@@ -266,7 +266,6 @@ class TestRoutes:
         )
 
         mock_service.add_hours_to_task.return_value = mock_executor
-        mock_service.get_user_hourly_rate.return_value = 100
         mock_service.get_all_hours.return_value = 50
         mock_service.get_all_planned_hours.return_value = 40
 
@@ -296,9 +295,6 @@ class TestRoutes:
         assert args[1].id == 1
         assert args[1].today_hours_to_add == Decimal("2.5")
 
-        mock_service.get_user_hourly_rate.assert_awaited_once_with(
-            10, 2, mock_current_user.tenant_id
-        )
         mock_service.get_all_hours.assert_awaited_once_with(
             mock_executor.task_id, tenant_id=mock_current_user.tenant_id
         )
@@ -326,8 +322,7 @@ class TestRoutes:
             planned=Decimal("4.0"),
         )
 
-        mock_service.change_hours_to_task.return_value = mock_executor
-        mock_service.get_user_hourly_rate.return_value = 100
+        mock_service.update_planned_hours.return_value = mock_executor
         mock_service.get_all_hours.return_value = 40
         mock_service.get_all_planned_hours.return_value = 20
 
@@ -351,8 +346,8 @@ class TestRoutes:
             "all_planned": "20",
         }
 
-        mock_service.change_hours_to_task.assert_awaited_once()
-        args, _kwargs = mock_service.change_hours_to_task.call_args
+        mock_service.update_planned_hours.assert_awaited_once()
+        args, _kwargs = mock_service.update_planned_hours.call_args
         assert args[0] == mock_current_user.tenant_id
         assert isinstance(args[1], OwnerChangeAssigneeHoursRequest)
         assert args[1].hours == 8

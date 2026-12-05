@@ -7,7 +7,6 @@ from app.user.models import User
 from app.user.service import UserServiceDeps
 
 
-# TODO: проверка на tenant_id
 async def get_current_user(
     service: UserServiceDeps,
     jwt: Annotated[str | None, Cookie()] = None,

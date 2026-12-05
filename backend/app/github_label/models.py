@@ -41,8 +41,6 @@ class GithubLabel(Base):
 
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     # hex без '#' — например 'ff0000'
-    # TODO: на будущее color: Mapped[str] = mapped_column(String(6), nullable=False)
-
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -2,18 +2,25 @@ import csv
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
+from functools import partial
 from io import BytesIO, StringIO
 from itertools import combinations
 from typing import Annotated
 from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from fastapi import Depends, HTTPException
+
 from app.executor.models import Executor
+from app.executor.repository import QualificationRepoDeps
 from app.github_label.models import GithubLabel
 from app.github_label.repository import GithubLabelRepoDeps
-from app.project.models import ProjectRate
+from app.project.models import Project, ProjectRate
 from app.project.repository import ProjectRepositoryDeps
-from app.project.schema import ProjectQualificationSettings
+from app.project.schema import (
+    ProjectQualificationCoefficient,
+    ProjectQualificationSettings,
+)
 from app.shared.settings import settings
 from app.task.access import (
     require_assignees_in_tenant,
@@ -41,7 +48,6 @@ from app.task.schema import (
     UserShortOut,
 )
 from app.user.models import TenantRole, User
-from fastapi import Depends, HTTPException
 
 from .repository import TaskRepoDeps
 
@@ -78,6 +84,115 @@ def _export_due_date(value: datetime | None, format: str) -> str:
     )
 
 
+def _is_excel_date_cell(
+    row_index: int, column_index: int, value: str, date_column: int | None
+) -> bool:
+    return row_index > 0 and column_index == date_column and bool(value)
+
+
+def _write_excel_date_cell(row, value: str) -> None:
+    cell = SubElement(row, "c", s="1")
+    SubElement(cell, "v").text = value
+
+
+def _write_excel_text_cell(row, value: str) -> None:
+    cell = SubElement(row, "c", t="inlineStr", s="0")
+    text = SubElement(SubElement(cell, "is"), "t", {"xml:space": "preserve"})
+    text.text = _xml_text(value)
+
+
+def _write_excel_row(row, row_index: int, values: list[str], date_column: int | None) -> None:
+    for column_index, value in enumerate(values):
+        if _is_excel_date_cell(row_index, column_index, value, date_column):
+            _write_excel_date_cell(row, value)
+        else:
+            _write_excel_text_cell(row, value)
+
+
+def _is_current_executor(executor: Executor) -> bool:
+    return executor.is_active and not executor.removed
+
+
+def _task_export_row(task: Task, format: str) -> list[str]:
+    return [
+        str(task.id),
+        task.title,
+        task.description or "",
+        task.status.value,
+        task.priority.value,
+        _export_due_date(task.due_date, format),
+        ", ".join(executor.name for executor in task.executors if _is_current_executor(executor)),
+        ", ".join(tag.name for tag in task.tags),
+        "Да" if task.estimation_failed else "Нет",
+    ]
+
+
+def _export_tasks_csv(rows: list[list[str]]) -> bytes:
+    output = StringIO(newline="")
+    writer = csv.writer(output, delimiter=";")
+    writer.writerows([[_csv_text(cell) for cell in row] for row in rows])
+    return output.getvalue().encode("utf-8-sig")
+
+
+def _filter_is_ignored_by_ids(filters: TaskFilters, key: str) -> bool:
+    ignored_keys = {"q", "priority", "status", "deadline", "tag_ids"}
+    return filters.ids is not None and key in ignored_keys
+
+
+def _filter_display_value(filters: TaskFilters, key: str, value) -> str:
+    if _filter_is_ignored_by_ids(filters, key):
+        return "Не применяется при выборе по ID задач"
+    if isinstance(value, list):
+        return ", ".join(str(item) for item in value) or "Пустая выборка"
+    if value is None or value == "":
+        return "Не задан"
+    return str(value)
+
+
+def _display_user_ids(filters: TaskFilters, user_ids: list[int] | None) -> str:
+    if filters.ids is not None:
+        return "Не применяется при выборе по ID задач"
+    if not user_ids:
+        return "Не задан"
+    return ", ".join(str(item) for item in user_ids)
+
+
+def _task_export_filter_rows(
+    filters: TaskFilters, user_ids: list[int] | None
+) -> list[list[str]]:
+    labels = {
+        "ids": "ID задач",
+        "q": "Поиск",
+        "priority": "Приоритет",
+        "status": "Статус",
+        "deadline": "Срок",
+        "tag_ids": "ID тегов",
+        "sort_by": "Сортировка",
+        "sort_order": "Порядок сортировки",
+        "offset": "Пропущено задач",
+        "limit": "Размер страницы",
+    }
+    values = filters.model_dump(mode="json")
+    filter_rows = [["Фильтр", "Значение"]]
+    for key, label in labels.items():
+        filter_rows.append([label, _filter_display_value(filters, key, values[key])])
+    filter_rows.append(["ID исполнителей", _display_user_ids(filters, user_ids)])
+    return filter_rows
+
+
+def _is_current_task_assignee(executor: Executor, user: User) -> bool:
+    return (
+        executor.user_id == user.id
+        and executor.tenant_id == user.tenant_id
+        and executor.is_active
+        and not executor.removed
+    )
+
+
+def _has_current_task_assignment(task: Task, user: User) -> bool:
+    return any(_is_current_task_assignee(executor, user) for executor in task.executors)
+
+
 def _xlsx_sheet(
     rows: list[list[str]], *, task_filters: bool = False, date_column: int | None = None
 ) -> bytes:
@@ -86,15 +201,7 @@ def _xlsx_sheet(
     data = SubElement(sheet, "sheetData")
     for row_index, values in enumerate(rows):
         row = SubElement(data, "row")
-        for column_index, value in enumerate(values):
-            if row_index > 0 and column_index == date_column and value:
-                cell = SubElement(row, "c", s="1")
-                SubElement(cell, "v").text = value
-                continue
-            # Explicit strings keep task content literal, including formula prefixes.
-            cell = SubElement(row, "c", t="inlineStr", s="0")
-            text = SubElement(SubElement(cell, "is"), "t", {"xml:space": "preserve"})
-            text.text = _xml_text(value)
+        _write_excel_row(row, row_index, values, date_column)
     if task_filters and rows:
         SubElement(sheet, "autoFilter", ref=f"A1:{chr(64 + len(rows[0]))}{len(rows)}")
     return tostring(sheet, encoding="utf-8", xml_declaration=True)
@@ -187,9 +294,7 @@ def _qualified_estimates(
     policy: EstimateQualification,
     coefficients: dict[tuple[str, int | None], Decimal],
 ) -> list[EstimateExecutorOut]:
-    if policy.minimum_level is not None and (
-        level is None or level < policy.minimum_level
-    ):
+    if _qualification_is_below_minimum(level, policy.minimum_level):
         return []
     risk = "unknown"
     if level is not None:
@@ -204,10 +309,98 @@ def _qualified_estimates(
     return estimates
 
 
+def _qualification_is_below_minimum(
+    level: int | None, minimum_level: int | None
+) -> bool:
+    if minimum_level is None:
+        return False
+    return level is None or level < minimum_level
+
+
 def _qualification_score(choice: list[EstimateExecutorOut]) -> Decimal:
     # Normalize across people so adding a person cannot improve the score alone.
     scores = [item.qualification.score for item in choice if item.qualification]
     return -sum(scores, Decimal(0)) / len(scores) if scores else Decimal(0)
+
+
+def _uses_project_qualification_settings(project: Project | None) -> bool:
+    return (
+        settings.FIT_ESTIMATE_QUALIFICATION_ENABLED
+        and project is not None
+        and bool(project.qualification_settings)
+    )
+
+
+def _has_project_coefficients(settings: ProjectQualificationSettings) -> bool:
+    return settings.mode == "coefficients" and bool(settings.coefficients)
+
+
+def _project_coefficients(
+    entries: list[ProjectQualificationCoefficient],
+) -> dict[tuple[str, int | None], Decimal]:
+    return {
+        (entry.role, entry.level): entry.coefficient
+        for entry in entries
+    }
+
+
+def _apply_project_coefficients(
+    qualification: EstimateQualification | None,
+    entries: list[ProjectQualificationCoefficient],
+) -> tuple[EstimateQualification, dict[tuple[str, int | None], Decimal]]:
+    if qualification is None:
+        qualification = EstimateQualification()
+    return qualification, _project_coefficients(entries)
+
+
+def _filter_candidate_qualifications(
+    candidate: User,
+    estimates: list[EstimateExecutorOut],
+    qualification: EstimateQualification,
+    coefficients: dict[tuple[str, int | None], Decimal],
+) -> list[EstimateExecutorOut]:
+    levels = {entry["role"]: entry["level"] for entry in candidate.qualifications}
+    qualified_estimates = []
+    for estimate in estimates:
+        qualified_estimates.extend(
+            _qualified_estimates(
+                [estimate],
+                levels.get(estimate.role_in_task),
+                qualification,
+                coefficients,
+            )
+        )
+    return qualified_estimates
+
+
+def _qualified_candidate_sort_key(item: EstimateExecutorOut) -> tuple:
+    return (_qualification_score([item]), item.user_id, item.role_in_task)
+
+
+def _sort_qualified_candidates(candidates: list[EstimateExecutorOut]) -> None:
+    candidates.sort(key=_qualified_candidate_sort_key)
+
+
+def _select_estimate_additions(
+    candidates: list[EstimateExecutorOut],
+    requirements: list[EstimateRoleRequirement],
+    hours: Decimal,
+    budget: Decimal,
+) -> list[EstimateExecutorOut]:
+    if requirements:
+        return _required_additions(candidates, requirements, hours, budget)
+    return _best_additions(candidates, hours, budget)
+
+
+def _estimate_choice_score(
+    choice: list[EstimateExecutorOut], budget: Decimal
+) -> tuple:
+    return (
+        abs(_planned_budget(choice) - budget),
+        _qualification_score(choice),
+        len(choice),
+        tuple((item.user_id, item.role_in_task) for item in choice),
+    )
 
 
 def _best_additions(
@@ -215,15 +408,7 @@ def _best_additions(
 ) -> list[EstimateExecutorOut]:
     if hours <= 0 or not candidates:
         return []
-
-    def score(choice: list[EstimateExecutorOut]) -> tuple:
-        return (
-            abs(_planned_budget(choice) - budget),
-            _qualification_score(choice),
-            len(choice),
-            tuple((item.user_id, item.role_in_task) for item in choice),
-        )
-
+    score = partial(_estimate_choice_score, budget=budget)
     best = min(
         ([candidate.model_copy(update={"planned": hours})] for candidate in candidates),
         key=score,
@@ -248,20 +433,8 @@ def _required_additions(
     if hours < Decimal("0.01") * len(slots):
         raise HTTPException(422, "Not enough remaining hours for requested assignees")
     matched: dict[int, tuple[int, EstimateExecutorOut]] = {}
-
-    def match(slot: int, visited: set[int]) -> bool:
-        for candidate in candidates:
-            if candidate.role_in_task != slots[slot] or candidate.user_id in visited:
-                continue
-            visited.add(candidate.user_id)
-            previous = matched.get(candidate.user_id)
-            if previous is None or match(previous[0], visited):
-                matched[candidate.user_id] = (slot, candidate)
-                return True
-        return False
-
     for slot in range(len(slots)):
-        if not match(slot, set()):
+        if not _match_role_slot(slot, slots, candidates, matched, set()):
             raise HTTPException(
                 422, "Not enough eligible assignees for requested roles"
             )
@@ -287,6 +460,33 @@ def _required_additions(
         )
         first.planned, second.planned = best[0].planned, best[1].planned
     return additions
+
+
+def _match_role_slot(
+    slot: int,
+    slots: list[str],
+    candidates: list[EstimateExecutorOut],
+    matched: dict[int, tuple[int, EstimateExecutorOut]],
+    visited: set[int],
+) -> bool:
+    for candidate in candidates:
+        if not _is_candidate_for_role_slot(candidate, slots[slot], visited):
+            continue
+        visited.add(candidate.user_id)
+        previous = matched.get(candidate.user_id)
+        if previous is not None and not _match_role_slot(
+            previous[0], slots, candidates, matched, visited
+        ):
+            continue
+        matched[candidate.user_id] = (slot, candidate)
+        return True
+    return False
+
+
+def _is_candidate_for_role_slot(
+    candidate: EstimateExecutorOut, role: str, visited: set[int]
+) -> bool:
+    return candidate.role_in_task == role and candidate.user_id not in visited
 
 
 def _candidate_estimates(
@@ -324,85 +524,13 @@ class TaskService:
     ) -> bytes:
         """Export the accessible filtered page as CSV or XLSX, preserving list order."""
         page = await self.list_tasks(user, filters, user_ids)
-        rows = [
-            [
-                "ID",
-                "Название",
-                "Описание",
-                "Статус",
-                "Приоритет",
-                "Срок",
-                "Исполнители",
-                "Теги",
-                "Неудачная оценка",
-            ]
-        ]
-        for task in page.items:
-            rows.append(
-                [
-                    str(task.id),
-                    task.title,
-                    task.description or "",
-                    task.status.value,
-                    task.priority.value,
-                    _export_due_date(task.due_date, format),
-                    ", ".join(
-                        executor.name
-                        for executor in task.executors
-                        if executor.is_active and not executor.removed
-                    ),
-                    ", ".join(tag.name for tag in task.tags),
-                    "Да" if task.estimation_failed else "Нет",
-                ]
-            )
+        rows = [["ID", "Название", "Описание", "Статус", "Приоритет", "Срок", "Исполнители", "Теги", "Неудачная оценка"]]
+        rows.extend(_task_export_row(task, format) for task in page.items)
         if user.role != TenantRole.OWNER:
             rows = [row[:-1] for row in rows]
         if format == "csv":
-            output = StringIO(newline="")
-            writer = csv.writer(output, delimiter=";")
-            writer.writerows([[_csv_text(cell) for cell in row] for row in rows])
-            return output.getvalue().encode("utf-8-sig")
-        labels = {
-            "ids": "ID задач",
-            "q": "Поиск",
-            "priority": "Приоритет",
-            "status": "Статус",
-            "deadline": "Срок",
-            "tag_ids": "ID тегов",
-            "sort_by": "Сортировка",
-            "sort_order": "Порядок сортировки",
-            "offset": "Пропущено задач",
-            "limit": "Размер страницы",
-        }
-        filter_rows = [["Фильтр", "Значение"]]
-        values = filters.model_dump(mode="json")
-        for key, label in labels.items():
-            value = values[key]
-            if filters.ids is not None and key in (
-                "q",
-                "priority",
-                "status",
-                "deadline",
-                "tag_ids",
-            ):
-                display = "Не применяется при выборе по ID задач"
-            elif isinstance(value, list):
-                display = ", ".join(str(item) for item in value) or "Пустая выборка"
-            elif value is None or value == "":
-                display = "Не задан"
-            else:
-                display = str(value)
-            filter_rows.append([label, display])
-        filter_rows.append(
-            [
-                "ID исполнителей",
-                "Не применяется при выборе по ID задач"
-                if filters.ids is not None
-                else ", ".join(str(item) for item in user_ids)
-                if user_ids
-                else "Не задан",
-            ]
-        )
+            return _export_tasks_csv(rows)
+        filter_rows = _task_export_filter_rows(filters, user_ids)
         return _xlsx_workbook(rows, filter_rows)
 
     async def get_deadline_warnings(self, user: User) -> list[TaskDeadlineWarning]:
@@ -429,10 +557,12 @@ class TaskService:
     def __init__(
         self,
         task_repo: TaskRepoDeps,
+        qualification_repo: QualificationRepoDeps,
         github_label_repo: GithubLabelRepoDeps,
         project_repo: ProjectRepositoryDeps,
     ):
         self.task_repo = task_repo
+        self.qualification_repo = qualification_repo
         self.github_label_repo = github_label_repo
         self.project_repo = project_repo
 
@@ -448,12 +578,8 @@ class TaskService:
         task = await self.task_repo.get_by_id(task_id, user, for_update=True)
         if task is None:
             raise HTTPException(404, "Task not found")
-        if user.role != TenantRole.OWNER and not any(
-            executor.user_id == user.id
-            and executor.tenant_id == user.tenant_id
-            and executor.is_active
-            and not executor.removed
-            for executor in task.executors
+        if user.role != TenantRole.OWNER and not _has_current_task_assignment(
+            task, user
         ):
             raise HTTPException(403, "Owner or active assignee access required")
         if task.version != dto.version:
@@ -538,85 +664,125 @@ class TaskService:
         user_id: int,
         dto: CreateTaskRequest,
     ) -> Task:
-        session = self.task_repo.db_session
         try:
-            if dto.project_id is not None:
-                await require_project_in_tenant(session, dto.project_id, tenant_id)
-            if dto.executors:
-                assignee_ids = {executor.user_id for executor in dto.executors}
-                await require_assignees_in_tenant(session, assignee_ids, tenant_id)
+            return await self._create_task_flow(tenant_id, user_id, dto)
+        except Exception:
+            await self.task_repo.db_session.rollback()
+            raise
 
-            task = Task(
+    async def _create_task_flow(
+        self, tenant_id: int, user_id: int, dto: CreateTaskRequest
+    ) -> Task:
+        session = self.task_repo.db_session
+        await self._validate_task_creation(tenant_id, dto)
+        task = self._build_task(tenant_id, user_id, dto)
+        new_task = await self.task_repo.save(task, commit=False)
+        self._record_task_creation(new_task, tenant_id, user_id, dto.executors or [])
+        await self._attach_task_tags(new_task.id, tenant_id, dto)
+        if dto.executors:
+            session.add_all(await self._create_executors(new_task, user_id, dto.executors))
+        await session.commit()
+        return new_task
+
+    async def _validate_task_creation(
+        self, tenant_id: int, dto: CreateTaskRequest
+    ) -> None:
+        session = self.task_repo.db_session
+        if dto.project_id is not None:
+            await require_project_in_tenant(session, dto.project_id, tenant_id)
+        if dto.executors:
+            await self._validate_task_assignees(tenant_id, dto.executors)
+
+    async def _validate_task_assignees(
+        self, tenant_id: int, assignments: list[CreateTaskExecutor]
+    ) -> None:
+        assignee_ids = {assignment.user_id for assignment in assignments}
+        await require_assignees_in_tenant(
+            self.task_repo.db_session, assignee_ids, tenant_id
+        )
+
+    @staticmethod
+    def _build_task(
+        tenant_id: int, user_id: int, dto: CreateTaskRequest
+    ) -> Task:
+        return Task(
+            tenant_id=tenant_id,
+            created_by=user_id,
+            title=dto.title,
+            project_id=dto.project_id,
+            description=dto.description,
+            status=dto.status,
+            priority=dto.priority,
+            due_date=dto.due_date,
+            estimated_budget=dto.estimated_budget,
+            actual_budget=dto.actual_budget,
+            estimated_hours=dto.estimated_hours,
+            actual_hours=dto.actual_hours,
+            note=dto.note,
+            task_images=dto.task_images,
+            executors=[],
+        )
+
+    def _record_task_creation(
+        self,
+        task: Task,
+        tenant_id: int,
+        user_id: int,
+        assignments: list[CreateTaskExecutor],
+    ) -> None:
+        session = self.task_repo.db_session
+        session.add(
+            TaskActivity(
+                task_id=task.id,
                 tenant_id=tenant_id,
-                created_by=user_id,
-                title=dto.title,
-                project_id=dto.project_id,
-                description=dto.description,
-                status=dto.status,
-                priority=dto.priority,
-                due_date=dto.due_date,
-                estimated_budget=dto.estimated_budget,
-                actual_budget=dto.actual_budget,
-                estimated_hours=dto.estimated_hours,
-                actual_hours=dto.actual_hours,
-                note=dto.note,
-                task_images=dto.task_images,
-                executors=[],
+                actor_id=user_id,
+                kind="status",
+                details={"from": None, "to": task.status.value},
             )
-            new_task = await self.task_repo.save(task, commit=False)
-            session.add(
+        )
+        session.add_all(
+            [
                 TaskActivity(
-                    task_id=new_task.id,
+                    task_id=task.id,
                     tenant_id=tenant_id,
                     actor_id=user_id,
-                    kind="status",
-                    details={"from": None, "to": dto.status.value},
+                    kind="assigned",
+                    details={
+                        "user_id": assignment.user_id,
+                        "role": assignment.role_in_task,
+                        "name": assignment.login,
+                    },
                 )
-            )
-            for assignment in dto.executors or []:
-                session.add(
-                    TaskActivity(
-                        task_id=new_task.id,
-                        tenant_id=tenant_id,
-                        actor_id=user_id,
-                        kind="assigned",
-                        details={
-                            "user_id": assignment.user_id,
-                            "role": assignment.role_in_task,
-                            "name": assignment.login,
-                        },
-                    )
-                )
-            for tag in dto.tags or []:
-                await self.github_label_repo.attach_or_create(
-                    new_task.id, tenant_id, tag.name, commit=False
-                )
-            if dto.executors:
-                executors = await self._create_executors(
-                    new_task, user_id, dto.executors
-                )
-                session.add_all(executors)
+                for assignment in assignments
+            ]
+        )
 
-            await session.commit()
-            return new_task
-        except Exception:
-            await session.rollback()
-            raise
+    async def _attach_task_tags(
+        self, task_id: int, tenant_id: int, dto: CreateTaskRequest
+    ) -> None:
+        for tag in dto.tags or []:
+            await self.github_label_repo.attach_or_create(
+                task_id, tenant_id, tag.name, commit=False
+            )
 
     async def _create_executors(
         self, task: Task, assigned_by: int, assignments: list[CreateTaskExecutor]
     ) -> list[Executor]:
-        await require_qualified_roles(
-            self.task_repo.db_session,
-            task.tenant_id,
-            [
-                (assignment.user_id, assignment.role_in_task)
-                for assignment in assignments
-            ],
-            [
-                (assignment.user_id, assignment.role_in_task)
-                for assignment in task.executors
-            ],
+        assignment_pairs = [
+            (assignment.user_id, assignment.role_in_task)
+            for assignment in assignments
+        ]
+        existing_pairs = [
+            (assignment.user_id, assignment.role_in_task)
+            for assignment in task.executors
+        ]
+        qualified = await self.qualification_repo.get_qualified_roles(
+            task.tenant_id, {user_id for user_id, _ in assignment_pairs}
+        )
+        require_qualified_roles(
+            assignment_pairs,
+            qualified,
+            existing_pairs,
         )
         executors = []
         for assignment in assignments:
@@ -684,115 +850,32 @@ class TaskService:
         """
         if user.role != TenantRole.OWNER:
             raise HTTPException(403, "Owner access required")
-        project_id = dto.project_id
-        saved: list[Executor] = []
-        if dto.task_id is not None:
-            task = await self.task_repo.get_by_id(dto.task_id, user)
-            if task is None:
-                raise HTTPException(404, "Task not found")
-            if dto.version != task.version:
-                raise HTTPException(409, "Task version is out of date")
-            project_id = task.project_id
-            saved = task.executors
-        project = None
-        if project_id is not None:
-            project = await require_project_in_tenant(
-                self.task_repo.db_session, project_id, user.tenant_id
-            )
-
+        project_id, saved = await self._load_saved_estimate(user, dto)
+        project = await self._load_estimate_project(user, project_id)
         excluded = {assignment.user_id for assignment in saved}
         draft_ids = {assignment.user_id for assignment in dto.draft_executors}
-        draft_keys = {
-            (assignment.user_id, assignment.role_in_task)
-            for assignment in dto.draft_executors
-        }
-        if len(draft_keys) != len(dto.draft_executors):
-            raise HTTPException(422, "Duplicate assignee")
-        if draft_keys & {
-            (assignment.user_id, assignment.role_in_task) for assignment in saved
-        }:
-            raise HTTPException(409, "Assignee already exists; refresh the task")
-        if draft_ids:
-            await require_assignees_in_tenant(
-                self.task_repo.db_session, draft_ids, user.tenant_id
-            )
+        await self._validate_draft_estimate_assignments(
+            user.tenant_id, draft_ids, saved, dto.draft_executors
+        )
         excluded |= draft_ids
-        hours = sum(
-            (assignment.planned or Decimal(0) for assignment in saved), Decimal(0)
+        hours, budget = await self._draft_estimate_totals(
+            user.tenant_id, project_id, saved, dto.draft_executors
         )
-        budget = _planned_budget(saved)
-        for assignment in dto.draft_executors:
-            rate = await self.project_repo.get_hourly_rate(
-                user.tenant_id, project_id, assignment.user_id, assignment.role_in_task
-            )
-            hours += assignment.planned
-            budget += assignment.planned * (rate or 0)
-
         remaining = dto.estimated_hours - hours
-        candidates = []
-        qualification = (
-            dto.qualification if settings.FIT_ESTIMATE_QUALIFICATION_ENABLED else None
+        qualification, coefficients = self._estimate_qualification_policy(dto, project)
+        rates = await self._load_estimate_rates(project_id)
+        candidates = await self._estimate_candidates(
+            user,
+            excluded,
+            rates,
+            qualification,
+            coefficients,
         )
-        coefficients: dict[tuple[str, int | None], Decimal] = {}
-        if (
-            settings.FIT_ESTIMATE_QUALIFICATION_ENABLED
-            and project is not None
-            and project.qualification_settings
-        ):
-            project_settings = ProjectQualificationSettings.model_validate(
-                project.qualification_settings
-            )
-            if (
-                project_settings.mode == "coefficients"
-                and project_settings.coefficients
-            ):
-                qualification = qualification or EstimateQualification()
-                coefficients = {
-                    (entry.role, entry.level): entry.coefficient
-                    for entry in project_settings.coefficients
-                }
-        rates = (
-            await self.project_repo.list_project_rates(project_id)
-            if project_id is not None
-            else []
-        )
-        for candidate in await self.task_repo.get_estimate_candidates(user.tenant_id):
-            if candidate.id in excluded:
-                continue
-            estimates = _candidate_estimates(candidate, rates)
-            if qualification:
-                levels = {
-                    entry["role"]: entry["level"] for entry in candidate.qualifications
-                }
-                estimates = [
-                    qualified
-                    for estimate in estimates
-                    for qualified in _qualified_estimates(
-                        [estimate],
-                        levels.get(estimate.role_in_task),
-                        qualification,
-                        coefficients,
-                    )
-                ]
-            candidates.extend(estimates)
-        if qualification:
-            candidates.sort(
-                key=lambda item: (
-                    _qualification_score([item]),
-                    item.user_id,
-                    item.role_in_task,
-                )
-            )
-
-        additions = (
-            _required_additions(
-                candidates,
-                dto.role_requirements,
-                remaining,
-                dto.estimated_budget - budget,
-            )
-            if dto.role_requirements
-            else _best_additions(candidates, remaining, dto.estimated_budget - budget)
+        additions = _select_estimate_additions(
+            candidates,
+            dto.role_requirements,
+            remaining,
+            dto.estimated_budget - budget,
         )
         hours += sum((item.planned for item in additions), Decimal(0))
         budget += _planned_budget(additions)
@@ -804,6 +887,118 @@ class TaskService:
             budget_delta=budget - dto.estimated_budget,
             exact=hours == dto.estimated_hours and budget == dto.estimated_budget,
         )
+
+    async def _load_saved_estimate(
+        self, user: User, dto: FitEstimateRequest
+    ) -> tuple[int | None, list[Executor]]:
+        if dto.task_id is None:
+            return dto.project_id, []
+        task = await self.task_repo.get_by_id(dto.task_id, user)
+        if task is None:
+            raise HTTPException(404, "Task not found")
+        self._ensure_estimate_task_version(task, dto.version)
+        return task.project_id, task.executors
+
+    @staticmethod
+    def _ensure_estimate_task_version(task: Task, version: int | None) -> None:
+        if version != task.version:
+            raise HTTPException(409, "Task version is out of date")
+
+    async def _load_estimate_project(
+        self, user: User, project_id: int | None
+    ) -> Project | None:
+        if project_id is None:
+            return None
+        return await require_project_in_tenant(
+            self.task_repo.db_session, project_id, user.tenant_id
+        )
+
+    async def _validate_draft_estimate_assignments(
+        self,
+        tenant_id: int,
+        draft_ids: set[int],
+        saved: list[Executor],
+        draft_assignments: list[CreateTaskExecutor],
+    ) -> None:
+        draft_keys = {
+            (assignment.user_id, assignment.role_in_task)
+            for assignment in draft_assignments
+        }
+        if len(draft_keys) != len(draft_assignments):
+            raise HTTPException(422, "Duplicate assignee")
+        saved_keys = {
+            (assignment.user_id, assignment.role_in_task) for assignment in saved
+        }
+        if draft_keys & saved_keys:
+            raise HTTPException(409, "Assignee already exists; refresh the task")
+        if draft_ids:
+            await require_assignees_in_tenant(
+                self.task_repo.db_session, draft_ids, tenant_id
+            )
+
+    async def _draft_estimate_totals(
+        self,
+        tenant_id: int,
+        project_id: int | None,
+        saved: list[Executor],
+        draft_assignments: list[CreateTaskExecutor],
+    ) -> tuple[Decimal, Decimal]:
+        hours = sum(
+            (assignment.planned or Decimal(0) for assignment in saved), Decimal(0)
+        )
+        budget = _planned_budget(saved)
+        for assignment in draft_assignments:
+            rate = await self.project_repo.get_hourly_rate(
+                tenant_id, project_id, assignment.user_id, assignment.role_in_task
+            )
+            hours += assignment.planned
+            budget += assignment.planned * (rate or 0)
+        return hours, budget
+
+    def _estimate_qualification_policy(
+        self, dto: FitEstimateRequest, project: Project | None
+    ) -> tuple[EstimateQualification | None, dict[tuple[str, int | None], Decimal]]:
+        qualification = None
+        if settings.FIT_ESTIMATE_QUALIFICATION_ENABLED:
+            qualification = dto.qualification
+        coefficients: dict[tuple[str, int | None], Decimal] = {}
+        if not _uses_project_qualification_settings(project):
+            return qualification, coefficients
+        project_settings = ProjectQualificationSettings.model_validate(
+            project.qualification_settings
+        )
+        if _has_project_coefficients(project_settings):
+            qualification, coefficients = _apply_project_coefficients(
+                qualification, project_settings.coefficients
+            )
+        return qualification, coefficients
+
+    async def _load_estimate_rates(self, project_id: int | None) -> list[ProjectRate]:
+        if project_id is None:
+            return []
+        return await self.project_repo.list_project_rates(project_id)
+
+    async def _estimate_candidates(
+        self,
+        user: User,
+        excluded: set[int],
+        rates: list[ProjectRate],
+        qualification: EstimateQualification | None,
+        coefficients: dict[tuple[str, int | None], Decimal],
+    ) -> list[EstimateExecutorOut]:
+        candidates = []
+        for candidate in await self.task_repo.get_estimate_candidates(user.tenant_id):
+            if candidate.id in excluded:
+                continue
+            estimates = _candidate_estimates(candidate, rates)
+            if qualification is not None:
+                estimates = _filter_candidate_qualifications(
+                    candidate, estimates, qualification, coefficients
+                )
+            candidates.extend(estimates)
+        if qualification is not None:
+            _sort_qualified_candidates(candidates)
+        return candidates
 
     async def list_activity(self, task_id: int, user: User):
         """Return task activity; raise 404 for inaccessible tasks."""
@@ -999,10 +1194,11 @@ class TaskService:
 
 def get_task_service(
     task_repo: TaskRepoDeps,
+    qualification_repo: QualificationRepoDeps,
     github_label_repo: GithubLabelRepoDeps,
     project_repo: ProjectRepositoryDeps,
 ) -> TaskService:
-    return TaskService(task_repo, github_label_repo, project_repo)
+    return TaskService(task_repo, qualification_repo, github_label_repo, project_repo)
 
 
 TaskServiceDeps = Annotated[TaskService, Depends(get_task_service)]

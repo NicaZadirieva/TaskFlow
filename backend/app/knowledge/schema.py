@@ -8,6 +8,16 @@ from app.user.models import TenantRole
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+def _has_client_details(client_name: str | None, client_job_title: str | None) -> bool:
+    return bool(client_name or client_job_title)
+
+
+def _requires_client_attribution(
+    is_client: bool, client_name: str | None, client_job_title: str | None
+) -> bool:
+    return not is_client and _has_client_details(client_name, client_job_title)
+
+
 class KnowledgeIn(BaseModel):
     title: Text = Field(max_length=200)
     description: Text = Field(max_length=10000)
@@ -29,7 +39,9 @@ class AnswerIn(BaseModel):
         """Require attribution for externally supplied client answers."""
         if self.is_client and not self.client_name:
             raise ValueError("Client full name is required")
-        if not self.is_client and (self.client_name or self.client_job_title):
+        if _requires_client_attribution(
+            self.is_client, self.client_name, self.client_job_title
+        ):
             raise ValueError("Client details require a client answer")
         return self
 
@@ -76,6 +88,7 @@ class KnowledgeOut(KnowledgeIn):
     id: int
     project_id: int
     created_by: int
+    is_archived: bool = False
     questions: list[QuestionOut]
     creator: KnowledgeAuthor
     viewed: bool = False
@@ -117,10 +130,38 @@ class KnowledgeEventOut(BaseModel):
         "knowledge_updated",
         "question_created",
         "question_resolved",
+        "knowledge_archived",
+        "knowledge_restored",
     ]
     actor_name: str
     executor_name: str | None
     question_id: int | None
+    created_at: datetime
+
+
+class KnowledgeActivityOut(BaseModel):
+    id: int
+    project_id: int
+    knowledge_id: int | None
+    knowledge_title: str
+    kind: Literal[
+        "knowledge_created",
+        "knowledge_updated",
+        "knowledge_archived",
+        "knowledge_restored",
+        "knowledge_deleted",
+        "question_created",
+        "answer_created",
+        "question_resolved",
+        "task_need_opened",
+        "task_need_satisfied",
+        "task_need_added",
+        "task_need_removed",
+    ]
+    actor_name: str
+    entity_title: str | None
+    question_id: int | None
+    task_id: int | None
     created_at: datetime
 
 
@@ -139,3 +180,17 @@ class KnowledgeTasksIn(BaseModel):
         if len(set(self.task_ids)) != len(self.task_ids):
             raise ValueError("Duplicate tasks")
         return self
+
+
+class TaskKnowledgeNeedOut(BaseModel):
+    user_id: int
+    task_id: int
+    task_title: str
+    knowledge_id: int
+    knowledge_title: str
+    status: Literal["open", "satisfied"]
+
+
+class TaskKnowledgeNeedStatusIn(BaseModel):
+    status: Literal["open", "satisfied"]
+    user_id: int | None = Field(default=None, gt=0)

@@ -1,6 +1,7 @@
 """Store qualification per working role without guessing historical roles."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "c72a984fe610"

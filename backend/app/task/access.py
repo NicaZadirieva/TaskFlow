@@ -1,14 +1,15 @@
 from typing import Annotated
 
+from fastapi import Depends, HTTPException
+from sqlalchemy import and_, exists, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.executor.models import Executor
 from app.project.models import Project, ProjectClient
 from app.shared.db import DbSessionDeps
 from app.task.models import Status, Task
 from app.user.current_user import CurrentUserDeps
 from app.user.models import TenantRole, User
-from fastapi import Depends, HTTPException
-from sqlalchemy import and_, exists, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def active_assignment(user_id: int):
@@ -111,29 +112,24 @@ async def require_assignees_in_tenant(
         raise HTTPException(404, "Assignee not found")
 
 
-async def require_qualified_roles(
-    session: AsyncSession,
-    tenant_id: int,
+def require_qualified_roles(
     assignments: list[tuple[int, str]],
+    qualified: dict[int, set[str]],
     existing: list[tuple[int, str]] | None = None,
 ) -> None:
-    """Require additional roles to appear in a specialist's qualifications.
+    """Validate new user-role pairs against tenant-scoped qualifications.
 
-    Keep legacy single-role assignments usable, including historical roles.
-    Raise 422 for an unqualified additional role and 404 for an unknown user.
+    Pairs in ``existing`` are skipped. Raises 404 for an unknown user and 422
+    for an unqualified role, in the order supplied by ``assignments``.
     """
-    roles: dict[int, set[str]] = {}
-    for user_id, role in [*(existing or []), *assignments]:
-        roles.setdefault(user_id, set()).add(role)
-    for user_id, role in assignments:
-        if len(roles[user_id]) < 2 or (user_id, role) in (existing or []):
+    existing_set = set(existing or [])
+    for pair in assignments:
+        if pair in existing_set:
             continue
-        user = await session.scalar(
-            select(User).where(User.id == user_id, User.tenant_id == tenant_id)
-        )
-        if user is None:
+        user_id, role = pair
+        if user_id not in qualified:
             raise HTTPException(404, "Assignee not found")
-        if role not in {entry["role"] for entry in user.qualifications}:
+        if role not in qualified[user_id]:
             raise HTTPException(422, "Role is not in the specialist's qualifications")
 
 
@@ -168,22 +164,25 @@ class TaskAccess:
                 self.session, project_id, self.user.tenant_id
             )
         if self.user.role == TenantRole.TEAM:
-            assigned = (
-                select(Task.id)
-                .where(
-                    Task.project_id == project_id,
-                    task_scope(self.user),
-                    active_assignment(self.user.id),
-                )
-                .limit(1)
-            )
-            if project_id is None or await self.session.scalar(assigned) is None:
-                raise HTTPException(403, "Project assignment required")
+            await self._ensure_team_project_assignment(project_id)
 
         if assignee_ids:
             await require_assignees_in_tenant(
                 self.session, assignee_ids, self.user.tenant_id
             )
+
+    async def _ensure_team_project_assignment(self, project_id: int | None) -> None:
+        assigned = (
+            select(Task.id)
+            .where(
+                Task.project_id == project_id,
+                task_scope(self.user),
+                active_assignment(self.user.id),
+            )
+            .limit(1)
+        )
+        if project_id is None or await self.session.scalar(assigned) is None:
+            raise HTTPException(403, "Project assignment required")
 
 
 TaskAccessDeps = Annotated[TaskAccess, Depends(TaskAccess)]

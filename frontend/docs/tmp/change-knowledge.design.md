@@ -1,0 +1,1 @@
+Use html inside this folder to create new components. This components needed to use inside projects/[id]/knowledge. Save all functionality from html file. Divide css from component code into module css files.
