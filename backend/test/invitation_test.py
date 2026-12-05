@@ -1,14 +1,22 @@
+from asyncio import run
 from datetime import UTC, datetime, timedelta
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.executor.models import Executor
 from app.invitation.models import TaskInvitation
-from app.invitation.routes import router
-from app.invitation.service import hash_token
+from app.invitation.routes import router as invitation_router
+from app.invitation.schema import AcceptTaskInvitationRequest
+from app.invitation.service import (
+    InvitationService,
+    _normalize_email,
+    _validate_new_account,
+    hash_token,
+)
 from app.shared.settings import settings
 from app.user.models import TenantRole, User
 from app.user.security import verify_password
@@ -18,7 +26,8 @@ from test.task_executor_access_test import api  # noqa: F401
 @pytest.fixture
 def invitations(api, monkeypatch):  # noqa: F811
     client, actor, engine = api
-    client.app.include_router(router)
+    app = getattr(client.app, "app", client.app)
+    app.include_router(invitation_router)
     monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
     monkeypatch.setattr(settings, "SMTP_FROM", "taskflow@example.com")
     monkeypatch.setattr(settings, "FRONTEND_URL", "http://localhost:3000")
@@ -152,3 +161,46 @@ def test_delivery_failure_is_not_reported_as_success(invitations):
     assert invite(client).status_code == 503
     with Session(engine) as session:
         assert session.scalar(select(TaskInvitation)) is None
+
+
+def test_normalize_email_lowercases_address():
+    assert _normalize_email("Member@Example.com") == "member@example.com"
+
+
+@pytest.mark.parametrize(
+    "name, password, expected_name",
+    [("  Member  ", "long-enough-password", "Member")],
+)
+def test_validate_new_account_returns_trimmed_name(name, password, expected_name):
+    dto = AcceptTaskInvitationRequest(
+        token="t" * 32, name=name, password=password
+    )
+    assert _validate_new_account(dto) == expected_name
+
+
+def test_validate_new_account_rejects_empty_trimmed_name():
+    dto = AcceptTaskInvitationRequest(
+        token="t" * 32, name="   ", password="long-enough-password"
+    )
+    with pytest.raises(HTTPException) as error:
+        _validate_new_account(dto)
+    assert error.value.status_code == 422
+
+
+def test_accept_rolls_back_once_on_unexpected_error():
+    session = Mock(rollback=AsyncMock())
+    repo = Mock(session=session)
+    service = InvitationService(repo, Mock())
+    service._accept_flow = Mock(side_effect=RuntimeError("failure"))
+
+    async def accept_invitation():
+        with pytest.raises(RuntimeError, match="failure"):
+            await service.accept(
+                AcceptTaskInvitationRequest(
+                    token="t" * 32, name="Member", password="long-enough-password"
+                )
+            )
+
+    run(accept_invitation())
+
+    session.rollback.assert_awaited_once()
