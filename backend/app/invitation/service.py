@@ -110,6 +110,7 @@ class InvitationService:
             expires = invitation.expires_at.replace(tzinfo=UTC)
             if expires <= datetime.now(UTC):
                 raise HTTPException(410, "Invitation is invalid or expired")
+            # TODO: не использовать такие конструкции - должна быть одна вложенность
             actor = await self.executors.user_repo.get_by_id(invitation.invited_by)
             if (
                 actor is None
@@ -139,6 +140,7 @@ class InvitationService:
             session.add(user)
             invitation.accepted_at = datetime.now(UTC)
             await session.flush()
+            # TODO: не использовать такие конструкции - должна быть одна вложенность
             await self.executors.create_executor(
                 actor.id,
                 invitation.tenant_id,
