@@ -104,9 +104,11 @@ class KnowledgeEvent(Base):
     knowledge_id: Mapped[int] = mapped_column(
         ForeignKey("knowledge.id", ondelete="CASCADE"), index=True
     )
+    # TODO: описать
     recipient_id: Mapped[int] = mapped_column(
         ForeignKey("user.id", ondelete="CASCADE"), index=True
     )
+    # TODO: описать
     kind: Mapped[str] = mapped_column(String(30))
     actor_name: Mapped[str] = mapped_column(String(200))
     executor_name: Mapped[str | None] = mapped_column(String(200))
