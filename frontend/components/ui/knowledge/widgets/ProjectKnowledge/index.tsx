@@ -17,8 +17,11 @@ import styles from '../../knowledge.module.css';
 export default function ProjectKnowledge(context: KnowledgeContext) {
 	const [status, setStatus] = useState<'all' | 'open' | 'resolved'>('all');
 	const [search, setSearch] = useState('');
+	const [activityPage, setActivityPage] = useState(1);
+	const [activityPageSize, setActivityPageSize] = useState(20);
 	const query = useQuery({ queryKey: ['knowledge', context.projectId, context.userId, context.role], queryFn: () => getKnowledge(context.projectId) });
-	const events = useQuery({ queryKey: ['knowledge-activity', context.projectId], queryFn: () => getKnowledgeActivity(context.projectId) });
+	const activityOffset = (activityPage - 1) * activityPageSize;
+	const events = useQuery({ queryKey: ['knowledge-activity', context.projectId, activityPageSize, activityOffset], queryFn: () => getKnowledgeActivity(context.projectId, activityPageSize, activityOffset) });
 	const needs = useQuery({ queryKey: ['knowledge-needs', context.projectId], queryFn: () => getProjectKnowledgeNeeds(context.projectId), enabled: context.role !== TenantRole.CLIENT });
 	const entries = useMemo(() => (query.data ?? []).filter((entry) => {
 		const matchesStatus = status === 'all' || (status === 'open'
@@ -50,6 +53,6 @@ export default function ProjectKnowledge(context: KnowledgeContext) {
 		{query.isSuccess && entries.length === 0 && query.data.length > 0 && <p>{search ? 'По запросу ничего не найдено.' : 'В этом фильтре нет вопросов.'}</p>}
 		{query.isSuccess && <section aria-label="Материалы проекта"><h2 className={styles.sectionTitle}>Материалы проекта</h2><div className={styles.knowledgeGrid}>{entries.map((entry) => <KnowledgeEntry key={entry.id} entry={entry} context={context} openQuestionCount={openQuestionCount(entry)} showQuestionForm={false} />)}</div></section>}
 		{context.role !== TenantRole.CLIENT && <section className={styles.needsSection}><h2>Что нужно для задач</h2>{needs.isPending && <Spin />}{needs.isError && <Alert type="error" title="Не удалось загрузить потребности" action={<Button onClick={() => void needs.refetch()}>Повторить</Button>} />}{needs.data?.length === 0 && <p>Пока нет запросов на знания.</p>}{needs.data?.map((need) => <div key={`${need.user_id}:${need.task_id}:${need.knowledge_id}`} className={styles.needRow}><div><Link href={`/task/${need.task_id}`} className={styles.taskLink}>#{need.task_id} · {need.task_title}</Link><Link href={`/projects/${context.projectId}/knowledge/${need.knowledge_id}`} className={styles.needKnowledgeLink}>{need.knowledge_title}</Link></div></div>)}</section>}
-		<KnowledgeEventHistory events={events.data ?? []} loading={events.isPending} error={events.error} onRetry={() => void events.refetch()} />
+		<KnowledgeEventHistory events={events.data ?? []} loading={events.isPending} error={events.error} onRetry={() => void events.refetch()} page={activityPage} pageSize={activityPageSize} onPageChange={(page, pageSize) => { setActivityPage(pageSize === activityPageSize ? page : 1); setActivityPageSize(pageSize) }} hasNextPage={(events.data?.length ?? 0) === activityPageSize} />
 	</section>;
 }

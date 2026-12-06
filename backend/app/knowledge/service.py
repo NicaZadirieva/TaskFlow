@@ -45,10 +45,10 @@ class KnowledgeService:
         if not await self.repository.read_event(user, event_id):
             raise HTTPException(404, "Notification not found")
 
-    async def project_activity(self, user, project_id: int):
-        """Read the recent activity timeline for a project the caller can access."""
+    async def project_activity(self, user, project_id: int, limit: int, offset: int):
+        """Read one page of activity for a project the caller can access."""
         await self.authorize(user, project_id)
-        return await self.repository.list_activity(project_id)
+        return await self.repository.list_activity(project_id, limit, offset)
 
     async def _save_change(
         self, item, knowledge, actor, owner_kind=None, question=None,

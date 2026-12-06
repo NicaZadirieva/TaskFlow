@@ -34,14 +34,15 @@ class KnowledgeRepository:
             )
         )
 
-    async def list_activity(self, project_id: int, limit: int = 200):
-        """Return recent activity only from the already-authorized project."""
+    async def list_activity(self, project_id: int, limit: int, offset: int):
+        """Return one page of recent activity from the already-authorized project."""
         return list(
             await self.session.scalars(
                 select(KnowledgeActivity)
                 .where(KnowledgeActivity.project_id == project_id)
                 .order_by(KnowledgeActivity.created_at.desc(), KnowledgeActivity.id.desc())
                 .limit(limit)
+                .offset(offset)
             )
         )
 
