@@ -226,6 +226,34 @@ def test_requested_role_counts_allow_more_than_two_people(api):  # noqa: F811
     assert all(Decimal(item["planned"]) > 0 for item in additions)
 
 
+def test_fit_estimate_can_assign_same_user_to_two_roles(api):  # noqa: F811
+    client, _, engine = api
+    prepare_rates(engine)
+    with Session(engine) as session:
+        session.add(
+            ProjectRate(project_id=1, user_id=4, role="QA", hourly_rate=100)
+        )
+        session.commit()
+
+    response = client.post(
+        "/v1/task/fit-estimate",
+        json=request(
+            estimated_budget="1250",
+            role_requirements=[
+                {"role": "Backend", "count": 1},
+                {"role": "QA", "count": 1},
+            ],
+        ),
+    )
+
+    assert response.status_code == 200, response.json()
+    additions = response.json()["additions"]
+    assert [(item["user_id"], item["role_in_task"]) for item in additions] == [
+        (4, "Backend"),
+        (4, "QA"),
+    ]
+
+
 @pytest.mark.parametrize(
     "requirements",
     [

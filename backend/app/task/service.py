@@ -466,27 +466,31 @@ def _match_role_slot(
     slot: int,
     slots: list[str],
     candidates: list[EstimateExecutorOut],
-    matched: dict[int, tuple[int, EstimateExecutorOut]],
-    visited: set[int],
+    matched: dict[tuple[int, str], tuple[int, EstimateExecutorOut]],
+    visited: set[tuple[int, str]],
 ) -> bool:
     for candidate in candidates:
         if not _is_candidate_for_role_slot(candidate, slots[slot], visited):
             continue
-        visited.add(candidate.user_id)
-        previous = matched.get(candidate.user_id)
+        candidate_key = (candidate.user_id, candidate.role_in_task)
+        visited.add(candidate_key)
+        previous = matched.get(candidate_key)
         if previous is not None and not _match_role_slot(
             previous[0], slots, candidates, matched, visited
         ):
             continue
-        matched[candidate.user_id] = (slot, candidate)
+        matched[candidate_key] = (slot, candidate)
         return True
     return False
 
 
 def _is_candidate_for_role_slot(
-    candidate: EstimateExecutorOut, role: str, visited: set[int]
+    candidate: EstimateExecutorOut,
+    role: str,
+    visited: set[tuple[int, str]],
 ) -> bool:
-    return candidate.role_in_task == role and candidate.user_id not in visited
+    candidate_key = (candidate.user_id, candidate.role_in_task)
+    return candidate.role_in_task == role and candidate_key not in visited
 
 
 def _candidate_estimates(
@@ -852,12 +856,18 @@ class TaskService:
             raise HTTPException(403, "Owner access required")
         project_id, saved = await self._load_saved_estimate(user, dto)
         project = await self._load_estimate_project(user, project_id)
-        excluded = {assignment.user_id for assignment in saved}
+        excluded = {
+            (assignment.user_id, assignment.role_in_task) for assignment in saved
+        }
         draft_ids = {assignment.user_id for assignment in dto.draft_executors}
+        draft_keys = {
+            (assignment.user_id, assignment.role_in_task)
+            for assignment in dto.draft_executors
+        }
         await self._validate_draft_estimate_assignments(
             user.tenant_id, draft_ids, saved, dto.draft_executors
         )
-        excluded |= draft_ids
+        excluded |= draft_keys
         hours, budget = await self._draft_estimate_totals(
             user.tenant_id, project_id, saved, dto.draft_executors
         )
@@ -981,16 +991,19 @@ class TaskService:
     async def _estimate_candidates(
         self,
         user: User,
-        excluded: set[int],
+        excluded: set[tuple[int, str]],
         rates: list[ProjectRate],
         qualification: EstimateQualification | None,
         coefficients: dict[tuple[str, int | None], Decimal],
     ) -> list[EstimateExecutorOut]:
         candidates = []
         for candidate in await self.task_repo.get_estimate_candidates(user.tenant_id):
-            if candidate.id in excluded:
-                continue
             estimates = _candidate_estimates(candidate, rates)
+            estimates = [
+                estimate
+                for estimate in estimates
+                if (candidate.id, estimate.role_in_task) not in excluded
+            ]
             if qualification is not None:
                 estimates = _filter_candidate_qualifications(
                     candidate, estimates, qualification, coefficients
