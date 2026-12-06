@@ -1112,6 +1112,9 @@ class TaskService:
                     task.estimation_failed if user.role == TenantRole.OWNER else None
                 ),
                 "knowledge_high_risk": count >= threshold,
+                "executors": (
+                    task.executors if user.role != TenantRole.CLIENT else []
+                ),
             }
         )
 
@@ -1152,6 +1155,9 @@ class TaskService:
                             else None
                         ),
                         "knowledge_high_risk": gaps.get(task.id, 0) >= threshold,
+                        "executors": (
+                            task.executors if user.role != TenantRole.CLIENT else []
+                        ),
                     }
                 )
             )

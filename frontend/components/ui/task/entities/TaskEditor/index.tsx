@@ -31,12 +31,14 @@ export default function TaskEditor({
 	draftScope,
 	canEdit,
 	canChangeStatus = false,
+	showAssigneeBlock = true,
 	users
 }: {
 	task: Task;
 	draftScope?: string;
 	canEdit: boolean;
 	canChangeStatus?: boolean;
+	showAssigneeBlock?: boolean;
 	users: User[];
 }) {
 	const router = useRouter();
@@ -191,7 +193,7 @@ export default function TaskEditor({
 					>
 						<TaskReferenceMetrics task={editedTask} overdueDays={overdueDays} />
 					</Card>
-					<Card className={styles.card} title={'Запланированные значения'}>
+					{showAssigneeBlock && <Card className={styles.card} title={'Запланированные значения'}>
 						<TaskAssigneeMetrics
 							task={editedTask}
 							assignees={editedTask.assignees}
@@ -221,7 +223,7 @@ export default function TaskEditor({
 								}}
 							/>
 						)}
-					</Card>
+					</Card>}
 					{editedTask.note && <TaskNote note={editedTask.note} />}
 				</div>
 			</div>
