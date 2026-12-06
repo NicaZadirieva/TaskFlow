@@ -11,6 +11,6 @@ roles:
 related_permissions:
   - "[[P_Task_Create]]"
   - "[[P_Task_ChangeStatus_Open]]"
-  - "[[P_Task_Read_Tenant]]"
+  - "[[P_Project_Read_Tenant]]"
 description: "Полное редактирование доступной задачи: title, description, priority, tags, оценки, плановые и фактические часы, due_date, deadline, note и другие поля; только OWNER"
 ---

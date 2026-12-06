@@ -7,6 +7,7 @@ properties:
   - user
   - work_role
   - level
+  - tenant_id
 relations:
   - has_user: "[[User]]"
   - has_work_role: "[[WorkRole]]"

@@ -9,4 +9,5 @@ users: []
 projects: []
 tasks: []
 github_labels: []
+invitations: []
 ---

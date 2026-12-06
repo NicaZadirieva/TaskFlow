@@ -19,9 +19,16 @@ properties:
   - removed
   - remove_reason
   - reassigned_reason
+  - work_schedule_override
+  - overtime_hours
+  - overtime_cost
+  - work_role
 relations:
   - has_user: "[[User]]"
   - has_task: "[[Task]]"
   - has_role_in_task: "[[WorkRole]]"
   - assigned_by: "[[User]]"
+  - overrides_schedule: "[[WorkSchedule]]"
+  - has_many: "[[PlannedHoursReview]]"
+  - has_many: "[[PlannedHoursReview]]"
 ---

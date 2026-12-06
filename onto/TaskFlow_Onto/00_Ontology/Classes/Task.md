@@ -25,6 +25,7 @@ properties:
   - due_date
   - deadline
   - version
+  - estimation_failed
 relations:
   - belongs_to: "[[Project]]"
   - belongs_to: "[[Tenant]]"
@@ -32,4 +33,6 @@ relations:
   - has_many: "[[GithubLabel]]"
   - has_many: "[[Comment]]"
   - has_many: "[[ActivityEvent]]"
+  - has_many: "[[OvertimeSummary]]"
+  - has_many: "[[KnowledgeNeed]]"
 ---
