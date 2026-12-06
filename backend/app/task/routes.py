@@ -1,11 +1,11 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 
 from app.github_label.schema import GithubLabelOut
 from app.overtime.schema import ProjectOvertimeWarning
-from app.shared.settings import settings
+from app.shared.settings import Settings
 from app.task.access import ActiveUserDeps, TaskAccessDeps
 from app.task.schema import (
     CreateTaskRequest,
@@ -29,6 +29,20 @@ from app.task.schema import (
 from app.task.service import TaskServiceDeps
 
 router = APIRouter(prefix="/v1/task", tags=["Tasks"])
+settings = Settings()  # type: ignore
+
+
+@router.post("/{task_id}/images", status_code=201)
+async def upload_task_image(
+    task_id: int,
+    user: ActiveUserDeps,
+    access: TaskAccessDeps,
+    service: TaskServiceDeps,
+    image: UploadFile = File(...),
+) -> dict[str, str]:
+    """Upload an image to storage for an accessible task."""
+    await access.require_task(task_id)
+    return {"url": await service.upload_task_image(task_id, user, image)}
 
 
 @router.get("/overtime-warnings", response_model=list[ProjectOvertimeWarning])

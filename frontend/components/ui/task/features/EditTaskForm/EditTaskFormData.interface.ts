@@ -12,5 +12,5 @@ export default interface EditTaskFormData {
 	note?: { kind: 'danger' | 'info'; label: string; text: string };
 	tags?: string[];
 	priority: Priority;
-	task_images?: string[];
+	task_images?: (string | File)[];
 }

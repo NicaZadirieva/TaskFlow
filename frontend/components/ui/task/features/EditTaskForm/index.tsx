@@ -3,6 +3,9 @@
 import { useTaskFormDraft } from '@/hooks/useTaskFormDraft';
 import { Task } from '@/entities/task.interface';
 import RequestError from '@/api/utils/error';
+import uploadTaskImage from '@/api/requests/task/upload_image/client/req';
+import createTaskReq from '@/api/requests/task/create/client/create.req';
+import { toCreateTaskRequest } from '@/api/dto/task/create/mapper/toCreateTaskRequest';
 import { getFormErrorMessage } from '@/utils/getFormErrorMessage';
 import { NewTask, TaskWithoutCreatedBy } from '@/utils/types';
 import { UploadOutlined } from '@ant-design/icons';
@@ -87,6 +90,7 @@ export default function EditTaskForm({
 	});
 
 	const { handleSubmit, control, getValues } = form;
+	const taskId = task && 'id' in task ? task.id : undefined;
 	const clearDraft = useTaskFormDraft(form, saveTask ? draftKey : undefined);
 
 	const toTask = useCallback(
@@ -105,7 +109,9 @@ export default function EditTaskForm({
 			tags: data.tags?.map((tag) => {
 				return { name: tag };
 			}),
-			taskImages: data.task_images
+			taskImages: data.task_images?.filter(
+				(image): image is string => typeof image === 'string'
+			)
 		}),
 		[task]
 	);
@@ -126,8 +132,35 @@ export default function EditTaskForm({
 		setSubmitting(true);
 		setSaveError('');
 		try {
-			updateTask(toTask(data));
-			await saveTask(toTask(data));
+			let resolvedTaskId = taskId;
+			let imageUrls = (data.task_images ?? []).filter(
+				(image): image is string => typeof image === 'string'
+			);
+			const newImages = (data.task_images ?? []).filter(
+				(image): image is File => image instanceof File
+			);
+			let taskToSave = toTask({ ...data, task_images: imageUrls });
+			if (resolvedTaskId == null && newImages.length > 0) {
+				const created = await createTaskReq(toCreateTaskRequest(taskToSave));
+				resolvedTaskId =
+					typeof created === 'object' && created !== null
+						? created.id
+						: undefined;
+				if (resolvedTaskId == null) {
+					throw new Error('Загрузка изображений недоступна в демо режиме');
+				}
+			}
+			if (resolvedTaskId != null && newImages.length > 0) {
+				const uploadedUrls = await Promise.all(
+					newImages.map((image) => uploadTaskImage(resolvedTaskId!, image))
+				);
+				imageUrls = [...imageUrls, ...uploadedUrls];
+				taskToSave = toTask({ ...data, task_images: imageUrls });
+			}
+			if (taskId != null || newImages.length === 0) {
+				updateTask(taskToSave);
+				await saveTask(taskToSave);
+			}
 			clearDraft(data);
 		} catch (error) {
 			const status =
@@ -417,19 +450,26 @@ export default function EditTaskForm({
 									<Upload
 										listType="picture-card"
 										beforeUpload={() => false}
-										fileList={(field.value ?? []).map((url, i) => ({
+										fileList={(field.value ?? []).map((image, i) => ({
 											uid: String(i),
-											name: `image-${i}`,
+											name: typeof image === 'string' ? `image-${i}` : image.name,
 											status: 'done' as const,
-											url
+											...(typeof image === 'string'
+												? { url: image }
+												: { originFileObj: image as never })
 										}))}
-										onChange={({ fileList }) =>
-											field.onChange(
-												fileList.map(
-													(f) => f.url ?? (f.originFileObj ? '' : f.name)
-												)
-											)
-										}
+										onChange={({ fileList }) => {
+											const images: (string | File)[] = [];
+											for (const file of fileList) {
+												if (file.url) {
+													images.push(file.url);
+												} else if (file.originFileObj) {
+													images.push(file.originFileObj);
+												}
+											}
+											field.onChange(images);
+										}}
+										accept="image/jpeg,image/png,image/gif,image/webp"
 										multiple
 									>
 										<Button icon={<UploadOutlined />} type="text">

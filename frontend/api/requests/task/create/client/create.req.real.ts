@@ -1,11 +1,12 @@
 import type { CreateTaskRequest } from '@/api/dto/task/create/CreateTaskRequest';
+import type CreateTaskResponse from '@/api/dto/task/create/CreateTaskResponse';
 import RequestError from '@/api/utils/error';
 import getBackendUrl from '@/utils/getBackendUrl';
 import parseErrorMessage from '@/utils/parseErrorMessage';
 
 export default async function createTaskReqReal(
 	task: CreateTaskRequest
-): Promise<true> {
+): Promise<CreateTaskResponse> {
 	let res: Response;
 
 	try {
@@ -26,5 +27,5 @@ export default async function createTaskReqReal(
 		throw new RequestError(message, res.status);
 	}
 
-	return true;
+	return (await res.json()) as CreateTaskResponse;
 }

@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_STARTTLS: bool = True
+    MINIO_SECURE: bool = False
+    MINIO_API_URL: str = ""
+    MINIO_ACCESS_KEY: str = ""
+    MINIO_SECRET_KEY: str = ""
+    TASK_IMAGES_BUCKET_NAME: str = ""
 
     # Database
     DATABASE_URL: str = Field(..., min_length=10)
