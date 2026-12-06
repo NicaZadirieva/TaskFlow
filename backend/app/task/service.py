@@ -1,15 +1,22 @@
 import csv
+import asyncio
 from collections.abc import Iterable
+from io import BytesIO
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
 from functools import partial
-from io import BytesIO, StringIO
+from io import StringIO
 from itertools import combinations
+import logging
 from typing import Annotated
+from urllib.parse import unquote, urlparse
+from uuid import uuid4
 from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, UploadFile
+from minio import Minio
+from minio.error import S3Error
 
 from app.executor.models import Executor
 from app.executor.repository import QualificationRepoDeps
@@ -22,6 +29,7 @@ from app.project.schema import (
     ProjectQualificationSettings,
 )
 from app.shared.settings import settings
+from app.shared.minio_client import MinioClientDeps
 from app.task.access import (
     require_assignees_in_tenant,
     require_project_in_tenant,
@@ -50,6 +58,8 @@ from app.task.schema import (
 from app.user.models import TenantRole, User
 
 from .repository import TaskRepoDeps
+
+logger = logging.getLogger()
 
 
 def _csv_text(value: str) -> str:
@@ -101,7 +111,9 @@ def _write_excel_text_cell(row, value: str) -> None:
     text.text = _xml_text(value)
 
 
-def _write_excel_row(row, row_index: int, values: list[str], date_column: int | None) -> None:
+def _write_excel_row(
+    row, row_index: int, values: list[str], date_column: int | None
+) -> None:
     for column_index, value in enumerate(values):
         if _is_excel_date_cell(row_index, column_index, value, date_column):
             _write_excel_date_cell(row, value)
@@ -121,7 +133,11 @@ def _task_export_row(task: Task, format: str) -> list[str]:
         task.status.value,
         task.priority.value,
         _export_due_date(task.due_date, format),
-        ", ".join(executor.name for executor in task.executors if _is_current_executor(executor)),
+        ", ".join(
+            executor.name
+            for executor in task.executors
+            if _is_current_executor(executor)
+        ),
         ", ".join(tag.name for tag in task.tags),
         "Да" if task.estimation_failed else "Нет",
     ]
@@ -338,10 +354,7 @@ def _has_project_coefficients(settings: ProjectQualificationSettings) -> bool:
 def _project_coefficients(
     entries: list[ProjectQualificationCoefficient],
 ) -> dict[tuple[str, int | None], Decimal]:
-    return {
-        (entry.role, entry.level): entry.coefficient
-        for entry in entries
-    }
+    return {(entry.role, entry.level): entry.coefficient for entry in entries}
 
 
 def _apply_project_coefficients(
@@ -392,9 +405,7 @@ def _select_estimate_additions(
     return _best_additions(candidates, hours, budget)
 
 
-def _estimate_choice_score(
-    choice: list[EstimateExecutorOut], budget: Decimal
-) -> tuple:
+def _estimate_choice_score(choice: list[EstimateExecutorOut], budget: Decimal) -> tuple:
     return (
         abs(_planned_budget(choice) - budget),
         _qualification_score(choice),
@@ -466,27 +477,31 @@ def _match_role_slot(
     slot: int,
     slots: list[str],
     candidates: list[EstimateExecutorOut],
-    matched: dict[int, tuple[int, EstimateExecutorOut]],
-    visited: set[int],
+    matched: dict[tuple[int, str], tuple[int, EstimateExecutorOut]],
+    visited: set[tuple[int, str]],
 ) -> bool:
     for candidate in candidates:
         if not _is_candidate_for_role_slot(candidate, slots[slot], visited):
             continue
-        visited.add(candidate.user_id)
-        previous = matched.get(candidate.user_id)
+        candidate_key = (candidate.user_id, candidate.role_in_task)
+        visited.add(candidate_key)
+        previous = matched.get(candidate_key)
         if previous is not None and not _match_role_slot(
             previous[0], slots, candidates, matched, visited
         ):
             continue
-        matched[candidate.user_id] = (slot, candidate)
+        matched[candidate_key] = (slot, candidate)
         return True
     return False
 
 
 def _is_candidate_for_role_slot(
-    candidate: EstimateExecutorOut, role: str, visited: set[int]
+    candidate: EstimateExecutorOut,
+    role: str,
+    visited: set[tuple[int, str]],
 ) -> bool:
-    return candidate.role_in_task == role and candidate.user_id not in visited
+    candidate_key = (candidate.user_id, candidate.role_in_task)
+    return candidate.role_in_task == role and candidate_key not in visited
 
 
 def _candidate_estimates(
@@ -515,6 +530,145 @@ def _candidate_estimates(
 
 
 class TaskService:
+    def __init__(
+        self,
+        task_repo: TaskRepoDeps,
+        qualification_repo: QualificationRepoDeps,
+        github_label_repo: GithubLabelRepoDeps,
+        project_repo: ProjectRepositoryDeps,
+        minio_client: Minio | None = None,
+    ):
+        self.task_repo = task_repo
+        self.qualification_repo = qualification_repo
+        self.github_label_repo = github_label_repo
+        self.project_repo = project_repo
+        self.minio_client = minio_client
+
+    def _get_minio_client(self) -> Minio:
+        if self.minio_client is None:
+            if not settings.MINIO_API_URL:
+                raise HTTPException(503, "Image storage is not configured")
+            self.minio_client = Minio(
+                settings.MINIO_API_URL,
+                access_key=settings.MINIO_ACCESS_KEY or None,
+                secret_key=settings.MINIO_SECRET_KEY or None,
+                secure=settings.MINIO_SECURE,
+            )
+        return self.minio_client
+
+    @staticmethod
+    def _task_image_key(reference: str, task_id: int, tenant_id: int) -> str | None:
+        scope = f"tenants/{tenant_id}/tasks/{task_id}/"
+        if reference.startswith(scope):
+            return reference
+        endpoint = settings.MINIO_API_URL.rstrip("/")
+        if not endpoint.startswith(("http://", "https://")):
+            endpoint = f"{'https' if settings.MINIO_SECURE else 'http'}://{endpoint}"
+        object_base = f"{endpoint}/{settings.TASK_IMAGES_BUCKET_NAME}"
+        parsed_url = urlparse(reference)
+        parsed_base = urlparse(object_base)
+        if (parsed_url.scheme, parsed_url.netloc) != (
+            parsed_base.scheme,
+            parsed_base.netloc,
+        ):
+            return None
+        key = unquote(parsed_url.path.removeprefix(parsed_base.path).lstrip("/"))
+        return key if key.startswith(scope) else None
+
+    async def _presign_task_images(self, images: list[str] | None, task_id: int, tenant_id: int) -> list[str] | None:
+        if images is None:
+            return None
+        client = self._get_minio_client()
+        result: list[str] = []
+        for image in images:
+            key = self._task_image_key(image, task_id, tenant_id)
+            if key is None:
+                result.append(image)
+                continue
+            result.append(
+                await asyncio.to_thread(
+                    client.presigned_get_object,
+                    settings.TASK_IMAGES_BUCKET_NAME,
+                    key,
+                    expires=timedelta(hours=1),
+                )
+            )
+        return result
+
+    async def _delete_task_image_objects(
+        self, keys: list[str]
+    ) -> None:
+        if not keys:
+            return
+        minio_client = self._get_minio_client()
+        for key in keys:
+            await asyncio.to_thread(
+                minio_client.remove_object,
+                settings.TASK_IMAGES_BUCKET_NAME,
+                key,
+            )
+
+    async def upload_task_image(
+        self, task_id: int, user: User, image: UploadFile
+    ) -> str:
+        """Store a validated task image in tenant-scoped S3 storage."""
+        if image.content_type not in {
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/webp",
+        }:
+            raise HTTPException(422, "Unsupported image type")
+        if not settings.TASK_IMAGES_BUCKET_NAME or not settings.MINIO_API_URL:
+            raise HTTPException(503, "Image storage is not configured")
+        content = await image.read(10 * 1024 * 1024 + 1)
+        if len(content) > 10 * 1024 * 1024:
+            raise HTTPException(413, "Image exceeds 10 MiB")
+        extension = {
+            "image/jpeg": "jpg",
+            "image/png": "png",
+            "image/gif": "gif",
+            "image/webp": "webp",
+        }[image.content_type]
+        key = f"tenants/{user.tenant_id}/tasks/{task_id}/{uuid4().hex}.{extension}"
+        try:
+            minio_client = self._get_minio_client()
+            exists = await asyncio.to_thread(
+                minio_client.bucket_exists, settings.TASK_IMAGES_BUCKET_NAME
+            )
+            if not exists:
+                await asyncio.to_thread(
+                    minio_client.make_bucket, settings.TASK_IMAGES_BUCKET_NAME
+                )
+            await asyncio.to_thread(
+                minio_client.put_object,
+                settings.TASK_IMAGES_BUCKET_NAME,
+                key,
+                BytesIO(content),
+                len(content),
+                content_type=image.content_type,
+            )
+        except S3Error as error:
+            logger.error(error)
+            raise HTTPException(502, "Image storage failed") from error
+        task = await self.task_repo.get_by_id(task_id, user, for_update=True)
+        if task is None:
+            raise HTTPException(404, "Task not found")
+        try:
+            task.task_images = [*(task.task_images or []), key]
+            await self.task_repo.db_session.commit()
+        except Exception:
+            await self.task_repo.db_session.rollback()
+            raise
+        return (
+            await asyncio.to_thread(
+                minio_client.presigned_get_object,
+                settings.TASK_IMAGES_BUCKET_NAME,
+                key,
+                expires=timedelta(hours=1),
+            )
+        )
+
     async def get_overtime_warnings(self, user: User):
         """Return one current warning for each visible project with positive overtime."""
         return await self.task_repo.get_overtime_warnings(user)
@@ -524,7 +678,19 @@ class TaskService:
     ) -> bytes:
         """Export the accessible filtered page as CSV or XLSX, preserving list order."""
         page = await self.list_tasks(user, filters, user_ids)
-        rows = [["ID", "Название", "Описание", "Статус", "Приоритет", "Срок", "Исполнители", "Теги", "Неудачная оценка"]]
+        rows = [
+            [
+                "ID",
+                "Название",
+                "Описание",
+                "Статус",
+                "Приоритет",
+                "Срок",
+                "Исполнители",
+                "Теги",
+                "Неудачная оценка",
+            ]
+        ]
         rows.extend(_task_export_row(task, format) for task in page.items)
         if user.role != TenantRole.OWNER:
             rows = [row[:-1] for row in rows]
@@ -553,18 +719,6 @@ class TaskService:
         return TaskStatisticsOut.model_validate(
             await self.task_repo.get_statistics(user, datetime.now(UTC), project_id)
         )
-
-    def __init__(
-        self,
-        task_repo: TaskRepoDeps,
-        qualification_repo: QualificationRepoDeps,
-        github_label_repo: GithubLabelRepoDeps,
-        project_repo: ProjectRepositoryDeps,
-    ):
-        self.task_repo = task_repo
-        self.qualification_repo = qualification_repo
-        self.github_label_repo = github_label_repo
-        self.project_repo = project_repo
 
     # ---------- write ----------
 
@@ -615,6 +769,21 @@ class TaskService:
             raise HTTPException(404, "Task not found")
         if task.version != dto.version:
             raise HTTPException(409, "Task version is out of date")
+        new_image_references: list[str] = []
+        new_image_keys: set[str] = set()
+        for reference in dto.task_images or []:
+            key = self._task_image_key(reference, task_id, user.tenant_id)
+            normalized_reference = key if key is not None else reference
+            new_image_references.append(normalized_reference)
+            if key is not None:
+                new_image_keys.add(key)
+        removed_image_keys = {
+            key
+            for reference in task.task_images or []
+            if (key := self._task_image_key(reference, task_id, user.tenant_id))
+            is not None
+            and key not in new_image_keys
+        }
         try:
             if task.status != dto.status:
                 session.add(
@@ -631,6 +800,7 @@ class TaskService:
                 exclude={"version", "tags", "new_executors"}
             ).items():
                 setattr(task, field, value)
+            task.task_images = new_image_references
             await self._append_executors(task, user, dto.new_executors)
             await self.github_label_repo.clear_task_tags(task_id)
             for name in dict.fromkeys(tag.name for tag in dto.tags):
@@ -640,6 +810,12 @@ class TaskService:
             await self.task_repo.save(task, commit=False)
             version = task.version
             await session.commit()
+            try:
+                await self._delete_task_image_objects(
+                    list(removed_image_keys)
+                )
+            except S3Error:
+                pass
             return version
         except Exception:
             await session.rollback()
@@ -680,7 +856,9 @@ class TaskService:
         self._record_task_creation(new_task, tenant_id, user_id, dto.executors or [])
         await self._attach_task_tags(new_task.id, tenant_id, dto)
         if dto.executors:
-            session.add_all(await self._create_executors(new_task, user_id, dto.executors))
+            session.add_all(
+                await self._create_executors(new_task, user_id, dto.executors)
+            )
         await session.commit()
         return new_task
 
@@ -702,9 +880,7 @@ class TaskService:
         )
 
     @staticmethod
-    def _build_task(
-        tenant_id: int, user_id: int, dto: CreateTaskRequest
-    ) -> Task:
+    def _build_task(tenant_id: int, user_id: int, dto: CreateTaskRequest) -> Task:
         return Task(
             tenant_id=tenant_id,
             created_by=user_id,
@@ -769,8 +945,7 @@ class TaskService:
         self, task: Task, assigned_by: int, assignments: list[CreateTaskExecutor]
     ) -> list[Executor]:
         assignment_pairs = [
-            (assignment.user_id, assignment.role_in_task)
-            for assignment in assignments
+            (assignment.user_id, assignment.role_in_task) for assignment in assignments
         ]
         existing_pairs = [
             (assignment.user_id, assignment.role_in_task)
@@ -852,12 +1027,18 @@ class TaskService:
             raise HTTPException(403, "Owner access required")
         project_id, saved = await self._load_saved_estimate(user, dto)
         project = await self._load_estimate_project(user, project_id)
-        excluded = {assignment.user_id for assignment in saved}
+        excluded = {
+            (assignment.user_id, assignment.role_in_task) for assignment in saved
+        }
         draft_ids = {assignment.user_id for assignment in dto.draft_executors}
+        draft_keys = {
+            (assignment.user_id, assignment.role_in_task)
+            for assignment in dto.draft_executors
+        }
         await self._validate_draft_estimate_assignments(
             user.tenant_id, draft_ids, saved, dto.draft_executors
         )
-        excluded |= draft_ids
+        excluded |= draft_keys
         hours, budget = await self._draft_estimate_totals(
             user.tenant_id, project_id, saved, dto.draft_executors
         )
@@ -981,16 +1162,19 @@ class TaskService:
     async def _estimate_candidates(
         self,
         user: User,
-        excluded: set[int],
+        excluded: set[tuple[int, str]],
         rates: list[ProjectRate],
         qualification: EstimateQualification | None,
         coefficients: dict[tuple[str, int | None], Decimal],
     ) -> list[EstimateExecutorOut]:
         candidates = []
         for candidate in await self.task_repo.get_estimate_candidates(user.tenant_id):
-            if candidate.id in excluded:
-                continue
             estimates = _candidate_estimates(candidate, rates)
+            estimates = [
+                estimate
+                for estimate in estimates
+                if (candidate.id, estimate.role_in_task) not in excluded
+            ]
             if qualification is not None:
                 estimates = _filter_candidate_qualifications(
                     candidate, estimates, qualification, coefficients
@@ -1102,7 +1286,11 @@ class TaskService:
         gaps = await self.task_repo.get_missing_knowledge_counts(user, [task.id])
         threshold = await self.task_repo.get_knowledge_risk_threshold(user)
         count = gaps.get(task.id, 0)
-        return TaskOut.model_validate(task).model_copy(
+        image_urls = await self._presign_task_images(
+            task.task_images, task.id, user.tenant_id
+        )
+        task_out = TaskOut.model_validate(task)
+        return task_out.model_copy(
             update={
                 **{
                     key: value or None for key, value in totals.get(task.id, {}).items()
@@ -1112,6 +1300,10 @@ class TaskService:
                     task.estimation_failed if user.role == TenantRole.OWNER else None
                 ),
                 "knowledge_high_risk": count >= threshold,
+                "executors": (
+                    [] if user.role == TenantRole.CLIENT else task_out.executors
+                ),
+                "task_images": image_urls,
             }
         )
 
@@ -1141,8 +1333,9 @@ class TaskService:
             total_planned += task_totals.get("executors_estimated_hours", zero)
             total_hours += task_totals.get("executors_actual_hours", zero)
 
+            task_out = TaskOut.model_validate(task)
             enriched.append(
-                TaskOut.model_validate(task).model_copy(
+                task_out.model_copy(
                     update={
                         **{key: value or None for key, value in task_totals.items()},
                         "missing_knowledge_count": gaps.get(task.id, 0),
@@ -1152,6 +1345,12 @@ class TaskService:
                             else None
                         ),
                         "knowledge_high_risk": gaps.get(task.id, 0) >= threshold,
+                        "executors": (
+                            [] if user.role == TenantRole.CLIENT else task_out.executors
+                        ),
+                        "task_images": await self._presign_task_images(
+                            task.task_images, task.id, user.tenant_id
+                        ),
                     }
                 )
             )
@@ -1197,8 +1396,11 @@ def get_task_service(
     qualification_repo: QualificationRepoDeps,
     github_label_repo: GithubLabelRepoDeps,
     project_repo: ProjectRepositoryDeps,
+    minio_client: MinioClientDeps,
 ) -> TaskService:
-    return TaskService(task_repo, qualification_repo, github_label_repo, project_repo)
+    return TaskService(
+        task_repo, qualification_repo, github_label_repo, project_repo, minio_client
+    )
 
 
 TaskServiceDeps = Annotated[TaskService, Depends(get_task_service)]

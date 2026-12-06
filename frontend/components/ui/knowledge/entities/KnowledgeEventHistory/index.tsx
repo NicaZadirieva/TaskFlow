@@ -1,15 +1,19 @@
 'use client';
-import { Alert, Button, Spin } from 'antd';
+import { Alert, Button, Pagination, Spin } from 'antd';
 import Link from 'next/link';
 import type { KnowledgeActivity } from '@/api/types/knowledge.types';
 import styles from '../../knowledge.module.css';
 
 /** Display the authenticated user's recent knowledge activity. */
-export default function KnowledgeEventHistory({ events, loading, error, onRetry }: {
+export default function KnowledgeEventHistory({ events, loading, error, onRetry, page, pageSize, onPageChange, hasNextPage }: {
 	events: KnowledgeActivity[];
 	loading: boolean;
 	error: Error | null;
 	onRetry: () => void;
+	page: number;
+	pageSize: number;
+	onPageChange: (page: number, pageSize: number) => void;
+	hasNextPage: boolean;
 }) {
 	
 	return <section className={styles.eventSection} aria-labelledby="knowledge-events-title">
@@ -27,6 +31,7 @@ export default function KnowledgeEventHistory({ events, loading, error, onRetry 
 						<time className={styles.eventTime} dateTime={event.created_at}>{new Date(event.created_at).toLocaleString('ru-RU')}</time></div>
 				</li>)}
 			</ol>
+			<Pagination size="small" current={page} pageSize={pageSize} total={(page - 1) * pageSize + events.length + (hasNextPage ? 1 : 0)} showSizeChanger pageSizeOptions={[10, 20, 50]} onChange={onPageChange} />
 		</>}
 	</section>;
 }

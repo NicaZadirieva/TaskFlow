@@ -1,4 +1,6 @@
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Query
 
 from app.knowledge.schema import (
     AnswerIn,
@@ -41,10 +43,14 @@ async def list_knowledge(
 
 @router.get("/activity", response_model=list[KnowledgeActivityOut])
 async def project_knowledge_activity(
-    project_id: int, service: KnowledgeServiceDeps, user: ActiveUserDeps
+    project_id: int,
+    service: KnowledgeServiceDeps,
+    user: ActiveUserDeps,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    """Read the accessible project's knowledge activity timeline."""
-    return await service.project_activity(user, project_id)
+    """Read one page of the accessible project's knowledge activity timeline."""
+    return await service.project_activity(user, project_id, limit, offset)
 
 
 @router.post("", response_model=KnowledgeOut, status_code=201)

@@ -33,7 +33,7 @@ export function useReassignAssignee({
 
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey });
-				message.success('Исполнитель вовзращен на задачку');
+				message.success('Исполнитель возвращён на задачу');
 				onSuccess?.();
 			},
 
