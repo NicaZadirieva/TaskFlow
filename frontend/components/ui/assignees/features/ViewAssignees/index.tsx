@@ -29,7 +29,7 @@ export default function ViewAssignees({
 						key={assignee.id ?? `${assignee.userId}:${assignee.roleInTask}`}
 						title={
 							<>
-								{assignee.email}{' '}
+								{assignee.userName || assignee.login}{' '}
 								{assignee.removed ? (
 									<Tooltip title={'Снят с задачи'}>
 										<Badge status="error" />
@@ -46,7 +46,7 @@ export default function ViewAssignees({
 						column={1}
 						size="small"
 						items={[
-							{ key: 'user', children: assignee.userName },
+							{ key: 'email', label: 'Email', children: assignee.email },
 							{ key: 'role', children: assignee.roleInTask }
 						]}
 					/>

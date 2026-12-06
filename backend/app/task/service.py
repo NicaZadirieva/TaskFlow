@@ -1289,7 +1289,8 @@ class TaskService:
         image_urls = await self._presign_task_images(
             task.task_images, task.id, user.tenant_id
         )
-        return TaskOut.model_validate(task).model_copy(
+        task_out = TaskOut.model_validate(task)
+        return task_out.model_copy(
             update={
                 **{
                     key: value or None for key, value in totals.get(task.id, {}).items()
@@ -1299,7 +1300,9 @@ class TaskService:
                     task.estimation_failed if user.role == TenantRole.OWNER else None
                 ),
                 "knowledge_high_risk": count >= threshold,
-                "executors": (task.executors if user.role != TenantRole.CLIENT else []),
+                "executors": (
+                    [] if user.role == TenantRole.CLIENT else task_out.executors
+                ),
                 "task_images": image_urls,
             }
         )
@@ -1330,8 +1333,9 @@ class TaskService:
             total_planned += task_totals.get("executors_estimated_hours", zero)
             total_hours += task_totals.get("executors_actual_hours", zero)
 
+            task_out = TaskOut.model_validate(task)
             enriched.append(
-                TaskOut.model_validate(task).model_copy(
+                task_out.model_copy(
                     update={
                         **{key: value or None for key, value in task_totals.items()},
                         "missing_knowledge_count": gaps.get(task.id, 0),
@@ -1342,7 +1346,7 @@ class TaskService:
                         ),
                         "knowledge_high_risk": gaps.get(task.id, 0) >= threshold,
                         "executors": (
-                            task.executors if user.role != TenantRole.CLIENT else []
+                            [] if user.role == TenantRole.CLIENT else task_out.executors
                         ),
                         "task_images": await self._presign_task_images(
                             task.task_images, task.id, user.tenant_id

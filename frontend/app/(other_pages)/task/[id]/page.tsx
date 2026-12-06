@@ -81,7 +81,7 @@ export default async function TaskPage({ params }: TaskPageParams) {
 				task={mapped}
 				canEdit={canEdit}
 				canChangeStatus={canChangeStatus}
-				showAssigneeBlock={user.role !== TenantRole.CLIENT}
+				showAssigneeBlock={user.role === TenantRole.OWNER || user.role === TenantRole.TEAM}
 				users={users}
 			/>
 		</>

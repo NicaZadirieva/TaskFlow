@@ -14,12 +14,14 @@ export default function TaskAssignees({
 	assignees,
 	undoRemove,
 	showAssigneeAddModal,
-	showAssigneeRemoveModal
+	showAssigneeRemoveModal,
+	canEdit = true
 }: {
 	assignees: Executor[];
 	undoRemove: (assignee: Executor) => void;
 	showAssigneeAddModal: () => void;
 	showAssigneeRemoveModal: (assignee: Executor) => void;
+	canEdit?: boolean;
 }) {
 	const activeCount = useMemo(
 		() => assignees.filter((a) => !a.removed).length,
@@ -44,7 +46,7 @@ export default function TaskAssignees({
 					>
 						−{removedCount || 0}
 					</Text>
-					<Button
+					{canEdit && <Button
 						type="link"
 						size="small"
 						onClick={showAssigneeAddModal}
@@ -52,7 +54,7 @@ export default function TaskAssignees({
 					>
 						<PlusOutlined className={styles.addIcon} />
 						добавить
-					</Button>
+					</Button>}
 				</Space>
 			</div>
 			<div className={styles.scrollArea}>
@@ -62,6 +64,7 @@ export default function TaskAssignees({
 							<TaskAssignee
 								key={assignee.id ?? `${assignee.userId}:${assignee.roleInTask}`}
 								assignee={assignee}
+								canEdit={canEdit}
 								onChoose={showAssigneeRemoveModal}
 								onUndo={(assignee) => undoRemove(assignee)}
 							/>

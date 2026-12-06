@@ -32,7 +32,7 @@ export default function TaskAssignee({
 		>
 			<div className={styles.details}>
 				<div className={cn(styles.name, { [styles.struckThrough]: removed })}>
-					{assignee.userName}
+					{assignee.userName || assignee.login}
 					{removed && <span className={styles.removedBadge}>removed</span>}
 				</div>
 				<div className={styles.role}>

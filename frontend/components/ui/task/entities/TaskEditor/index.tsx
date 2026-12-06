@@ -25,6 +25,7 @@ import TaskHeader from '../../features/TaskHeader';
 import EditTaskForm from '../../features/EditTaskForm';
 import FitEstimate from '../../features/FitEstimate';
 import { User } from '@/entities/user.interface';
+import { useReassignAssignee } from '@/hooks/useReassignAssignee';
 
 export default function TaskEditor({
 	task,
@@ -62,6 +63,10 @@ export default function TaskEditor({
 	};
 	const [removing, setRemoving] = useState<Executor | null>(null);
 	const [adding, setAdding] = useState(false);
+	const reassignAssignee = useReassignAssignee({
+		taskId: task.id,
+		onSuccess: () => router.refresh()
+	});
 
 	const [editedTask, updateEditedTask] = useState<Task>(task);
 
@@ -93,19 +98,33 @@ export default function TaskEditor({
 		message.success('Исполнитель удалён');
 	};
 
-	const undoRemove = () => {
-		if (!lastRemoved) {
+	const undoRemove = async (assignee: Executor) => {
+		if (assignee.id == null || !assignee.removed) {
+			if (lastRemoved) {
+				updateEditedTask((prev) => {
+					const next = [...prev.assignees];
+					next.splice(lastRemoved.index, 0, lastRemoved.assignee);
+					return { ...prev, assignees: next };
+				});
+				setLastRemoved(null);
+				message.info('Удаление отменено');
+			}
 			return;
 		}
 
-		updateEditedTask((prev) => {
-			const next = [...prev.assignees];
-			next.splice(lastRemoved.index, 0, lastRemoved.assignee);
-			return { ...prev, assignees: next };
-		});
-
-		setLastRemoved(null);
-		message.info('Удаление отменено');
+		try {
+			await reassignAssignee.mutateAsync(assignee);
+			updateEditedTask((prev) => ({
+				...prev,
+				assignees: prev.assignees.map((entry) =>
+					entry.id === assignee.id
+						? { ...entry, removed: false, removeReason: undefined }
+						: entry
+				)
+			}));
+		} catch {
+			// The mutation reports the request error and refreshes the task list.
+		}
 	};
 
 	const addAssignee = (assignee: Executor) => {
@@ -201,9 +220,10 @@ export default function TaskEditor({
 						/>
 						<TaskAssignees
 							assignees={editedTask.assignees}
-							undoRemove={() => undoRemove()}
+							undoRemove={(assignee) => void undoRemove(assignee)}
 							showAssigneeAddModal={() => setAdding(true)}
 							showAssigneeRemoveModal={setRemoving}
+							canEdit={canEdit}
 						/>
 						{canEdit && (
 							<FitEstimate
