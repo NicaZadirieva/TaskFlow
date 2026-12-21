@@ -13,6 +13,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import createProjectClientReq from '@/api/requests/project/create_project/client/req';
 import type { CreateProjectRequest } from '@/api/requests/project/create_project/types';
+import { TenantRole } from '@/api/types/user.types';
+import getClientUsersReq from '@/api/requests/user/get_users/client/get_users.req';
 import RequestError from '@/api/utils/error';
 import styles from '../../index.module.css';
 import ProjectClientsForm from '../../entities/ProjectClientsForm';
@@ -24,7 +26,25 @@ export default function ProjectCreator({
 }) {
 	const router = useRouter();
 	const [saving, setSaving] = useState(false);
+	const [refreshingClients, setRefreshingClients] = useState(false);
+	const [clientOptions, setClientOptions] = useState(clients);
 	const [messageApi, contextHolder] = message.useMessage();
+	const refreshClients = async () => {
+		setRefreshingClients(true);
+		try {
+			const { users } = await getClientUsersReq();
+			setClientOptions(
+				users
+					.filter((user) => user.role === TenantRole.CLIENT && user.isActive)
+					.map(({ id, name, email }) => ({ value: id, label: `${name} (${email})` }))
+			);
+			messageApi.success('Список клиентов обновлён');
+		} catch {
+			messageApi.error('Не удалось обновить список клиентов');
+		} finally {
+			setRefreshingClients(false);
+		}
+	};
 	const submit = async (values: CreateProjectRequest) => {
 		setSaving(true);
 		try {
@@ -83,7 +103,14 @@ export default function ProjectCreator({
 					<Form.Item label="Срок" name="deadline">
 						<Input type="date" />
 					</Form.Item>
-					<ProjectClientsForm options={clients} />
+					<Button
+						onClick={() => void refreshClients()}
+						loading={refreshingClients}
+						disabled={refreshingClients}
+					>
+						Обновить список клиентов
+					</Button>
+					<ProjectClientsForm options={clientOptions} />
 					<Button type="primary" htmlType="submit" loading={saving}>
 						Создать проект
 					</Button>{' '}
