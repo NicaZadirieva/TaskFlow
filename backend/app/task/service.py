@@ -39,6 +39,7 @@ from app.task.models import Task, TaskActivity
 from app.task.schema import (
     CreateTaskExecutor,
     CreateTaskRequest,
+    ExecutorShortOut,
     EstimateExecutorOut,
     EstimateQualification,
     EstimateQualificationOut,
@@ -1391,7 +1392,12 @@ class TaskService:
                         "executors": (
                             []
                             if user.role == TenantRole.CLIENT
-                            else _latest_executor_assignments(task.executors)
+                            else [
+                                ExecutorShortOut.model_validate(executor)
+                                for executor in _latest_executor_assignments(
+                                    task.executors
+                                )
+                            ]
                         ),
                         "task_images": await self._presign_task_images(
                             task.task_images, task.id, user.tenant_id
