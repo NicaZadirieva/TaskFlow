@@ -1,15 +1,39 @@
 vi.mock('@/api/requests/knowledge/get_events/client/req', () => ({ default: async () => [] }));
 vi.mock('@/api/requests/knowledge/get_notifications/client/req', () => ({ default: async () => [] }));
+vi.mock('@/api/requests/notifications/get_notifications/client/req', () => ({ default: vi.fn(async () => []) }));
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import DeadlineNotifications from '@/components/ui/task/features/DeadlineNotifications';
 import getDeadlineWarningsReq from '@/api/requests/task/get_deadline_warnings/client/req';
+import getNotifications from '@/api/requests/notifications/get_notifications/client/req';
 vi.mock('@/api/requests/executor/planned_hours/notifications/client/req', () => ({ default: async () => [] }));
 
 vi.mock('@/api/requests/task/get_deadline_warnings/client/req');
 vi.mock('@/api/requests/task/get_overtime_warnings/client/req', () => ({ default: async () => [] }));
+
+it('shows only the newest created notification when alert types differ', async () => {
+	vi.mocked(getNotifications).mockResolvedValue([
+		{
+			id: 1, project_id: 7, notification_type: 'task_deadline', title: 'Старое уведомление',
+			payload: { task_id: 4, alert_type: 'project_deadline' }, status: 'open', view_at: null,
+			sent_at: '2026-12-01T10:00:00Z', created_at: '2026-12-01T10:00:00Z', resolved_at: null
+		},
+		{
+			id: 2, project_id: 7, notification_type: 'task_deadline', title: 'Последнее уведомление',
+			payload: { task_id: 4, alert_type: 'planned_hours' }, status: 'resolved', view_at: null,
+			sent_at: '2026-12-02T10:00:00Z', created_at: '2026-12-02T10:00:00Z', resolved_at: '2026-12-02T10:00:00Z'
+		}
+	]);
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	render(<QueryClientProvider client={client}><DeadlineNotifications /></QueryClientProvider>);
+	await userEvent.click(screen.getByRole('button', { name: 'Уведомления' }));
+	expect(await screen.findByText('Последнее уведомление')).toBeVisible();
+	expect(screen.queryByText('Старое уведомление')).not.toBeInTheDocument();
+	expect(screen.getByRole('button', { name: 'Отметить прочитанным' })).toBeVisible();
+	client.clear();
+});
 
 it('shows remaining effort and the expected finish alongside the project warning', async () => {
 	const warning = {
