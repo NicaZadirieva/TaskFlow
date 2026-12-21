@@ -1345,7 +1345,10 @@ class TaskService:
                 "executors": (
                     []
                     if user.role == TenantRole.CLIENT
-                    else _latest_executor_assignments(task.executors)
+                    else [
+                        ExecutorShortOut.model_validate(executor)
+                        for executor in _latest_executor_assignments(task.executors)
+                    ]
                 ),
                 "task_images": image_urls,
             }
