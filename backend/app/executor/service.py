@@ -1,10 +1,10 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, TypeGuard
 
 from fastapi import Depends, HTTPException
 
-from app.executor.models import Executor
+from app.executor.models import Executor, TaskAssignmentHistory
 from app.executor.repository import ExecutorRepoDeps, QualificationRepoDeps
 from app.executor.schema import (
     AddHoursToExecutorRequest,
@@ -15,6 +15,7 @@ from app.executor.schema import (
     RemoveUserFromTaskRequest,
     TaskActivityKind,
 )
+from app.overtime.repository import replace_work_hours
 from app.overtime.schema import AssignmentScheduleRequest
 from app.overtime.service import mark_overtime_estimates
 from app.project.repository import ProjectRepositoryDeps
@@ -114,9 +115,20 @@ class ExecutorService:
         )
         if not _is_current_active_assignment(assignment):
             raise HTTPException(404, "Active assignment not found")
-        assignment.work_schedule = (
-            dto.work_schedule.model_dump(mode="json") if dto.work_schedule else None
-        )
+        task = await self.executor_repo.get_task_for_update(dto.task_id, tenant_id)
+        if task is None:
+            raise HTTPException(404, "Task not found")
+        if task.project_id is None:
+            raise HTTPException(409, "Project work schedule requires a project task")
+        try:
+            await replace_work_hours(
+                self.executor_repo.db_session,
+                dto.user_id,
+                dto.work_schedule,
+                task.project_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
         await self.executor_repo.save(assignment)
 
     def __init__(
@@ -198,6 +210,16 @@ class ExecutorService:
                 **({"local_started_at": corrected_start} if corrected_start else {}),
                 "edit_allowed": False,
             }
+            if corrected_start and entry.details.get("work_hours_id"):
+                await repo.correct_time_entry(
+                    entry.id,
+                    user.id,
+                    datetime.fromisoformat(corrected_start),
+                    hours,
+                    entry.details["work_schedule"],
+                    assignment,
+                    user.id,
+                )
             session.add(
                 TaskActivity(
                     task_id=task_id,
@@ -250,10 +272,13 @@ class ExecutorService:
         await repo.db_session.flush()
         await mark_overtime_estimates(repo, user.id, user.tenant_id, user.id)
 
-    def record_assignment(
+    async def record_assignment(
         self, executor: Executor, actor_id: int, kind: str, reason: str | None = None
     ) -> None:
-        """Stage an assignment event in the same transaction as the change."""
+        """Persist the append-only assignment event in the same transaction."""
+        session = self.executor_repo.db_session
+        session.add(executor)
+        await session.flush()
         self.executor_repo.db_session.add(
             TaskActivity(
                 task_id=executor.task_id,
@@ -265,6 +290,25 @@ class ExecutorService:
                     "role": executor.role_in_task,
                     "reason": reason,
                 },
+            )
+        )
+        task = executor.task
+        session.add(
+            TaskAssignmentHistory(
+                task_assignment_id=executor.id,
+                project_executor_id=executor.project_executor_id,
+                executor_id=executor.project_executor_id,
+                project_executor_rate_id=executor.project_executor_rate_id,
+                project_id=task.project_id if task is not None else None,
+                user_id=executor.user_id,
+                tenant_id=executor.tenant_id,
+                task_id=executor.task_id,
+                event_at=datetime.now(UTC),
+                reason=reason,
+                event_by=actor_id,
+                role=executor.role_in_task,
+                event_type=kind,
+                hourly_rate=executor.hourly_rate,
             )
         )
 
@@ -332,8 +376,9 @@ class ExecutorService:
             tenant_id=tenant_id,
             role_in_task=dto.role_in_task,
             for_update=True,
+            active_only=True,
         )
-        if existing is not None and not existing.removed:
+        if existing is not None:
             raise HTTPException(409, "User is already assigned to this task")
         if _is_stale_assignment_version(existing, dto.version):
             raise HTTPException(409, "Assignment version is out of date")
@@ -349,12 +394,30 @@ class ExecutorService:
             qualified,
             existing_roles,
         )
-        if existing is not None and existing.removed:
-            return await self._reactivate_assignment(
-                existing, existing_user, user_id, dto
+        project_executor = None
+        project_executor_rate = None
+        if task.project_id is not None:
+            project_executor = await self.project_repo.get_project_executor(
+                tenant_id, task.project_id, existing_user.id
             )
+            if project_executor is None:
+                raise HTTPException(409, "Add the user to the project before assignment")
+            try:
+                project_executor_rate = (
+                    await self.project_repo.get_or_create_project_executor_rate(
+                        tenant_id,
+                        task.project_id,
+                        project_executor,
+                        dto.role_in_task,
+                        dto.hourly_rate,
+                    )
+                )
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
         hourly_rate = dto.hourly_rate
-        if hourly_rate is None:
+        if project_executor_rate is not None:
+            hourly_rate = project_executor_rate.hourly_rate
+        elif hourly_rate is None:
             hourly_rate = await self.project_repo.get_hourly_rate(
                 tenant_id, task.project_id, existing_user.id, dto.role_in_task
             )
@@ -369,27 +432,14 @@ class ExecutorService:
             removed=False,
             assigned_by=user_id,  # кто назначил — текущий пользователь
         )
-        self.record_assignment(executor, user_id, "assigned")
+        executor.project_executor_id = project_executor.id if project_executor else None
+        executor.project_executor_rate_id = (
+            project_executor_rate.id if project_executor_rate else None
+        )
+        executor.task = task
+        await self.record_assignment(executor, user_id, "assigned")
         refreshed_executor = await self.executor_repo.save(executor)
         return refreshed_executor, existing_user
-
-    async def _reactivate_assignment(
-        self,
-        existing: Executor,
-        user: User,
-        actor_id: int,
-        dto: CreateExecutorRequest,
-    ) -> tuple[Executor, User]:
-        """Restore a validated historical assignment while preserving its rate."""
-        existing.removed = False
-        existing.remove_reason = None
-        self.record_assignment(existing, actor_id, "reassigned")
-        if existing.hours and dto.hours:
-            existing.hours += dto.hours
-        elif dto.hours:
-            existing.hours = dto.hours
-        existing.planned = dto.planned
-        return await self.executor_repo.save(existing), user
 
     # -------- Soft Delete User (removed=True) ------------
 
@@ -410,8 +460,9 @@ class ExecutorService:
             raise HTTPException(404, "Active assignment not found")
 
         executor.removed = True
+        executor.is_active = False
         executor.remove_reason = dto.remove_reason
-        self.record_assignment(executor, actor_id, "removed", dto.remove_reason)
+        await self.record_assignment(executor, actor_id, "removed", dto.remove_reason)
         return await self.executor_repo.save(executor)
 
     # --------- Reassigned User (removed=False) ----------
@@ -441,10 +492,37 @@ class ExecutorService:
             tenant_id, user, executor.role_in_task
         )
 
-        executor.removed = False
-        executor.reassigned_reason = dto.reassigned_reason
-        self.record_assignment(executor, actor_id, "reassigned", dto.reassigned_reason)
-        return await self.executor_repo.save(executor)
+        task = await self.executor_repo.get_task_for_update(dto.task_id, tenant_id)
+        if task is None:
+            raise HTTPException(404, "Task not found")
+        project_executor_id = executor.project_executor_id
+        project_executor_rate_id = executor.project_executor_rate_id
+        if task.project_id is not None:
+            project_executor = await self.project_repo.get_project_executor(
+                tenant_id, task.project_id, user.id
+            )
+            if project_executor is None:
+                raise HTTPException(409, "Add the user to the project before assignment")
+            project_executor_id = project_executor.id
+        replacement = Executor(
+            tenant_id=tenant_id,
+            task_id=task.id,
+            user_id=user.id,
+            role_in_task=executor.role_in_task,
+            planned=executor.planned,
+            hourly_rate=executor.hourly_rate,
+            assigned_by=actor_id,
+            is_active=True,
+            removed=False,
+            reassigned_reason=dto.reassigned_reason,
+        )
+        replacement.project_executor_id = project_executor_id
+        replacement.project_executor_rate_id = project_executor_rate_id
+        replacement.task = task
+        await self.record_assignment(
+            replacement, actor_id, "reassigned", dto.reassigned_reason
+        )
+        return await self.executor_repo.save(replacement)
 
     async def _ensure_assignment_role_is_qualified(
         self, tenant_id: int, user: User, role: str

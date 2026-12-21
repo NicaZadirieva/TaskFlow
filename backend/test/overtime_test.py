@@ -126,6 +126,11 @@ def test_reject_invalid_schedule(settings):
         WorkSchedule(**settings)
 
 
+def test_accepts_moscow_iana_timezone():
+    schedule = WorkSchedule(timezone="Europe/Moscow", strategy="daily_norm")
+    assert schedule.timezone == "Europe/Moscow"
+
+
 def test_backdated_entry_marks_the_later_task_exceeding_daily_norm():
     repo = SimpleNamespace(
         get_work_entries=AsyncMock(
