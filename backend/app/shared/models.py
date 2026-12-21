@@ -16,6 +16,8 @@ from app.knowledge.models import (
     KnowledgeView,
     TaskKnowledgeNeed,
 )
+from app.notification.models import Notification, TaskDeadlineAlert
+from app.overtime.models import TimeEntry, WorkHours, WorkOvertime
 from app.project.models import Project
 from app.task.models import Task
 from app.tenant.models import Tenant
@@ -29,10 +31,15 @@ __all__ = [
     "KnowledgeEvent",
     "KnowledgeQuestion",
     "KnowledgeView",
+    "Notification",
     "Project",
     "Task",
+    "TaskDeadlineAlert",
     "TaskInvitation",
     "TaskKnowledgeNeed",
     "Tenant",
+    "TimeEntry",
     "User",
+    "WorkHours",
+    "WorkOvertime",
 ]

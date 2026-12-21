@@ -15,6 +15,8 @@ import KnowledgeEventNotification from '../KnowledgeEventNotification';
 import getKnowledgeNotifications from '@/api/requests/knowledge/get_notifications/client/req';
 import KnowledgeNotification from '../KnowledgeNotification';
 import ProjectOvertimeNotification from '../ProjectOvertimeNotification';
+import getNotifications from '@/api/requests/notifications/get_notifications/client/req';
+import markNotificationRead from '@/api/requests/notifications/mark_read/client/req';
 
 /** Displays live deadlines, estimate reviews, and project overtime for accessible tasks. */
 export default function DeadlineNotifications() {
@@ -36,11 +38,23 @@ export default function DeadlineNotifications() {
 		queryFn: getDeadlineWarningsReq,
 		refetchInterval: 30000
 	});
+	const stored = useQuery({
+		queryKey: ['stored-notifications'],
+		queryFn: getNotifications,
+		refetchInterval: 30000
+	});
+	const noNotifications =
+		events.isSuccess && knowledge.isSuccess && warnings.isSuccess &&
+		hours.isSuccess && overtime.isSuccess && stored.isSuccess &&
+		events.data.length === 0 && knowledge.data.length === 0 &&
+		warnings.data.length === 0 && hours.data.length === 0 &&
+		overtime.data.length === 0 && stored.data.length === 0;
 	return (
 		<div className={styles.notifications}>
 			<Badge
 				count={
 					(warnings.data?.length ?? 0) +
+					(stored.data?.filter((item) => item.view_at === null && item.status === 'open').length ?? 0) +
 					(hours.data?.length ?? 0) +
 					(overtime.data?.length ?? 0) + (knowledge.data?.length ?? 0) + (events.data?.length ?? 0)
 				}
@@ -52,6 +66,7 @@ export default function DeadlineNotifications() {
 					onClick={() => {
 						setOpen(true);
 						void warnings.refetch();
+						void stored.refetch();
 						void hours.refetch();
 						void overtime.refetch();
 						void knowledge.refetch();
@@ -73,6 +88,8 @@ export default function DeadlineNotifications() {
 				{knowledge.isError && <Alert type="error" title="Не удалось загрузить запросы знаний" action={<Button onClick={() => void knowledge.refetch()}>Повторить</Button>} />}
 				{knowledge.isPending && <Spin aria-label="Загрузка запросов знаний" />}
 				{warnings.isPending && <Spin aria-label="Загрузка уведомлений" />}
+				{stored.isPending && <Spin aria-label="Загрузка сохранённых уведомлений" />}
+				{stored.isError && <Alert type="error" title="Не удалось загрузить сохранённые уведомления" action={<Button onClick={() => void stored.refetch()}>Повторить</Button>} />}
 				{warnings.isError && (
 					<Alert
 						type="error"
@@ -104,12 +121,7 @@ export default function DeadlineNotifications() {
 						}
 					/>
 				)}
-				{events.isSuccess && events.data.length === 0 && knowledge.isSuccess && knowledge.data.length === 0 && warnings.isSuccess &&
-					hours.isSuccess &&
-					overtime.isSuccess &&
-					warnings.data.length === 0 &&
-					hours.data.length === 0 &&
-					overtime.data.length === 0 && <Empty description="Нет уведомлений" />}
+				{noNotifications && <Empty description="Нет уведомлений" />}
 				<div className={styles.list}>
 					{events.data?.map((item) => <KnowledgeEventNotification key={`event:${item.id}`} item={item} onOpen={() => setOpen(false)} />)}
 					{knowledge.data?.map((item) => <KnowledgeNotification key={`${item.task_id}:${item.executor_id}`} item={item} onOpen={() => setOpen(false)} />)}
@@ -176,6 +188,31 @@ export default function DeadlineNotifications() {
 											)}
 										</>
 									)}
+								</div>
+							}
+						/>
+					))}
+					{stored.data?.map((item) => (
+						<Alert
+							key={`stored:${item.id}`}
+							type={item.status === 'open' ? 'warning' : 'info'}
+							showIcon
+							message={item.title}
+							description={
+								<div>
+									{item.notification_type === 'budget_overrun' && item.payload && (
+										<div>
+										План: {String(item.payload.planned_budget)}; бюджет: {String(item.payload.project_budget)}; превышение: {String(item.payload.overrun)}
+									</div>
+									)}
+									{item.notification_type === 'work_overtime' && item.payload && (
+										<div>Переработка: {String(item.payload.hours)} ч; стоимость: {String(item.payload.cost)}</div>
+									)}
+									{item.notification_type === 'task_deadline' && item.payload && (
+										<div>Рекомендуемый срок: {String(item.payload.recommended_deadline ?? 'не задан')}</div>
+									)}
+									{item.project_id && <Link href={`/projects/${item.project_id}`} onClick={() => { setOpen(false); void markNotificationRead(item.id); }}>Открыть проект</Link>}
+									{item.view_at === null && <Button size="small" onClick={() => { void markNotificationRead(item.id).then(() => stored.refetch()); }}>Отметить прочитанным</Button>}
 								</div>
 							}
 						/>

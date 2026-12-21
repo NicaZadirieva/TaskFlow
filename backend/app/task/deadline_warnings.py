@@ -20,6 +20,7 @@ def planned_hours_warning(row, now: datetime) -> TaskDeadlineWarning | None:
         kind="planned_hours",
         task_id=row["task_id"],
         title=row["title"],
+        project_id=row["project_id"],
         due_date=due_date,
         planned_hours=row["estimated_hours"],
         remaining_hours=remaining,

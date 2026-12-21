@@ -1,13 +1,12 @@
-import csv
 import asyncio
+import csv
+import logging
 from collections.abc import Iterable
-from io import BytesIO
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
 from functools import partial
-from io import StringIO
+from io import BytesIO, StringIO
 from itertools import combinations
-import logging
 from typing import Annotated
 from urllib.parse import unquote, urlparse
 from uuid import uuid4
@@ -22,14 +21,18 @@ from app.executor.models import Executor
 from app.executor.repository import QualificationRepoDeps
 from app.github_label.models import GithubLabel
 from app.github_label.repository import GithubLabelRepoDeps
+from app.notification.repository import (
+    sync_budget_overrun_notification,
+    sync_task_deadline_notifications,
+)
 from app.project.models import Project, ProjectRate
 from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import (
     ProjectQualificationCoefficient,
     ProjectQualificationSettings,
 )
-from app.shared.settings import settings
 from app.shared.minio_client import MinioClientDeps
+from app.shared.settings import settings
 from app.task.access import (
     require_assignees_in_tenant,
     require_project_in_tenant,
@@ -710,6 +713,11 @@ class TaskService:
             warning = planned_hours_warning(row, now)
             if warning is not None:
                 warnings.append(warning)
+        if user.role == TenantRole.OWNER:
+            await sync_task_deadline_notifications(
+                self.task_repo.db_session, user, warnings
+            )
+            await self.task_repo.db_session.commit()
         return warnings
 
     async def get_statistics(
@@ -808,6 +816,10 @@ class TaskService:
                     task_id, user.tenant_id, name, commit=False
                 )
             await self.task_repo.save(task, commit=False)
+            if task.project_id is not None:
+                await sync_budget_overrun_notification(
+                    session, task.project_id, user.tenant_id
+                )
             version = task.version
             await session.commit()
             try:
@@ -824,15 +836,24 @@ class TaskService:
     async def update_project(
         self, task_id: int, user: User, project_id: int | None
     ) -> None:
-        task = await self.task_repo.get_by_id(task_id, user)
+        session = self.task_repo.db_session
+        task = await self.task_repo.get_by_id(task_id, user, for_update=True)
         if task is None:
             raise HTTPException(404, "Task not found")
         if project_id is not None:
             await require_project_in_tenant(
-                self.task_repo.db_session, project_id, user.tenant_id
+                session, project_id, user.tenant_id
             )
+        previous_project_id = task.project_id
         task.project_id = project_id
-        await self.task_repo.save(task)
+        await self.task_repo.save(task, commit=False)
+        for affected_project_id in sorted(
+            {previous_project_id, project_id} - {None}
+        ):
+            await sync_budget_overrun_notification(
+                session, affected_project_id, user.tenant_id
+            )
+        await session.commit()
 
     async def create_task(
         self,
@@ -858,6 +879,10 @@ class TaskService:
         if dto.executors:
             session.add_all(
                 await self._create_executors(new_task, user_id, dto.executors)
+            )
+        if new_task.project_id is not None and new_task.estimated_budget is not None:
+            await sync_budget_overrun_notification(
+                session, new_task.project_id, tenant_id
             )
         await session.commit()
         return new_task

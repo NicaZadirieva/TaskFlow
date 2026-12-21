@@ -11,6 +11,7 @@ from sqlalchemy.types import Numeric
 from app.executor.models import Executor
 from app.github_label.models import GithubLabel
 from app.knowledge.repository import get_missing_knowledge_counts
+from app.overtime.models import WorkOvertime
 from app.overtime.repository import (
     get_overtime_statistics,
     get_project_overtime_warnings,
@@ -85,6 +86,7 @@ class TaskRepository:
                 ),
             )
             .where(task_scope(user), Task.due_date > Project.deadline)
+            .where(Task.status != Status.DONE)
             .order_by(Project.id, Task.due_date, Task.id)
         )
         return (await self.db_session.execute(stmt)).mappings().all()
@@ -101,6 +103,7 @@ class TaskRepository:
             select(
                 Task.id.label("task_id"),
                 Task.title,
+                Task.project_id,
                 Task.due_date,
                 Task.estimated_hours,
                 actual_hours.label("actual_hours"),
@@ -119,15 +122,37 @@ class TaskRepository:
         self, user: User, now: datetime, project_id: int | None = None
     ):
         """Aggregate visible tasks in the selected project, retaining historical costs."""
+        overtime_uplifts = (
+            select(
+                WorkOvertime.assignment_id,
+                func.sum(
+                    WorkOvertime.overtime_cost
+                    - WorkOvertime.overtime_hours
+                    * func.coalesce(Executor.hourly_rate, 0)
+                ).label("amount"),
+            )
+            .join(Executor, Executor.id == WorkOvertime.assignment_id)
+            .where(
+                WorkOvertime.tenant_id == user.tenant_id,
+                WorkOvertime.is_actual.is_(True),
+            )
+            .group_by(WorkOvertime.assignment_id)
+            .subquery()
+        )
         actuals = (
             select(
                 Executor.task_id,
                 func.sum(Executor.hours).label("hours"),
-                func.sum(Executor.hours * func.coalesce(Executor.hourly_rate, 0)).label(
-                    "budget"
-                ),
+                func.sum(
+                    Executor.hours * func.coalesce(Executor.hourly_rate, 0)
+                    + func.coalesce(overtime_uplifts.c.amount, 0)
+                ).label("budget"),
             )
             .where(Executor.tenant_id == user.tenant_id)
+            .outerjoin(
+                overtime_uplifts,
+                overtime_uplifts.c.assignment_id == Executor.id,
+            )
             .group_by(Executor.task_id)
             .subquery()
         )
@@ -399,6 +424,25 @@ class TaskRepository:
         actual_amount = func.coalesce(Executor.hours, zero) * func.coalesce(
             cast(Executor.hourly_rate, Numeric(12, 2)), zero
         )
+        overtime_uplifts = (
+            select(
+                WorkOvertime.assignment_id,
+                func.sum(
+                    WorkOvertime.overtime_cost
+                    - WorkOvertime.overtime_hours
+                    * func.coalesce(Executor.hourly_rate, 0)
+                ).label("amount"),
+            )
+            .join(Executor, Executor.id == WorkOvertime.assignment_id)
+            .where(
+                WorkOvertime.tenant_id == tenant_id,
+                WorkOvertime.task_id.in_(task_ids),
+                WorkOvertime.is_actual.is_(True),
+            )
+            .group_by(WorkOvertime.assignment_id)
+            .subquery()
+        )
+        actual_amount += func.coalesce(overtime_uplifts.c.amount, zero)
 
         stmt = (
             select(
@@ -409,6 +453,10 @@ class TaskRepository:
                 func.coalesce(func.sum(Executor.hours), zero).label("actual_hours"),
                 func.coalesce(func.sum(planned_amount), zero).label("estimated_budget"),
                 func.coalesce(func.sum(actual_amount), zero).label("actual_budget"),
+            )
+            .outerjoin(
+                overtime_uplifts,
+                overtime_uplifts.c.assignment_id == Executor.id,
             )
             .where(
                 Executor.task_id.in_(task_ids),
