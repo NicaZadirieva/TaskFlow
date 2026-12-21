@@ -18,6 +18,19 @@ import ProjectOvertimeNotification from '../ProjectOvertimeNotification';
 import getNotifications from '@/api/requests/notifications/get_notifications/client/req';
 import markNotificationRead from '@/api/requests/notifications/mark_read/client/req';
 
+function formatDeadline(value: string, timezone?: string) {
+	const hasExplicitTimezone =
+		value.endsWith('Z') || value.slice(10).includes('+') || value.slice(10).includes('-');
+	return new Intl.DateTimeFormat('ru-RU', {
+		day: '2-digit',
+		month: '2-digit',
+		year: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit',
+		timeZone: timezone || 'Europe/Moscow'
+	}).format(new Date(hasExplicitTimezone ? value : `${value}Z`));
+}
+
 /** Displays live deadlines, estimate reviews, and project overtime for accessible tasks. */
 export default function DeadlineNotifications() {
 	const [open, setOpen] = useState(false);
@@ -155,14 +168,12 @@ export default function DeadlineNotifications() {
 									</Link>
 									<div>
 										Срок задачи:{' '}
-										{new Date(warning.due_date).toLocaleString('ru-RU')}
+										{formatDeadline(warning.due_date, warning.timezone)}
 									</div>
 									{warning.project_deadline && (
 										<div>
 											Проект «{warning.project_name}»:{' '}
-											{new Date(warning.project_deadline).toLocaleString(
-												'ru-RU'
-											)}
+											{formatDeadline(warning.project_deadline, warning.timezone)}
 										</div>
 									)}
 									{warning.kind === 'planned_hours' && (
@@ -181,9 +192,7 @@ export default function DeadlineNotifications() {
 											{warning.expected_finish && (
 												<div>
 													Расчётное завершение:{' '}
-													{new Date(warning.expected_finish).toLocaleString(
-														'ru-RU'
-													)}
+														{formatDeadline(warning.expected_finish, warning.timezone)}
 												</div>
 											)}
 										</>
@@ -209,7 +218,17 @@ export default function DeadlineNotifications() {
 										<div>Переработка: {String(item.payload.hours)} ч; стоимость: {String(item.payload.cost)}</div>
 									)}
 									{item.notification_type === 'task_deadline' && item.payload && (
-										<div>Рекомендуемый срок: {String(item.payload.recommended_deadline ?? 'не задан')}</div>
+										<div>
+											Рекомендуемый срок:{' '}
+											{typeof item.payload.recommended_deadline === 'string'
+												? formatDeadline(
+													item.payload.recommended_deadline,
+													typeof item.payload.timezone === 'string'
+														? item.payload.timezone
+														: undefined
+												)
+												: 'не задан'}
+										</div>
 									)}
 									{item.project_id && <Link href={`/projects/${item.project_id}`} onClick={() => { setOpen(false); void markNotificationRead(item.id); }}>Открыть проект</Link>}
 									{item.view_at === null && <Button size="small" onClick={() => { void markNotificationRead(item.id).then(() => stored.refetch()); }}>Отметить прочитанным</Button>}

@@ -29,6 +29,7 @@ class TaskDeadlineWarning(BaseModel):
     remaining_hours: Decimal | None = None
     available_hours: Decimal | None = None
     expected_finish: datetime | None = None
+    timezone: str = "Europe/Moscow"
 
 
 class UpdateTaskStatusRequest(BaseModel):

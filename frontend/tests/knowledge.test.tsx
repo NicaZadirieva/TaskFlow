@@ -191,12 +191,13 @@ describe('project knowledge', () => {
 		expect(screen.getByRole('link', { name: '«В рублях»' })).toHaveAttribute('href', '/projects/7/knowledge/1#question-5');
 	});
 	it('saves a tenant-specific high risk threshold', async () => {
-		vi.mocked(getKnowledgeSettings).mockResolvedValue({ knowledge_risk_threshold: 3 });
+		vi.mocked(getKnowledgeSettings).mockResolvedValue({ knowledge_risk_threshold: 3, timezone: 'Europe/Moscow' });
 		vi.mocked(saveKnowledgeSettings).mockResolvedValue(undefined);
 		renderQuery(<KnowledgeSettings />);
 		fireEvent.change(await screen.findByRole('spinbutton'), { target: { value: '5' } });
-		await userEvent.click(screen.getByRole('button', { name: 'Сохранить порог' }));
-		await waitFor(() => expect(saveKnowledgeSettings).toHaveBeenCalledWith(5, expect.anything()));
+		fireEvent.change(screen.getByPlaceholderText('Europe/Moscow'), { target: { value: 'Asia/Yekaterinburg' } });
+		await userEvent.click(screen.getByRole('button', { name: 'Сохранить настройки' }));
+		await waitFor(() => expect(saveKnowledgeSettings).toHaveBeenCalledWith({ knowledge_risk_threshold: 5, timezone: 'Asia/Yekaterinburg' }, expect.anything()));
 	});
 	it('shows separate data shortage and high-risk marks on project task lists', () => {
 		render(<ProjectTaskList tasks={[{ id: 2, title: 'Оплатить', status: 'OPEN', missing_knowledge_count: 4, knowledge_high_risk: true }]} />);

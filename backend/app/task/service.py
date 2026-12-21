@@ -708,10 +708,14 @@ class TaskService:
             TaskDeadlineWarning.model_validate(row)
             for row in await self.task_repo.get_deadline_warnings(user)
         ]
+        tenant_timezone = await self.task_repo.get_tenant_timezone(user)
+        for warning in warnings:
+            warning.timezone = tenant_timezone
         now = datetime.now(UTC)
         for row in await self.task_repo.get_planned_hours_candidates(user):
             warning = planned_hours_warning(row, now)
             if warning is not None:
+                warning.timezone = tenant_timezone
                 warnings.append(warning)
         if user.role == TenantRole.OWNER:
             await sync_task_deadline_notifications(

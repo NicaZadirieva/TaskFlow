@@ -135,6 +135,7 @@ async def sync_task_deadline_notifications(
             "alert_type": warning.kind,
             "old_deadline": old_deadline.isoformat() if old_deadline else None,
             "recommended_deadline": recommended.isoformat() if recommended else None,
+            "timezone": warning.timezone,
         }
         if notification is None:
             notification = Notification(

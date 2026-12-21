@@ -52,3 +52,17 @@ it('lists every conflicting task with its link and both deadlines', async () => 
 	expect(screen.getAllByText((text) => text.startsWith('Проект «Проект»:'))).toHaveLength(2);
 	client.clear();
 });
+
+it('formats deadline times in the tenant timezone', async () => {
+	vi.mocked(getDeadlineWarningsReq).mockResolvedValue([{
+		task_id: 3,
+		title: 'Задача с часовым поясом',
+		due_date: '2026-12-02T12:00:00Z',
+		timezone: 'Asia/Yekaterinburg'
+	}]);
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	render(<QueryClientProvider client={client}><DeadlineNotifications /></QueryClientProvider>);
+	await userEvent.click(screen.getByRole('button', { name: 'Уведомления' }));
+	expect(await screen.findByText('Срок задачи: 02.12.2026, 17:00')).toBeVisible();
+	client.clear();
+});

@@ -57,6 +57,15 @@ class TaskRepository:
             select(Tenant.knowledge_risk_threshold).where(Tenant.id == user.tenant_id)
         )
 
+    async def get_tenant_timezone(self, user: User) -> str:
+        """Return the tenant timezone, falling back for legacy unset values."""
+        return (
+            await self.db_session.scalar(
+                select(Tenant.timezone).where(Tenant.id == user.tenant_id)
+            )
+            or "Europe/Moscow"
+        )
+
     async def get_missing_knowledge_counts(self, user: User, task_ids: list[int]):
         """Load current knowledge gaps in a single query for visible tasks."""
         return await get_missing_knowledge_counts(self.db_session, user, task_ids)
