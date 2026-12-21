@@ -132,6 +132,20 @@ def test_proposal_permissions_validation_and_stale_estimates(api):
     assert propose(client, updated, "0").status_code == 204
 
 
+def test_started_work_disables_and_rejects_hours_dispute(api):
+    client, actor, engine = api
+    prepare(engine)
+    actor["id"] = 4
+    (item,) = notifications(client)
+    with Session(engine) as session:
+        session.get(Executor, item["assignment_id"]).hours = Decimal("0.25")
+        session.commit()
+
+    (updated,) = notifications(client)
+    assert updated["can_dispute"] is False
+    assert propose(client, updated).status_code == 409
+
+
 def test_removed_assignment_and_client_history(api):
     client, actor, engine = api
     prepare(engine)

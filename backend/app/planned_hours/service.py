@@ -37,6 +37,10 @@ def _projected_budget(budget, delta, hourly_rate):
     return budget + delta * (hourly_rate or 0)
 
 
+def _has_started_work(assignment) -> bool:
+    return assignment.hours is not None and assignment.hours > 0
+
+
 def _is_stale_proposal(assignment, dto, review) -> bool:
     if assignment.version != dto.version:
         return True
@@ -118,7 +122,9 @@ class PlannedHoursService:
                     status=status,
                     review_id=review.id if review else None,
                     version=assignment.version,
-                    can_dispute=assignment.user_id == user.id and status != "pending",
+                    can_dispute=assignment.user_id == user.id
+                    and status != "pending"
+                    and not _has_started_work(assignment),
                     can_decide=user.role == TenantRole.OWNER
                     and status in ("pending", "meeting"),
                     project_name=project_name,
@@ -143,6 +149,8 @@ class PlannedHoursService:
             raise HTTPException(404, "Active assignment not found")
         if assignment.user_id != user.id:
             raise HTTPException(403, "Cannot dispute another assignee's estimate")
+        if _has_started_work(assignment):
+            raise HTTPException(409, "Cannot dispute an estimate after work has started")
         review = current_review(
             await self.repo.reviews([dto.task_id], user.tenant_id), assignment
         )
