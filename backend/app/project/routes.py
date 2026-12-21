@@ -7,6 +7,8 @@ from app.project.schema import (
     CreateProjectRequest,
     CreateProjectResponse,
     ProjectClientsRequest,
+    ProjectExecutorIn,
+    ProjectExecutorOut,
     ProjectOut,
     ProjectQualificationSettings,
     ProjectRateIn,
@@ -67,6 +69,33 @@ async def get_project_rates(
     project_id: int, service: ProjectServiceDeps, user: ActiveUserDeps
 ):
     return await service.get_project_rates(user, project_id)
+
+
+@router.get("/{project_id}/executors", response_model=list[ProjectExecutorOut])
+async def get_project_executors(
+    project_id: int, service: ProjectServiceDeps, user: ActiveUserDeps
+):
+    return await service.get_project_executors(user, project_id)
+
+
+@router.post("/{project_id}/executors", status_code=204)
+async def add_project_executor(
+    project_id: int,
+    dto: ProjectExecutorIn,
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
+):
+    await service.add_project_executor(user, project_id, dto.user_id)
+
+
+@router.delete("/{project_id}/executors/{user_id}", status_code=204)
+async def remove_project_executor(
+    project_id: int,
+    user_id: int,
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
+):
+    await service.remove_project_executor(user, project_id, user_id)
 
 
 @router.put("/{project_id}/rates", status_code=204)
