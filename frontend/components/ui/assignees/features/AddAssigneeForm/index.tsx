@@ -70,7 +70,7 @@ export default function AddAssigneeForm({
 }: {
 	onClose: () => void;
 	isOpen: boolean;
-	save: (assignee: Executor) => void;
+	save: (assignee: Executor) => void | Promise<unknown>;
 	users?: User[];
 	projectId?: number | null;
 	taskId?: number;
