@@ -13,10 +13,6 @@ from uuid import uuid4
 from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from fastapi import Depends, HTTPException, UploadFile
-from minio import Minio
-from minio.error import S3Error
-
 from app.executor.models import Executor
 from app.executor.repository import QualificationRepoDeps
 from app.github_label.models import GithubLabel
@@ -59,6 +55,9 @@ from app.task.schema import (
     UserShortOut,
 )
 from app.user.models import TenantRole, User
+from fastapi import Depends, HTTPException, UploadFile
+from minio import Minio
+from minio.error import S3Error
 
 from .repository import TaskRepoDeps
 
@@ -126,6 +125,19 @@ def _write_excel_row(
 
 def _is_current_executor(executor: Executor) -> bool:
     return executor.is_active and not executor.removed
+
+
+def _latest_executor_assignments(executors: list[Executor]) -> list[Executor]:
+    latest: dict[tuple[int, str], Executor] = {}
+    for executor in executors:
+        key = (executor.user_id, executor.role_in_task)
+        previous = latest.get(key)
+        if previous is None or (executor.assigned_at, executor.id) > (
+            previous.assigned_at,
+            previous.id,
+        ):
+            latest[key] = executor
+    return list(latest.values())
 
 
 def _task_export_row(task: Task, format: str) -> list[str]:
@@ -1330,7 +1342,9 @@ class TaskService:
                 ),
                 "knowledge_high_risk": count >= threshold,
                 "executors": (
-                    [] if user.role == TenantRole.CLIENT else task_out.executors
+                    []
+                    if user.role == TenantRole.CLIENT
+                    else _latest_executor_assignments(task.executors)
                 ),
                 "task_images": image_urls,
             }
@@ -1375,7 +1389,9 @@ class TaskService:
                         ),
                         "knowledge_high_risk": gaps.get(task.id, 0) >= threshold,
                         "executors": (
-                            [] if user.role == TenantRole.CLIENT else task_out.executors
+                            []
+                            if user.role == TenantRole.CLIENT
+                            else _latest_executor_assignments(task.executors)
                         ),
                         "task_images": await self._presign_task_images(
                             task.task_images, task.id, user.tenant_id

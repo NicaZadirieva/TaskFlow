@@ -1,13 +1,11 @@
 # test/task/test.py
 from datetime import UTC, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from app.shared.db import get_session
 from app.task.models import Priority, Status
 from app.task.routes import router
@@ -24,12 +22,40 @@ from app.task.schema import (
     TasksOut,
     get_task_filters,
 )
-from app.task.service import get_task_service
+from app.task.service import _latest_executor_assignments, get_task_service
 from app.user.current_user import get_current_user
 from app.user.models import TenantRole
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 # ---------- Фикстуры ----------
+def test_latest_executor_assignments_uses_assigned_at_and_preserves_roles():
+    earlier = SimpleNamespace(
+        id=9,
+        user_id=4,
+        role_in_task="Dev",
+        assigned_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    latest = SimpleNamespace(
+        id=3,
+        user_id=4,
+        role_in_task="Dev",
+        assigned_at=datetime(2026, 1, 2, tzinfo=UTC),
+    )
+    other_role = SimpleNamespace(
+        id=10,
+        user_id=4,
+        role_in_task="QA",
+        assigned_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+    assert _latest_executor_assignments([earlier, latest, other_role]) == [
+        latest,
+        other_role,
+    ]
+
+
 @pytest.fixture
 def mock_service():
     return AsyncMock()
