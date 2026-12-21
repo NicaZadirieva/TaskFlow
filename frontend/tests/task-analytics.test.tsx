@@ -65,7 +65,11 @@ it('links to exact task IDs and groups budget and hours with spaces', async () =
 	});
 	render(
 		<QueryClientProvider client={client}>
-			<TaskAnalytics projectId={7} projectName="Проект" />
+			<TaskAnalytics
+				projectId={7}
+				projectName="Проект"
+				projectBudget="1000000"
+			/>
 		</QueryClientProvider>
 	);
 	const urgentLink = await screen.findByRole('link', {
@@ -93,6 +97,9 @@ it('links to exact task IDs and groups budget and hours with spaces', async () =
 	for (const value of ['1 234 567', '2 345 678', '3 456', '4 567']) {
 		expect(screen.getByText(value)).toBeVisible();
 	}
+	expect(
+		screen.getByText('План задач превышает бюджет проекта на 234 567,89 ₽.')
+	).toBeVisible();
 	client.clear();
 });
 
