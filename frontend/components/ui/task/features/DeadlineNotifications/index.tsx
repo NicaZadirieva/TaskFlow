@@ -223,7 +223,7 @@ export default function DeadlineNotifications() {
 							key={`stored:${item.id}`}
 							type={item.status === 'open' ? 'warning' : 'info'}
 							showIcon
-							message={item.title}
+							title={item.title}
 							description={
 								<div>
 									{item.notification_type === 'budget_overrun' && item.payload && (
