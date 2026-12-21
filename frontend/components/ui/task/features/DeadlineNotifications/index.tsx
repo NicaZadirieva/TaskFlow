@@ -17,6 +17,7 @@ import KnowledgeNotification from '../KnowledgeNotification';
 import ProjectOvertimeNotification from '../ProjectOvertimeNotification';
 import getNotifications from '@/api/requests/notifications/get_notifications/client/req';
 import markNotificationRead from '@/api/requests/notifications/mark_read/client/req';
+import type { Notification } from '@/entities/notification.interface';
 
 function formatDeadline(value: string, timezone?: string) {
 	const hasExplicitTimezone =
@@ -29,6 +30,21 @@ function formatDeadline(value: string, timezone?: string) {
 		minute: '2-digit',
 		timeZone: timezone || 'Europe/Moscow'
 	}).format(new Date(hasExplicitTimezone ? value : `${value}Z`));
+}
+
+function getLatestNotifications(notifications: Notification[]) {
+	const latestByKey = new Map<string, Notification>();
+	for (const item of notifications) {
+		const taskId = item.payload?.task_id;
+		const key = [item.notification_type, item.project_id, taskId ?? ''].join(':');
+		const current = latestByKey.get(key);
+		const itemCreatedAt = Date.parse(item.created_at);
+		const currentCreatedAt = current ? Date.parse(current.created_at) : -Infinity;
+		if (!current || itemCreatedAt > currentCreatedAt) {
+			latestByKey.set(key, item);
+		}
+	}
+	return [...latestByKey.values()];
 }
 
 /** Displays live deadlines, estimate reviews, and project overtime for accessible tasks. */
@@ -56,6 +72,7 @@ export default function DeadlineNotifications() {
 		queryFn: getNotifications,
 		refetchInterval: 30000
 	});
+	const latestStoredNotifications = getLatestNotifications(stored.data ?? []);
 	const noNotifications =
 		events.isSuccess && knowledge.isSuccess && warnings.isSuccess &&
 		hours.isSuccess && overtime.isSuccess && stored.isSuccess &&
@@ -201,7 +218,7 @@ export default function DeadlineNotifications() {
 							}
 						/>
 					))}
-					{stored.data?.map((item) => (
+					{latestStoredNotifications.map((item) => (
 						<Alert
 							key={`stored:${item.id}`}
 							type={item.status === 'open' ? 'warning' : 'info'}
