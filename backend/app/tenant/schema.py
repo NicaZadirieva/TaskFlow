@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import BaseModel, Field, field_validator
 
 
 class CreateTenantRequest(BaseModel):
@@ -22,3 +24,15 @@ class GetTenantResponse(BaseModel):
 
 class KnowledgeSettings(BaseModel):
     knowledge_risk_threshold: int = Field(ge=1, le=200, strict=True)
+    timezone: str | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        try:
+            ZoneInfo(value)
+        except (ValueError, ZoneInfoNotFoundError) as exc:
+            raise ValueError("Timezone must be a valid IANA timezone") from exc
+        return value

@@ -17,6 +17,9 @@ class Tenant(Base):
     knowledge_risk_threshold: Mapped[int] = mapped_column(
         Integer, default=3, server_default="3"
     )
+    timezone: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="Europe/Moscow", server_default="Europe/Moscow"
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     slug: Mapped[str] = mapped_column(

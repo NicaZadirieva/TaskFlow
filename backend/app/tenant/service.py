@@ -23,7 +23,8 @@ class TenantService:
         if tenant is None:
             raise HTTPException(404, "Tenant not found")
         return KnowledgeSettings(
-            knowledge_risk_threshold=tenant.knowledge_risk_threshold
+            knowledge_risk_threshold=tenant.knowledge_risk_threshold,
+            timezone=tenant.timezone or "Europe/Moscow",
         )
 
     async def save_knowledge_settings(self, user: User, settings: KnowledgeSettings):
@@ -31,6 +32,8 @@ class TenantService:
         await self.get_knowledge_settings(user)
         tenant = await self.tenant_repo.get_by_id(user.tenant_id)
         tenant.knowledge_risk_threshold = settings.knowledge_risk_threshold
+        if settings.timezone is not None:
+            tenant.timezone = settings.timezone
         await self.tenant_repo.save(tenant)
 
     async def create(self, data: CreateTenantRequest):

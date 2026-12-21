@@ -11,7 +11,7 @@ import {
 import WorkScheduleFields from '@/components/ui/shared/WorkScheduleFields';
 import changeWorkSchedule from '@/api/requests/executor/change_work_schedule/client/req';
 
-/** Lets owners override a specialist's schedule for an existing task assignment. */
+/** Lets owners override a specialist's schedule for the task's project. */
 export default function AssignmentWorkSchedule({
 	assignee,
 	taskId
@@ -88,14 +88,14 @@ export default function AssignmentWorkSchedule({
 				<Form form={form} layout="vertical" disabled={saving}>
 					<Form.Item
 						name="use_default"
-						label="Использовать настройки профиля"
+				label="Использовать настройки профиля для проекта"
 						valuePropName="checked"
 					>
 						<Switch />
 					</Form.Item>
 					{useDefault ? (
 						<Typography.Paragraph>
-							Применяются текущие рабочие часы специалиста из профиля.
+							Применяются рабочие часы специалиста из профиля во всех задачах проекта.
 						</Typography.Paragraph>
 					) : (
 						<WorkScheduleFields />

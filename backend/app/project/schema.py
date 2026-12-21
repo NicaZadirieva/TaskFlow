@@ -117,6 +117,20 @@ class ProjectRateOut(ProjectRateIn):
     model_config = {"from_attributes": True}
 
 
+class ProjectExecutorIn(BaseModel):
+    user_id: int = Field(gt=0)
+
+
+class ProjectExecutorOut(BaseModel):
+    id: int
+    user_id: int
+    user_name: str
+
+
+class ProjectExecutorListOut(BaseModel):
+    executors: list[ProjectExecutorOut]
+
+
 class ProjectQualificationCoefficient(BaseModel):
     role: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=15)

@@ -2,14 +2,20 @@
 
 import { Form, Input, InputNumber, Select, Typography } from 'antd';
 
-/** Edits specialist wall-clock hours without applying a browser timezone. */
+/** Edits local work hours and their IANA timezone. */
 export default function WorkScheduleFields() {
 	return (
 		<>
 			<Typography.Paragraph type="secondary">
-				Местное время специалиста, без пересчёта в московское. По умолчанию
-				09:00–18:00.
+				Время интерпретируется в указанной timezone. По умолчанию 09:00–18:00.
 			</Typography.Paragraph>
+			<Form.Item
+				name={['work_schedule', 'timezone']}
+				label="Часовой пояс (IANA)"
+				rules={[{ required: true }]}
+			>
+				<Input placeholder="Europe/Moscow" />
+			</Form.Item>
 			<Form.Item
 				name={['work_schedule', 'strategy']}
 				label="Стратегия переработок"

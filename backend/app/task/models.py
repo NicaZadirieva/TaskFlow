@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum as PyEnum
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import (
     Boolean,
@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -19,6 +20,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.executor.models import Executor
 from app.github_label.models import task_github_label
 from app.shared.db import Base
+
+if TYPE_CHECKING:
+    from app.project.models import Project
 
 
 class Status(PyEnum):
@@ -37,6 +41,7 @@ class Priority(PyEnum):
 
 class Task(Base):
     __tablename__ = "task"
+    __table_args__ = (UniqueConstraint("id", "tenant_id", name="uq_task_id_tenant"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[int] = mapped_column(
         ForeignKey("tenant.id"), nullable=False, index=True
@@ -83,7 +88,9 @@ class Task(Base):
 
     # Связи
     tenant: Mapped["Tenant"] = relationship(back_populates="tasks")  # type: ignore  # noqa: F821
-    project: Mapped[Optional["Project"]] = relationship(back_populates="tasks")  # type: ignore  # noqa: F821
+    project: Mapped[Optional["Project"]] = relationship(
+        back_populates="tasks", lazy="selectin"
+    )  # type: ignore
     created_by_user: Mapped["User"] = relationship(  # type: ignore  # noqa: F821
         foreign_keys=[created_by],
     )

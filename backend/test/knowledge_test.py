@@ -1,9 +1,9 @@
 import pytest
+from app.knowledge.routes import notification_router, router, selection_router
 from sqlalchemy.orm import Session
 
 from app.executor.models import Executor
 from app.knowledge.models import KnowledgeQuestion
-from app.knowledge.routes import notification_router, router, selection_router
 from app.project.models import ProjectClient
 from app.project.routes import router as project_router
 from app.tenant.routes import router as tenant_router
@@ -230,6 +230,23 @@ def test_task_selection_risk_notifications_and_tenant_threshold(knowledge_api):
         client.get("/v1/tenant/knowledge-settings").json()["knowledge_risk_threshold"]
         == 4
     )
+    settings = client.get("/v1/tenant/knowledge-settings").json()
+    assert settings["timezone"] == "Europe/Moscow"
+    assert (
+        client.put(
+            "/v1/tenant/knowledge-settings",
+            json={"knowledge_risk_threshold": 4, "timezone": "Asia/Yekaterinburg"},
+        ).status_code
+        == 204
+    )
+    assert client.get("/v1/tenant/knowledge-settings").json()["timezone"] == "Asia/Yekaterinburg"
+    assert (
+        client.put(
+            "/v1/tenant/knowledge-settings", json={"knowledge_risk_threshold": 2}
+        ).status_code
+        == 204
+    )
+    assert client.get("/v1/tenant/knowledge-settings").json()["timezone"] == "Asia/Yekaterinburg"
     assert client.get("/v1/task/1").json()["knowledge_high_risk"] is False
     assert (
         client.put(
@@ -405,6 +422,13 @@ def test_selection_permissions_other_projects_and_removed_executors(knowledge_ap
             ).status_code
             == 422
         )
+    assert (
+        client.put(
+            "/v1/tenant/knowledge-settings",
+            json={"knowledge_risk_threshold": 2, "timezone": "Not/A-Timezone"},
+        ).status_code
+        == 422
+    )
     actor["id"] = 4
     assert client.get("/v1/task/1/knowledge").status_code == 404
 

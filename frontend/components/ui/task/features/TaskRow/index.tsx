@@ -84,7 +84,7 @@ export default function TaskRow({
 	});
 	const reassignAssigneeMutation = useReassignAssignee({ taskId: task.id });
 
-	const addAssignee = (a: Executor) => addAssigneeMutation.mutate(a);
+	const addAssignee = (a: Executor) => addAssigneeMutation.mutateAsync(a);
 	const removeAssignee = (a: Executor) => removeAssigneeMutation.mutate(a);
 	const undoRemove = (a: Executor) => reassignAssigneeMutation.mutate(a);
 

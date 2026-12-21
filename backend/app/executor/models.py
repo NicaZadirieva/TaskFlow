@@ -3,22 +3,24 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sqlalchemy import (
-    JSON,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
     String,
-    UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.db import Base
 
 if TYPE_CHECKING:
+    from app.project.models import ProjectExecutorRate
     from app.task.models import Task
     from app.user.models import User
 
@@ -26,10 +28,31 @@ if TYPE_CHECKING:
 class Executor(Base):
     __tablename__ = "executors"
     __table_args__ = (
-        UniqueConstraint(
-            "user_id", "task_id", "role_in_task", name="uq_executors_user_task_role"
-        ),
         Index("idx_executor_user_active", "user_id", "is_active"),
+        ForeignKeyConstraint(
+            ["project_executor_id", "user_id", "tenant_id"],
+            ["project_executor.id", "project_executor.user_id", "project_executor.tenant_id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["project_executor_rate_id", "user_id", "tenant_id"],
+            [
+                "project_executor_rate.id",
+                "project_executor_rate.user_id",
+                "project_executor_rate.tenant_id",
+            ],
+            ondelete="RESTRICT",
+        ),
+        Index(
+            "uq_executors_active_user_task_role",
+            "tenant_id",
+            "task_id",
+            "user_id",
+            "role_in_task",
+            unique=True,
+            postgresql_where=text("removed = false AND is_active = true"),
+            sqlite_where=text("removed = 0 AND is_active = 1"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -39,6 +62,12 @@ class Executor(Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), nullable=False)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), nullable=False)
+    project_executor_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
+    project_executor_rate_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
 
     role_in_task: Mapped[str] = mapped_column(  # Не nullable, всегда есть роль
         String(15), nullable=False
@@ -54,7 +83,6 @@ class Executor(Base):
 
     # значение для роли текущего исполнителя этой задачи
     hourly_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    work_schedule: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     assigned_by: Mapped[int | None] = mapped_column(
         ForeignKey("user.id"), nullable=True
@@ -67,6 +95,9 @@ class Executor(Base):
         back_populates="executors", foreign_keys=[user_id]
     )
     task: Mapped["Task"] = relationship(back_populates="executors")
+    project_executor_rate: Mapped["ProjectExecutorRate | None"] = relationship(
+        overlaps="user"
+    )
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     # Satisfies Ruff, suppresses the known Pylance override false positive
     __mapper_args__: ClassVar[dict[str, Any]] = {"version_id_col": version}  # type: ignore[override]
@@ -78,17 +109,21 @@ class Executor(Base):
 
     @property
     def effective_work_schedule(self) -> dict:
-        """Resolve an assignment override before the specialist's profile default."""
+        """Return the profile default; project overrides are loaded from work_hours."""
         from app.overtime.schema import WorkSchedule
 
-        return (
-            # расписание конкретного исполнителя
-            self.work_schedule
-            # расписание пользователя, который является исполнителем
-            or getattr(self.user, "work_schedule", None)
-            # по умолчанию
-            or WorkSchedule().model_dump(mode="json")
-        )
+        project = self.task.project if self.task is not None else None
+        if project is not None:
+            for schedule in project.work_hours:
+                if schedule.user_id == self.user_id and schedule.is_current:
+                    return {
+                        "strategy": schedule.work_strategy_type,
+                        "start": (schedule.work_interval_start or WorkSchedule().start).isoformat(),
+                        "end": (schedule.work_interval_end or WorkSchedule().end).isoformat(),
+                        "daily_hours": str(schedule.work_daily_norm or WorkSchedule().daily_hours),
+                        "timezone": schedule.timezone,
+                    }
+        return getattr(self.user, "work_schedule", None) or WorkSchedule().model_dump(mode="json")
 
     def __init__(
         self,
@@ -120,3 +155,38 @@ class Executor(Base):
         self.removed = removed
         self.remove_reason = remove_reason
         self.reassigned_reason = reassigned_reason
+
+
+class TaskAssignmentHistory(Base):
+    __tablename__ = "task_assignment_history"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN ('assigned', 'removed', 'reassigned')",
+            name="ck_task_assignment_history_event_type",
+        ),
+        Index("ix_task_assignment_history_task_event", "tenant_id", "task_id", "event_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_assignment_id: Mapped[int] = mapped_column(
+        ForeignKey("executors.id", ondelete="RESTRICT"), nullable=False
+    )
+    project_executor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_executor.id", ondelete="RESTRICT"), nullable=True
+    )
+    project_executor_rate_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_executor_rate.id", ondelete="RESTRICT"), nullable=True
+    )
+    executor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_executor.id"), nullable=True
+    )
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("project.id"), nullable=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), nullable=False)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenant.id"), nullable=False)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), nullable=False)
+    event_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    event_by: Mapped[int] = mapped_column(ForeignKey("user.id"), nullable=False)
+    role: Mapped[str] = mapped_column(String(15), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(12), nullable=False)
+    hourly_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)

@@ -1,8 +1,15 @@
 from collections.abc import Iterable
+from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING, Annotated
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.overtime.schema import WorkSchedule
 
@@ -24,9 +31,31 @@ class RoleQualification(BaseModel):
     model_config = {"extra": "forbid"}
 
 
+class RoleRate(BaseModel):
+    role: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=15)
+    ]
+    hourly_rate: int = Field(ge=0)
+
+
+def _validate_rate_policy(
+    rate_calculation_type: str,
+    rate_threshold_hours: Decimal,
+    rate_k1: Decimal,
+    rate_k2: Decimal,
+) -> None:
+    if rate_calculation_type not in {"ordinary", "extended"}:
+        raise ValueError("rate_calculation_type must be ordinary or extended")
+    if rate_threshold_hours < 0 or rate_k1 <= 0 or rate_k2 <= 0:
+        raise ValueError("Rate threshold must be nonnegative and coefficients positive")
 class UserQualificationsRequest(BaseModel):
     work_schedule: WorkSchedule | None = None
     qualifications: list[RoleQualification] = Field(default_factory=list)
+    role_rates: list[RoleRate] | None = None
+    rate_calculation_type: str = "ordinary"
+    rate_threshold_hours: Decimal = Field(default=Decimal(0), ge=0, max_digits=8, decimal_places=2)
+    rate_k1: Decimal = Field(default=Decimal(1), gt=0, max_digits=8, decimal_places=4)
+    rate_k2: Decimal = Field(default=Decimal(1), gt=0, max_digits=8, decimal_places=4)
     # A legacy scalar cannot identify a working role.
     qualification_level: None = None
 
@@ -37,6 +66,23 @@ class UserQualificationsRequest(BaseModel):
         if len({value.role for value in values}) != len(values):
             raise ValueError("Each working role must be unique")
         return values
+
+    @field_validator("role_rates")
+    @classmethod
+    def unique_rate_roles(cls, values: list[RoleRate] | None) -> list[RoleRate] | None:
+        if values is not None and len({value.role for value in values}) != len(values):
+            raise ValueError("Each role rate must be unique")
+        return values
+
+    @model_validator(mode="after")
+    def validate_rate_policy(self):
+        _validate_rate_policy(
+            self.rate_calculation_type,
+            self.rate_threshold_hours,
+            self.rate_k1,
+            self.rate_k2,
+        )
+        return self
 
 
 # Добавление пользователя в существующий tenant.
@@ -83,6 +129,11 @@ class UserDto(BaseModel):
     is_active: bool
     hourly_rate: int | None
     qualifications: list[RoleQualification] = Field(default_factory=list)
+    role_rates: list[RoleRate] = Field(default_factory=list)
+    rate_calculation_type: str = "ordinary"
+    rate_threshold_hours: Decimal = Decimal(0)
+    rate_k1: Decimal = Decimal(1)
+    rate_k2: Decimal = Decimal(1)
 
 
 class GetUsersResponse(BaseModel):
@@ -119,6 +170,14 @@ def users_response(users: Iterable["User"]) -> GetUsersResponse:
                 role=TenantRole(user.role.value),
                 is_active=user.is_active,
                 hourly_rate=user.hourly_rate,
+                role_rates=[
+                    RoleRate(role=row.role, hourly_rate=row.hourly_rate)
+                    for row in user.role_rates
+                ],
+                rate_calculation_type=user.rate_calculation_type,
+                rate_threshold_hours=user.rate_threshold_hours,
+                rate_k1=user.rate_k1,
+                rate_k2=user.rate_k2,
                 qualifications=(
                     [] if user.role.value == "CLIENT" else user.qualifications
                 ),

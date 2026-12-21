@@ -3,7 +3,6 @@
 import { Button, Card, Modal, Typography } from 'antd';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
 import TaskCreator from '@/components/ui/task/entities/TaskCreator';
 import type { ProjectSummary } from '@/api/requests/project/get_project/types';
 import styles from '../../index.module.css';
@@ -44,7 +43,6 @@ export function ProjectTasksView({
 	const estimate = Number(
 		(Number(project.preliminary_estimate) - excludedEstimate).toFixed(2)
 	);
-	const router = useRouter();
 	return (
 		<main className={styles.page}>
 			
@@ -60,6 +58,9 @@ export function ProjectTasksView({
 					Создать задачу
 				</Button>
 			)}
+			<Button onClick={() => window.location.reload()}>
+				Обновить список задач
+			</Button>
 			{!canCreate && <ClientTaskNotice />}
 			<Card title="Клиенты проекта">
 				{(['primary', 'secondary'] as const).map((importance) => (
@@ -155,7 +156,6 @@ export function ProjectTasksView({
 					onCancel={() => setCreating(false)}
 					onCreated={() => {
 						setCreating(false);
-						router.refresh();
 					}}
 				/>
 			</Modal>

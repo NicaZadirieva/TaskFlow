@@ -10,4 +10,5 @@ export interface TaskDeadlineWarning {
 	remaining_hours?: number | string | null;
 	available_hours?: number | string | null;
 	expected_finish?: string | null;
+	timezone?: string;
 }

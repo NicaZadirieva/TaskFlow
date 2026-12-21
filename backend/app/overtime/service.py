@@ -1,6 +1,6 @@
 from collections import defaultdict
 from datetime import datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.overtime.schema import (
     OvertimeMember,
@@ -59,25 +59,78 @@ def _segment_overtime(start, end, entry, daily) -> tuple[Decimal, Decimal]:
 
 
 def calculate_overtime(entries: list[dict]) -> OvertimeTotals:
-    """Allocate overtime by local work date across tasks, returning hours and cost per assignment.
+    """Aggregate daily overtime hours and tariff-adjusted cost by assignment."""
+    totals = defaultdict(lambda: (Decimal(0), Decimal(0)))
+    for row in calculate_daily_overtime(entries):
+        assignment = row["assignment_id"]
+        previous_hours, previous_cost = totals[assignment]
+        totals[assignment] = (
+            previous_hours + row["overtime_hours"],
+            previous_cost + row["overtime_cost"],
+        )
+    return dict(totals)
 
-    Entries without a local start are intentionally excluded. Daily limits count all
-    recorded work, including work on assignments outside the displayed project.
-    """
+
+def _overtime_cost(
+    hours: Decimal, entry: dict, accumulated_task_overtime: Decimal
+) -> Decimal:
+    rate = Decimal(entry.get("hourly_rate") or 0)
+    if entry.get("rate_calculation_type") != "extended":
+        return (hours * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    threshold = Decimal(entry.get("rate_threshold_hours") or 0)
+    k1 = Decimal(entry.get("rate_k1") or 1)
+    k2 = Decimal(entry.get("rate_k2") or 1)
+    first_hours = min(hours, max(Decimal(0), threshold - accumulated_task_overtime))
+    later_hours = max(Decimal(0), hours - first_hours)
+    return (rate * (first_hours * k1 + later_hours * k2)).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+
+
+def calculate_daily_overtime(entries: list[dict]) -> list[dict]:
+    """Return deterministic per-assignment local-day totals for persistence."""
     segments = [segment for entry in entries for segment in _entry_segments(entry)]
     daily = defaultdict(Decimal)
-    totals = defaultdict(lambda: (Decimal(0), Decimal(0)))
-    for start, _, end, entry in sorted(segments, key=lambda s: (s[0], s[1])):
+    task_overtime = defaultdict(Decimal)
+    rows = {}
+    for start, _, end, entry in sorted(segments, key=lambda value: (value[0], value[1])):
         key = (entry["user_id"], start.date())
         overtime, hours = _segment_overtime(start, end, entry, daily)
         daily[key] += hours
-        assignment = entry["assignment_id"]
-        previous_hours, previous_cost = totals[assignment]
-        totals[assignment] = (
-            previous_hours + overtime,
-            previous_cost + overtime * Decimal(entry.get("hourly_rate") or 0),
+        tariff_key = (entry["user_id"], entry["task_id"], start.date())
+        row_key = (entry["assignment_id"], start.date())
+        schedule = WorkSchedule.model_validate(entry["work_schedule"])
+        planned = schedule.daily_hours
+        if schedule.strategy == "interval":
+            shift_end = datetime.combine(start.date(), schedule.end)
+            shift_start = datetime.combine(start.date(), schedule.start)
+            if shift_end <= shift_start:
+                shift_end += timedelta(days=1)
+            planned = Decimal(str((shift_end - shift_start).total_seconds())) / Decimal(3600)
+        row = rows.setdefault(
+            row_key,
+            {
+                "assignment_id": entry["assignment_id"],
+                "user_id": entry["user_id"],
+                "project_id": entry.get("project_id"),
+                "task_id": entry["task_id"],
+                "tenant_id": entry["tenant_id"],
+                "work_hours_id": entry["work_hours_id"],
+                "work_date": start.date(),
+                "planned_hours": planned,
+                "actual_hours": Decimal(0),
+                "overtime_hours": Decimal(0),
+                "overtime_cost": Decimal(0),
+                "is_actual": True,
+            },
         )
-    return dict(totals)
+        row["actual_hours"] += hours
+        row["overtime_hours"] += overtime
+        row["overtime_cost"] += _overtime_cost(
+            overtime, entry, task_overtime[tariff_key]
+        )
+        task_overtime[tariff_key] += overtime
+    return list(rows.values())
 
 
 def summarize_overtime(assignments: list, entries: list[dict]) -> OvertimeStatistics:
@@ -129,6 +182,9 @@ async def mark_overtime_estimates(
     """Mark affected current tasks, including later entries displaced by a backdated correction."""
     entries = await repo.get_work_entries(tenant_id, user_id)
     totals = calculate_overtime(entries)
+    await repo.replace_work_overtimes(
+        tenant_id, user_id, calculate_daily_overtime(entries)
+    )
     for assignment in await repo.get_work_assignments(tenant_id, user_id):
         hours, _ = totals.get(assignment.id, (Decimal(0), Decimal(0)))
         if hours > 0:

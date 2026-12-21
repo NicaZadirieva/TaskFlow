@@ -1,6 +1,7 @@
 from datetime import time
 from decimal import Decimal
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -14,6 +15,7 @@ class WorkSchedule(BaseModel):
     start: time = time(9)
     end: time = time(18)
     daily_hours: Decimal = Field(default=Decimal(8), gt=0, le=24, decimal_places=2)
+    timezone: str | None = None
     model_config = ConfigDict(extra="forbid")
 
     @model_validator(mode="after")
@@ -23,6 +25,11 @@ class WorkSchedule(BaseModel):
             raise ValueError("Working hours must be local times with minute precision")
         if self.start == self.end:
             raise ValueError("Working interval must have different start and end")
+        if self.timezone is not None:
+            try:
+                ZoneInfo(self.timezone)
+            except ZoneInfoNotFoundError as exc:
+                raise ValueError("Timezone must be a valid IANA timezone") from exc
         return self
 
 

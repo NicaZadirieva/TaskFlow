@@ -5,14 +5,17 @@ from io import StringIO
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
+from sqlalchemy import delete, select
 
 from app.executor.repository import QualificationRepoDeps
-from app.project.models import Project, ProjectClient
+from app.notification.repository import sync_budget_overrun_notification
+from app.project.models import Project, ProjectClient, ProjectRate
 from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import (
     CreateProjectRequest,
     ProjectClientOut,
     ProjectClientsRequest,
+    ProjectExecutorOut,
     ProjectOut,
     ProjectQualificationSettings,
     ProjectTaskOut,
@@ -153,6 +156,69 @@ class ProjectService:
             raise HTTPException(404, "Project not found")
         return await self.repository.list_project_rates(project_id)
 
+    async def get_project_executors(
+        self, user: User, project_id: int
+    ) -> list[ProjectExecutorOut]:
+        await self._get_owned_project(user, project_id)
+        executors = await self.repository.list_project_executors(
+            project_id, user.tenant_id
+        )
+        return [
+            ProjectExecutorOut(
+                id=executor.id,
+                user_id=executor.user_id,
+                user_name=executor.user.name,
+            )
+            for executor in executors
+        ]
+
+    async def add_project_executor(
+        self, user: User, project_id: int, assignee_id: int
+    ) -> None:
+        await self._get_owned_project(user, project_id)
+        assignee = await self.repository.db_session.scalar(
+            select(User).where(
+                User.id == assignee_id,
+                User.tenant_id == user.tenant_id,
+                User.is_active.is_(True),
+                User.role.in_([TenantRole.OWNER, TenantRole.TEAM]),
+            )
+        )
+        if assignee is None:
+            raise HTTPException(404, "Assignee not found")
+        existing = await self.repository.get_project_executor(
+            user.tenant_id, project_id, assignee_id
+        )
+        if existing is not None:
+            raise HTTPException(409, "User is already in this project")
+        await self.repository.add_project_executor(
+            project_id, assignee_id, user.tenant_id
+        )
+
+    async def remove_project_executor(
+        self, user: User, project_id: int, assignee_id: int
+    ) -> None:
+        await self._get_owned_project(user, project_id)
+        executor = await self.repository.get_project_executor(
+            user.tenant_id, project_id, assignee_id
+        )
+        if executor is None:
+            raise HTTPException(404, "Project executor not found")
+        assigned_user_ids = await self.repository.get_project_assignee_ids_with_history(
+            project_id, user.tenant_id
+        )
+        if assignee_id in assigned_user_ids:
+            raise HTTPException(
+                409, "Cannot remove a project executor with assignment history"
+            )
+        await self.repository.db_session.execute(
+            delete(ProjectRate).where(
+                ProjectRate.project_id == project_id,
+                ProjectRate.user_id == assignee_id,
+            )
+        )
+        await self.repository.delete_project_executor(executor)
+
     async def replace_project_rates(self, user: User, project_id: int, rates):
         existing = await self.get_project_rates(user, project_id)
         keys = {(rate.user_id, rate.role) for rate in rates}
@@ -179,37 +245,29 @@ class ProjectService:
             rate.user_id for rate in rates
         }
         if removed_user_ids:
-            await self._ensure_removed_assignees_have_no_started_tasks(
-                project_id, user.tenant_id, removed_user_ids
+            assigned_user_ids = await self.repository.get_project_assignee_ids_with_history(
+                project_id, user.tenant_id
             )
+            if removed_user_ids & assigned_user_ids:
+                raise HTTPException(
+                    409,
+                    "Cannot remove a project executor with assignment history",
+                )
         changed_keys = {
             (user_id, role)
             for user_id, role in previous.keys() | updated.keys()
             if previous.get((user_id, role)) != updated.get((user_id, role))
         }
-        locked_user_ids = await self.repository.get_rate_locked_user_ids(
+        locked_rate_keys = await self.repository.get_rate_locked_user_ids(
             project_id, user.tenant_id
         )
-        if {user_id for user_id, _ in changed_keys} & locked_user_ids:
+        if changed_keys & locked_rate_keys:
             raise HTTPException(
-                409, "Cannot change rates for active assignees in a started project"
+                409, "Cannot change rates with assignment history"
             )
         await self.repository.replace_project_rates(
             project_id, rates, user.tenant_id, changed_keys
         )
-
-    async def _ensure_removed_assignees_have_no_started_tasks(
-        self, project_id: int, tenant_id: int, removed_user_ids: set[int]
-    ) -> None:
-        started_assignee_ids = await self.repository.get_started_task_assignee_ids(
-            project_id, tenant_id
-        )
-        if removed_user_ids & started_assignee_ids:
-            raise HTTPException(
-                409,
-                "Нельзя удалить исполнителя из проекта: у него есть задачи "
-                "в статусе IN_PROGRESS или DONE",
-            )
 
     async def _validate_clients(self, user: User, clients) -> None:
         for entry in clients:
@@ -267,12 +325,16 @@ class ProjectService:
     ) -> None:
         if user.role != TenantRole.OWNER:
             raise HTTPException(403, "Owner access required")
-        projects = await self.repository.list_accessible_projects(user, project_id)
-        if not projects:
+        project = await self.repository.get_project_for_update(
+            project_id, user.tenant_id
+        )
+        if project is None:
             raise HTTPException(404, "Project not found")
-        project = projects[0]
         project.budget = dto.budget
         project.budget_hours = dto.budget_hours
+        await sync_budget_overrun_notification(
+            self.repository.db_session, project.id, user.tenant_id
+        )
         await self.repository.save_project(project)
 
     async def list_accessible_projects(

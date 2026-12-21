@@ -28,8 +28,17 @@ class User(Base):
     __tablename__ = "user"
     __table_args__ = (
         UniqueConstraint("tenant_id", "email", name="uq_user_tenant_email"),
+        UniqueConstraint("id", "tenant_id", name="uq_user_id_tenant"),
         CheckConstraint(
             "qualification_level BETWEEN 1 AND 5", name="ck_user_qualification_level"
+        ),
+        CheckConstraint(
+            "rate_calculation_type IN ('ordinary', 'extended')",
+            name="ck_user_rate_calculation_type",
+        ),
+        CheckConstraint("rate_threshold_hours >= 0", name="ck_user_rate_threshold"),
+        CheckConstraint(
+            "rate_k1 > 0 AND rate_k2 > 0", name="ck_user_rate_coefficients"
         ),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -41,17 +50,34 @@ class User(Base):
         Enum(TenantRole), default=TenantRole.CLIENT
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    login: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    login: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # дефолтное значение для всех ролей текущего юзера и всех задач
     hourly_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rate_calculation_type: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="ordinary", server_default="ordinary"
+    )
+    rate_threshold_hours: Mapped[Decimal] = mapped_column(
+        Numeric(8, 2), nullable=False, default=Decimal(0), server_default="0"
+    )
+    rate_k1: Mapped[Decimal] = mapped_column(
+        Numeric(8, 4), nullable=False, default=Decimal(1), server_default="1"
+    )
+    rate_k2: Mapped[Decimal] = mapped_column(
+        Numeric(8, 4), nullable=False, default=Decimal(1), server_default="1"
+    )
     qualification_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
     qualification_rows: Mapped[list["UserQualification"]] = relationship(
         cascade="all, delete-orphan",
         lazy="selectin",
         order_by="UserQualification.position",
+    )
+    role_rates: Mapped[list["UserRoleRate"]] = relationship(
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="UserRoleRate.role",
     )
     schedule_row: Mapped["UserWorkSchedule | None"] = relationship(
         cascade="all, delete-orphan",
@@ -90,6 +116,7 @@ class User(Base):
             "start": row.start.isoformat(),
             "end": row.end.isoformat(),
             "daily_hours": str(row.daily_hours),
+            "timezone": row.timezone,
         }
 
     @work_schedule.setter
@@ -106,12 +133,14 @@ class User(Base):
             self.schedule_row.start = schedule.start
             self.schedule_row.end = schedule.end
             self.schedule_row.daily_hours = schedule.daily_hours
+            self.schedule_row.timezone = schedule.timezone
 
     tenant: Mapped["Tenant"] = relationship(back_populates="users")  # type: ignore  # noqa: F821
     executors: Mapped[list["Executor"]] = relationship(  # type: ignore  # noqa: F821
         back_populates="user",
         cascade="all, delete-orphan",
         foreign_keys="Executor.user_id",
+        overlaps="project_executor_rate",
     )
 
     def __init__(
@@ -124,6 +153,10 @@ class User(Base):
         password_hash: str,
         is_active: bool = True,
         hourly_rate: int | None = None,
+        rate_calculation_type: str = "ordinary",
+        rate_threshold_hours: Decimal = Decimal(0),
+        rate_k1: Decimal = Decimal(1),
+        rate_k2: Decimal = Decimal(1),
         qualification_level: int | None = None,
         qualifications: list[dict] | None = None,
         work_schedule: dict | None = None,
@@ -137,6 +170,10 @@ class User(Base):
         self.password_hash = password_hash
         self.is_active = is_active
         self.hourly_rate = hourly_rate
+        self.rate_calculation_type = rate_calculation_type
+        self.rate_threshold_hours = rate_threshold_hours
+        self.rate_k1 = rate_k1
+        self.rate_k2 = rate_k2
         self.qualification_level = qualification_level
         self.qualifications = qualifications or []
         self.work_schedule = work_schedule
@@ -160,6 +197,21 @@ class UserQualification(Base):
     position: Mapped[int] = mapped_column(Integer)
 
 
+class UserRoleRate(Base):
+    __tablename__ = "user_role_rate"
+    __table_args__ = (
+        UniqueConstraint("user_id", "role", name="uq_user_role_rate_role"),
+        CheckConstraint("hourly_rate >= 0", name="ck_user_role_rate_nonnegative"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(15), nullable=False)
+    hourly_rate: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class UserWorkSchedule(Base):
     __tablename__ = "user_work_schedule"
     __table_args__ = (
@@ -179,3 +231,4 @@ class UserWorkSchedule(Base):
     start: Mapped[time] = mapped_column(Time)
     end: Mapped[time] = mapped_column(Time)
     daily_hours: Mapped[Decimal] = mapped_column(Numeric(4, 2))
+    timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)

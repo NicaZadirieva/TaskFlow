@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
@@ -6,6 +7,8 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
+    Index,
     Integer,
     Numeric,
     String,
@@ -13,14 +16,18 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-if TYPE_CHECKING:
-    from app.user.models import User
-
 from app.shared.db import Base
+
+if TYPE_CHECKING:
+    from app.overtime.models import WorkHours
+    from app.user.models import User
 
 
 class Project(Base):
     __tablename__ = "project"
+    __table_args__ = (
+        UniqueConstraint("id", "tenant_id", name="uq_project_id_tenant"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[int] = mapped_column(
         ForeignKey("tenant.id"), nullable=False, index=True
@@ -51,6 +58,9 @@ class Project(Base):
     tasks: Mapped[list["Task"]] = relationship(  # type: ignore  # noqa: F821
         back_populates="project", cascade="all, delete-orphan"
     )
+    work_hours: Mapped[list["WorkHours"]] = relationship(
+        back_populates="project", lazy="selectin"
+    )  # type: ignore[name-defined]
 
 
 class ProjectRate(Base):
@@ -67,6 +77,71 @@ class ProjectRate(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), nullable=False)
     role: Mapped[str] = mapped_column(String(15), nullable=False)
     hourly_rate: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class ProjectExecutor(Base):
+    __tablename__ = "project_executor"
+    __table_args__ = (
+        Index("ix_project_executor_tenant_id", "tenant_id"),
+        UniqueConstraint("project_id", "user_id", name="uq_project_executor_user"),
+        UniqueConstraint(
+            "id", "user_id", "tenant_id", name="uq_project_executor_user_tenant"
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "tenant_id"],
+            ["user.id", "user.tenant_id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "tenant_id"],
+            ["project.id", "project.tenant_id"],
+            ondelete="RESTRICT",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    project_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenant.id"), nullable=False)
+    user: Mapped["User"] = relationship(lazy="selectin")
+    rates: Mapped[list["ProjectExecutorRate"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class ProjectExecutorRate(Base):
+    __tablename__ = "project_executor_rate"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_executor_id", "role", name="uq_project_executor_rate_role"
+        ),
+        ForeignKeyConstraint(
+            ["project_executor_id", "user_id", "tenant_id"],
+            ["project_executor.id", "project_executor.user_id", "project_executor.tenant_id"],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint(
+            "id", "user_id", "tenant_id", name="uq_project_executor_rate_user_tenant"
+        ),
+        CheckConstraint("hourly_rate >= 0", name="ck_project_executor_rate_nonnegative"),
+        CheckConstraint(
+            "rate_calculation_type IN ('ordinary', 'extended')",
+            name="ck_project_executor_rate_type",
+        ),
+        CheckConstraint("rate_threshold_hours >= 0", name="ck_project_executor_rate_threshold"),
+        CheckConstraint("rate_k1 > 0 AND rate_k2 > 0", name="ck_project_executor_rate_coefficients"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_executor_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(15), nullable=False)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenant.id"), nullable=False)
+    hourly_rate: Mapped[int] = mapped_column(Integer, nullable=False)
+    rate_calculation_type: Mapped[str] = mapped_column(String(12), nullable=False)
+    rate_threshold_hours: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    rate_k1: Mapped[Decimal] = mapped_column(Numeric(8, 4), nullable=False)
+    rate_k2: Mapped[Decimal] = mapped_column(Numeric(8, 4), nullable=False)
 
 
 class ProjectClient(Base):
