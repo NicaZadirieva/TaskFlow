@@ -41,6 +41,7 @@ export default async function Home({
 				<TaskAnalytics
 					projectId={selectedProject.id}
 					projectName={selectedProject.name}
+					projectBudget={selectedProject.budget}
 				/>
 			) : (
 				<Paragraph>Выберите проект, чтобы посмотреть аналитику.</Paragraph>

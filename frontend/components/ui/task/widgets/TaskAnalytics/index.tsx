@@ -10,10 +10,12 @@ import OvertimeAnalytics from '../../entities/OvertimeAnalytics';
 /** Displays live analytics for the selected project's accessible tasks. */
 export default function TaskAnalytics({
 	projectId,
-	projectName = 'allProjects'
+	projectName = 'allProjects',
+	projectBudget
 }: {
 	projectId: number;
 	projectName?: string;
+	projectBudget?: string | number | null;
 }) {
 	const statistics = useQuery({
 		queryKey: ['tasks', 'statistics', projectId],
@@ -36,6 +38,10 @@ export default function TaskAnalytics({
 		);
 	}
 	const data = statistics.data;
+	const budgetOverrun =
+		projectBudget != null
+			? Number(data.estimated_budget) - Number(projectBudget)
+			: 0;
 	return (
 		<section aria-label="Аналитика задач" className={styles.layout}>
 			<div className={styles.grid}>
@@ -102,6 +108,15 @@ export default function TaskAnalytics({
 						По задачам выбранного проекта, включая завершённые. Фактические
 						затраты рассчитаны по часам и ставкам исполнителей.
 					</Typography.Paragraph>
+					{budgetOverrun > 0 && (
+						<Typography.Paragraph type="danger" className={styles.hint}>
+							План задач превышает бюджет проекта на{' '}
+							{budgetOverrun.toLocaleString('ru-RU', {
+								maximumFractionDigits: 2
+							})}{' '}
+							₽.
+						</Typography.Paragraph>
+					)}
 				</Card>
 			</div>
 			{data.overtime && (
