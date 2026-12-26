@@ -6,6 +6,7 @@ import PriorityTaskFilter from '../../entities/PriorityTaskFilter';
 import StatusTaskFilter from '../../entities/StatusTaskFilter';
 import TasksInKanban from '../../entities/TasksInKanban';
 import TasksInRow from '../../entities/TasksInRow';
+import TasksInDragDrop from '../../entities/TasksInDragDrop';
 import AssigneesFilter from '@/components/ui/task/entities/AssigneesFilter';
 import TagsFilter from '@/components/ui/task/entities/TagsFilter';
 
@@ -46,7 +47,12 @@ export default async function TaskList({
 	}
 	const mappedTasks = tasks.items.map(fromTaskOut);
 	const currentUser = await getCurrentUserServerReq();
-	const TasksView = sp.get('view') === 'list' ? TasksInRow : TasksInKanban;
+	let TasksView = TasksInKanban;
+	if (sp.get('view') === 'list') {
+		TasksView = TasksInRow;
+	} else if (sp.get('view') === 'drag') {
+		TasksView = TasksInDragDrop;
+	}
 	const search = filtersToSearchParams(filters);
 	if (filters.ids !== undefined) {
 		for (const key of ['reportProject', 'reportType']) {

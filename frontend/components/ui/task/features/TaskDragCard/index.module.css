@@ -1,0 +1,290 @@
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	width: 100%;
+	padding: 10px;
+	box-sizing: border-box;
+	background: var(--ant-surface);
+	border: 1px solid var(--ant-line);
+	border-radius: 8px;
+	box-shadow: 0 1px 2px 0 #0000000a;
+	font-family:
+		'Roboto',
+		system-ui,
+		-apple-system,
+		'Segoe UI',
+		sans-serif;
+	cursor: default;
+	outline: none;
+	transition:
+		transform 150ms ease-out,
+		box-shadow 150ms ease-out,
+		border-color 150ms ease-out;
+}
+
+.draggable {
+	cursor: grab;
+}
+
+.draggable:hover {
+	box-shadow: 0 3px 8px 0 #00000014;
+}
+
+.draggable:focus-visible {
+	border-color: var(--ant-primary);
+	box-shadow: 0 0 0 2px var(--ant-primary-border);
+}
+
+.dragging {
+	border: 2px solid var(--ant-primary);
+	box-shadow:
+		0 6px 16px 0 #0000001f,
+		0 3px 6px 0 #00000014;
+	transform: scale(1.03);
+	cursor: grabbing;
+	transition:
+		transform 150ms ease-out,
+		box-shadow 150ms ease-out;
+}
+
+.top {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 22px;
+}
+
+.priority {
+	display: inline-flex;
+	align-items: center;
+	height: 22px;
+	padding: 0 7px;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	font-size: 12px;
+	line-height: 1.2;
+	white-space: nowrap;
+	box-sizing: border-box;
+}
+
+.toneCyan {
+	background: var(--ant-cyan-soft);
+	border-color: var(--ant-cyan-border);
+	color: var(--ant-cyan-text);
+}
+
+.toneWarning {
+	background: var(--ant-warning-soft);
+	border-color: var(--ant-warning-border);
+	color: var(--ant-warning-text);
+}
+
+.toneDanger {
+	background: var(--ant-danger-soft);
+	border-color: var(--ant-danger-border);
+	color: var(--ant-danger-text);
+}
+
+.tonePurple {
+	background: var(--ant-purple-soft);
+	border-color: var(--ant-purple-border);
+	color: var(--ant-purple);
+}
+
+.done {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 12px;
+	color: var(--ant-success-text);
+	white-space: nowrap;
+}
+
+.doneIcon {
+	font-size: 13px;
+	color: var(--ant-success);
+}
+
+.spacer {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.code {
+	font-size: 12px;
+	color: var(--ant-text-3);
+	white-space: nowrap;
+}
+
+.grip {
+	font-size: 14px;
+	color: var(--ant-text-4);
+}
+
+.title {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--ant-text);
+}
+
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.tag {
+	display: inline-flex;
+	align-items: center;
+	height: 22px;
+	padding: 0 8px;
+	border-radius: 6px;
+	background: var(--ant-bg);
+	color: var(--ant-text-2);
+	font-size: 12px;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+.progress {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.metric {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.metricHead {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+
+.metricLabel {
+	font-size: 11px;
+	line-height: 1.2;
+	color: var(--ant-text-3);
+}
+
+.metricValue {
+	font-size: 11.5px;
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+.overValue {
+	color: var(--ant-danger-text);
+}
+
+.okValue {
+	color: var(--ant-success-text);
+}
+
+.track {
+	position: relative;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--ant-line);
+	overflow: hidden;
+}
+
+.fill {
+	height: 100%;
+	border-radius: 2px;
+	transition: width 150ms ease-in-out;
+}
+
+.overFill {
+	background: var(--ant-danger);
+}
+
+.okFill {
+	background: var(--ant-success);
+}
+
+.assignee {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.assigneeInfo {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.assigneeName {
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--ant-text);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.assigneeRole {
+	font-size: 11px;
+	line-height: 1.2;
+	color: var(--ant-text-3);
+	white-space: nowrap;
+}
+
+.assigneeHours {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.assigneeValue {
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--ant-text);
+	white-space: nowrap;
+}
+
+.assigneeHint {
+	font-size: 11px;
+	line-height: 1.2;
+	color: var(--ant-text-3);
+	white-space: nowrap;
+}
+
+.changeHours {
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	gap: 5px;
+	height: 15px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--ant-primary);
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 1.2;
+	cursor: pointer;
+}
+
+.changeHours:hover {
+	text-decoration: underline;
+}
+
+.clockIcon {
+	font-size: 13px;
+}

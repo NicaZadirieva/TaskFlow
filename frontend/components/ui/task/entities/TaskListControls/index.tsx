@@ -46,15 +46,20 @@ export default function TaskListControls({
 					)}
 					<Segmented
 						aria-label="Вид задач"
-						value={searchParams.get('view') === 'list' ? 'list' : 'board'}
+						value={
+							['list', 'drag'].includes(searchParams.get('view') ?? '')
+								? searchParams.get('view')!
+								: 'board'
+						}
 						options={[
 							{ label: 'Доска', value: 'board' },
-							{ label: 'Список', value: 'list' }
+							{ label: 'Список', value: 'list' },
+							{ label: 'Drag & Drop', value: 'drag' }
 						]}
 						onChange={(value) => {
 							const params = new URLSearchParams(searchParams.toString());
-							if (value === 'list') {
-								params.set('view', 'list');
+							if (value === 'list' || value === 'drag') {
+								params.set('view', value);
 							} else {
 								params.delete('view');
 							}
