@@ -271,3 +271,8 @@ frontend/lib/*
 !frontend/lib/taskFilters.ts
 !frontend/lib/taskFiltersUrl.ts
 openspec
+.agents
+.claude
+.mcp.json
+opencode.json
+skills-lock.json
