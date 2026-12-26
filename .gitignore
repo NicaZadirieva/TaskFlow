@@ -270,3 +270,4 @@ Thumbs.db
 frontend/lib/*
 !frontend/lib/taskFilters.ts
 !frontend/lib/taskFiltersUrl.ts
+openspec

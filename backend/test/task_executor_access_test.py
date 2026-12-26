@@ -126,7 +126,9 @@ def test_statistics_excludes_done_counts_and_handles_empty_scope(api):
     data = client.get("/v1/task/statistics").json()
     assert data["urgent_task_ids"] == data["overdue_task_ids"] == []
     assert all(
-        float(value) == 0 for key, value in data.items() if not key.endswith("_ids") and key != "overtime"
+        float(value) == 0
+        for key, value in data.items()
+        if not key.endswith("_ids") and key not in {"overtime", "overtime_rule"}
     )
 
 

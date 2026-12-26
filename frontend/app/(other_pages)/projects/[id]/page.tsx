@@ -10,6 +10,7 @@ import { TenantRole } from '@/api/types/user.types';
 import ProjectBudgetEditor from '@/components/ui/project/widgets/ProjectBudgetEditor';
 import ProjectRatesEditor from '@/components/ui/project/widgets/ProjectRatesEditor';
 import ProjectQualificationEditor from '@/components/ui/project/widgets/ProjectQualificationEditor';
+import ProjectOvertimeRuleEditor from '@/components/ui/project/widgets/ProjectOvertimeRuleEditor';
 import getAllGithubLabelsReq from '@/api/requests/github_label/server/get_all.req';
 import getProjectServerReq from '@/api/requests/project/get_project/server/req';
 import styles from '@/components/ui/project/index.module.css';
@@ -45,14 +46,22 @@ export default async function ProjectTasksPage({
 	const user = await getCurrentUserServerReq();
 	const canCreate =
 		user.role === TenantRole.OWNER || user.role === TenantRole.TEAM;
-	const clientUsers = user.role === TenantRole.OWNER ? (await getServerUsersReq()).users : [];
-	const clientOptions = clientUsers.filter((item) => item.role === TenantRole.CLIENT && item.isActive).map(({ id, name, email }) => ({ value: id, label: `${name} (${email})` }));
+	const clientUsers =
+		user.role === TenantRole.OWNER ? (await getServerUsersReq()).users : [];
+	const clientOptions = clientUsers
+		.filter((item) => item.role === TenantRole.CLIENT && item.isActive)
+		.map(({ id, name, email }) => ({ value: id, label: `${name} (${email})` }));
 	const tags = canCreate ? await getAllGithubLabelsReq() : [];
 
 	return (
 		<>
-			<Link style={{display: 'block'}} href={`/projects/${project.id}/knowledge`}>База знаний проекта</Link>
-			<Link style={{display: 'block'}} href="/projects">
+			<Link
+				style={{ display: 'block' }}
+				href={`/projects/${project.id}/knowledge`}
+			>
+				База знаний проекта
+			</Link>
+			<Link style={{ display: 'block' }} href="/projects">
 				Все проекты
 			</Link>
 			<DividerWithMargins />
@@ -65,7 +74,6 @@ export default async function ProjectTasksPage({
 				canAssign={user.role === TenantRole.OWNER}
 				tagsOptions={tags.map(({ name }) => ({ value: name, label: name }))}
 			>
-				
 				{user.role === TenantRole.OWNER && (
 					<section
 						className={styles.paymentSettings}
@@ -82,9 +90,9 @@ export default async function ProjectTasksPage({
 						<ProjectBudgetEditor project={project} />
 						<ProjectRatesEditor projectId={project.id} />
 						<ProjectQualificationEditor projectId={project.id} />
+						<ProjectOvertimeRuleEditor projectId={project.id} />
 					</section>
 				)}
-				
 			</ProjectTasksView>
 		</>
 	);

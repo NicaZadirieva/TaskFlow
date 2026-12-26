@@ -32,14 +32,6 @@ class User(Base):
         CheckConstraint(
             "qualification_level BETWEEN 1 AND 5", name="ck_user_qualification_level"
         ),
-        CheckConstraint(
-            "rate_calculation_type IN ('ordinary', 'extended')",
-            name="ck_user_rate_calculation_type",
-        ),
-        CheckConstraint("rate_threshold_hours >= 0", name="ck_user_rate_threshold"),
-        CheckConstraint(
-            "rate_k1 > 0 AND rate_k2 > 0", name="ck_user_rate_coefficients"
-        ),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[int] = mapped_column(
@@ -56,18 +48,6 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # дефолтное значение для всех ролей текущего юзера и всех задач
     hourly_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    rate_calculation_type: Mapped[str] = mapped_column(
-        String(12), nullable=False, default="ordinary", server_default="ordinary"
-    )
-    rate_threshold_hours: Mapped[Decimal] = mapped_column(
-        Numeric(8, 2), nullable=False, default=Decimal(0), server_default="0"
-    )
-    rate_k1: Mapped[Decimal] = mapped_column(
-        Numeric(8, 4), nullable=False, default=Decimal(1), server_default="1"
-    )
-    rate_k2: Mapped[Decimal] = mapped_column(
-        Numeric(8, 4), nullable=False, default=Decimal(1), server_default="1"
-    )
     qualification_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
     qualification_rows: Mapped[list["UserQualification"]] = relationship(
         cascade="all, delete-orphan",
@@ -153,10 +133,6 @@ class User(Base):
         password_hash: str,
         is_active: bool = True,
         hourly_rate: int | None = None,
-        rate_calculation_type: str = "ordinary",
-        rate_threshold_hours: Decimal = Decimal(0),
-        rate_k1: Decimal = Decimal(1),
-        rate_k2: Decimal = Decimal(1),
         qualification_level: int | None = None,
         qualifications: list[dict] | None = None,
         work_schedule: dict | None = None,
@@ -170,10 +146,6 @@ class User(Base):
         self.password_hash = password_hash
         self.is_active = is_active
         self.hourly_rate = hourly_rate
-        self.rate_calculation_type = rate_calculation_type
-        self.rate_threshold_hours = rate_threshold_hours
-        self.rate_k1 = rate_k1
-        self.rate_k2 = rate_k2
         self.qualification_level = qualification_level
         self.qualifications = qualifications or []
         self.work_schedule = work_schedule

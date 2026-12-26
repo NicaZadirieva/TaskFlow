@@ -5,6 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from app.overtime.schema import (
     OvertimeMember,
     OvertimeStatistics,
+    ProjectOvertimeRule,
     ProjectOvertimeWarning,
     WorkSchedule,
 )
@@ -71,15 +72,45 @@ def calculate_overtime(entries: list[dict]) -> OvertimeTotals:
     return dict(totals)
 
 
+def apply_project_overtime_rule(
+    entry: dict, rule: ProjectOvertimeRule | None
+) -> dict:
+    """Attach the specialist coefficient rule to an entry.
+
+    Only a rule saved for the entry's specialist applies; entries without a
+    personal rule keep the base assignment rate.
+    """
+    if rule is None:
+        return entry
+    selected = next(
+        (
+            specialist
+            for specialist in rule.specialists
+            if specialist.user_id == entry.get("user_id")
+        ),
+        None,
+    )
+    if selected is None:
+        return entry
+    return {
+        **entry,
+        "overtime_threshold_hours": selected.threshold_hours,
+        "overtime_first_hours_coefficient": selected.first_hours_coefficient,
+        "overtime_subsequent_hours_coefficient": selected.subsequent_hours_coefficient,
+        "overtime_application_order": selected.application_order,
+    }
+
+
 def _overtime_cost(
     hours: Decimal, entry: dict, accumulated_task_overtime: Decimal
 ) -> Decimal:
     rate = Decimal(entry.get("hourly_rate") or 0)
-    if entry.get("rate_calculation_type") != "extended":
+    threshold = entry.get("overtime_threshold_hours")
+    if threshold is None:
         return (hours * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    threshold = Decimal(entry.get("rate_threshold_hours") or 0)
-    k1 = Decimal(entry.get("rate_k1") or 1)
-    k2 = Decimal(entry.get("rate_k2") or 1)
+    threshold = Decimal(threshold)
+    k1 = Decimal(entry.get("overtime_first_hours_coefficient") or 1)
+    k2 = Decimal(entry.get("overtime_subsequent_hours_coefficient") or 1)
     first_hours = min(hours, max(Decimal(0), threshold - accumulated_task_overtime))
     later_hours = max(Decimal(0), hours - first_hours)
     return (rate * (first_hours * k1 + later_hours * k2)).quantize(
@@ -97,7 +128,15 @@ def calculate_daily_overtime(entries: list[dict]) -> list[dict]:
         key = (entry["user_id"], start.date())
         overtime, hours = _segment_overtime(start, end, entry, daily)
         daily[key] += hours
-        tariff_key = (entry["user_id"], entry["task_id"], start.date())
+        # "daily" resets the threshold each local day; "cumulative" keeps it for the task.
+        application_order = entry.get("overtime_application_order") or "daily"
+        period = start.date() if application_order == "daily" else None
+        tariff_key = (
+            entry["user_id"],
+            entry["task_id"],
+            application_order,
+            period,
+        )
         row_key = (entry["assignment_id"], start.date())
         schedule = WorkSchedule.model_validate(entry["work_schedule"])
         planned = schedule.daily_hours

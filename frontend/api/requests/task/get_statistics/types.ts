@@ -1,4 +1,13 @@
 export interface TaskStatistics {
+	overtime_rule?: {
+		specialists: {
+			user_id: number;
+			threshold_hours: string;
+			first_hours_coefficient: string;
+			subsequent_hours_coefficient: string;
+			application_order: 'daily' | 'cumulative';
+		}[];
+	} | null;
 	overtime?: {
 		assignments: number;
 		participants: number;

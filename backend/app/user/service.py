@@ -39,10 +39,6 @@ class UserService:
             password_hash=get_hashed_password(data.password),
             tenant_id=current_user.tenant_id,
             hourly_rate=data.hourly_rate,
-            rate_calculation_type=data.rate_calculation_type,
-            rate_threshold_hours=data.rate_threshold_hours,
-            rate_k1=data.rate_k1,
-            rate_k2=data.rate_k2,
             work_schedule=data.work_schedule.model_dump(mode="json")
             if data.work_schedule
             else None,
@@ -84,14 +80,6 @@ class UserService:
             user.hourly_rate = None
         elif "hourly_rate" in data.model_fields_set:
             user.hourly_rate = data.hourly_rate
-        if "rate_calculation_type" in data.model_fields_set:
-            user.rate_calculation_type = data.rate_calculation_type
-        if "rate_threshold_hours" in data.model_fields_set:
-            user.rate_threshold_hours = data.rate_threshold_hours
-        if "rate_k1" in data.model_fields_set:
-            user.rate_k1 = data.rate_k1
-        if "rate_k2" in data.model_fields_set:
-            user.rate_k2 = data.rate_k2
         await self._update_work_schedule(user, data)
         self._update_qualifications(user, data)
         self._update_role_rates(user, data)

@@ -6,10 +6,12 @@ from app.executor.models import Executor
 from app.overtime.models import WorkHours
 from app.overtime.schema import (
     OvertimeStatistics,
+    ProjectOvertimeRule,
     ProjectOvertimeWarning,
     WorkSchedule,
 )
 from app.overtime.service import project_overtime_warnings, summarize_overtime
+from app.project.models import Project
 from app.task.models import Task
 from app.user.models import TenantRole, User
 
@@ -103,6 +105,21 @@ async def get_overtime_statistics(
     assignments = await _visible_assignments(session, user, project_id)
     entries = await _visible_entries(session, user, assignments)
     return summarize_overtime(assignments, entries)
+
+
+async def get_project_overtime_rule(
+    session: AsyncSession, user: User, project_id: int | None
+) -> ProjectOvertimeRule | None:
+    """Return the saved project coefficient rule for internal users, if any."""
+    if user.role == TenantRole.CLIENT or project_id is None:
+        return None
+    settings = await session.scalar(
+        select(Project.overtime_rule_settings).where(
+            Project.id == project_id,
+            Project.tenant_id == user.tenant_id,
+        )
+    )
+    return ProjectOvertimeRule.from_settings(settings)
 
 
 async def get_project_overtime_warnings(

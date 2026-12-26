@@ -120,7 +120,11 @@ export default function TaskAnalytics({
 				</Card>
 			</div>
 			{data.overtime && (
-				<OvertimeAnalytics data={data.overtime} projectName={projectName} />
+				<OvertimeAnalytics
+					data={data.overtime}
+					projectName={projectName}
+					rule={data.overtime_rule}
+				/>
 			)}
 		</section>
 	);

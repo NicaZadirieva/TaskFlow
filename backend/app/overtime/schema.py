@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 def _is_local_minute_time(value: time) -> bool:
@@ -38,6 +38,46 @@ class AssignmentScheduleRequest(BaseModel):
     task_id: int
     user_id: int
     work_schedule: WorkSchedule | None = None
+
+
+class ProjectOvertimeSpecialistRule(BaseModel):
+    user_id: int = Field(gt=0)
+    threshold_hours: Decimal = Field(
+        default=Decimal(0), ge=0, max_digits=8, decimal_places=2
+    )
+    first_hours_coefficient: Decimal = Field(
+        default=Decimal(1), gt=0, max_digits=8, decimal_places=4
+    )
+    subsequent_hours_coefficient: Decimal = Field(
+        default=Decimal(1), gt=0, max_digits=8, decimal_places=4
+    )
+    application_order: Literal["daily", "cumulative"] = "daily"
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProjectOvertimeRule(BaseModel):
+    specialists: list[ProjectOvertimeSpecialistRule] = Field(default_factory=list)
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("specialists")
+    @classmethod
+    def unique_specialists(
+        cls, value: list[ProjectOvertimeSpecialistRule]
+    ) -> list[ProjectOvertimeSpecialistRule]:
+        """Reject ambiguous rules for the same specialist."""
+        if len({entry.user_id for entry in value}) != len(value):
+            raise ValueError("Each specialist must be unique")
+        return value
+
+    @classmethod
+    def from_settings(cls, settings: dict | None) -> "ProjectOvertimeRule | None":
+        """Load specialist rules, ignoring legacy project-wide coefficient fields."""
+        if not settings:
+            return None
+        specialists = settings.get("specialists") or []
+        if not specialists:
+            return None
+        return cls.model_validate({"specialists": specialists})
 
 
 class OvertimeMember(BaseModel):
