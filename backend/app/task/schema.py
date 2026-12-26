@@ -13,7 +13,7 @@ from pydantic import (
     computed_field,
 )
 
-from app.overtime.schema import OvertimeStatistics, WorkSchedule
+from app.overtime.schema import OvertimeStatistics, ProjectOvertimeRule, WorkSchedule
 from app.task.models import Priority, Status
 
 
@@ -80,6 +80,7 @@ class AdminGetAllTasksResponse(BaseModel):
 
 class TaskStatisticsOut(BaseModel):
     overtime: OvertimeStatistics | None = None
+    overtime_rule: ProjectOvertimeRule | None = None
     urgent_task_ids: list[int]
     overdue_task_ids: list[int]
     urgent_tasks: int

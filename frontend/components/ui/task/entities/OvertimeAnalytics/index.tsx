@@ -5,16 +5,44 @@ import Link from 'next/link';
 import type { TaskStatistics } from '@/api/requests/task/get_statistics/types';
 import styles from './index.module.css';
 
+function describeApplicationOrder(order: 'daily' | 'cumulative'): string {
+	if (order === 'cumulative') {
+		return 'порог накапливается за задачу';
+	}
+	return 'порог сбрасывается каждый местный день';
+}
+
+function describeRule(
+	rule: TaskStatistics['overtime_rule'],
+	members: NonNullable<TaskStatistics['overtime']>['members']
+): string | null {
+	if (!rule || rule.specialists.length === 0) {
+		return null;
+	}
+	const details = rule.specialists.map((specialist) => {
+		const member = members.find((item) => item.user_id === specialist.user_id);
+		const name = member?.name ?? `ID ${specialist.user_id}`;
+		return `${name}: порог ${Number(specialist.threshold_hours)} ч, коэффициент за первые часы ×${Number(specialist.first_hours_coefficient)}, за последующие ×${Number(specialist.subsequent_hours_coefficient)}; ${describeApplicationOrder(specialist.application_order)}`;
+	});
+	return `Индивидуальные правила специалистов: ${details.join('; ')}.`;
+}
+
 /** Shows overtime costs per current specialist and assignments per team participant. */
 export default function OvertimeAnalytics({
 	data,
-	projectName = 'allProjects'
+	projectName = 'allProjects',
+	rule
 }: {
 	data: NonNullable<TaskStatistics['overtime']>;
 	projectName?: string;
+	rule?: TaskStatistics['overtime_rule'];
 }) {
+	const ruleDescription = describeRule(rule, data.members);
 	return (
 		<Card title="Переработки команды">
+			{ruleDescription && (
+				<Typography.Paragraph>{ruleDescription}</Typography.Paragraph>
+			)}
 			<Statistic
 				title="Назначений с переработкой на участника"
 				value={Number(data.indicator)}

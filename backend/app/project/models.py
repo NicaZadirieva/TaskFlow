@@ -1,5 +1,4 @@
 from datetime import datetime
-from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
@@ -48,6 +47,9 @@ class Project(Base):
     budget: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
     deadline: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     qualification_settings: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
+    overtime_rule_settings: Mapped[dict | None] = mapped_column(
         JSON(none_as_null=True), nullable=True
     )
 
@@ -124,12 +126,6 @@ class ProjectExecutorRate(Base):
             "id", "user_id", "tenant_id", name="uq_project_executor_rate_user_tenant"
         ),
         CheckConstraint("hourly_rate >= 0", name="ck_project_executor_rate_nonnegative"),
-        CheckConstraint(
-            "rate_calculation_type IN ('ordinary', 'extended')",
-            name="ck_project_executor_rate_type",
-        ),
-        CheckConstraint("rate_threshold_hours >= 0", name="ck_project_executor_rate_threshold"),
-        CheckConstraint("rate_k1 > 0 AND rate_k2 > 0", name="ck_project_executor_rate_coefficients"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -138,10 +134,6 @@ class ProjectExecutorRate(Base):
     user_id: Mapped[int] = mapped_column(Integer, nullable=False)
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenant.id"), nullable=False)
     hourly_rate: Mapped[int] = mapped_column(Integer, nullable=False)
-    rate_calculation_type: Mapped[str] = mapped_column(String(12), nullable=False)
-    rate_threshold_hours: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
-    rate_k1: Mapped[Decimal] = mapped_column(Numeric(8, 4), nullable=False)
-    rate_k2: Mapped[Decimal] = mapped_column(Numeric(8, 4), nullable=False)
 
 
 class ProjectClient(Base):

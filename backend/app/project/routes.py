@@ -3,6 +3,7 @@ from typing import Literal
 from fastapi import APIRouter
 from fastapi.responses import Response
 
+from app.overtime.schema import ProjectOvertimeRule
 from app.project.schema import (
     CreateProjectRequest,
     CreateProjectResponse,
@@ -62,6 +63,25 @@ async def save_project_qualification_settings(
 ) -> None:
     """Replace the project-wide assignment qualification settings."""
     await service.save_qualification_settings(user, project_id, dto)
+
+
+@router.get("/{project_id}/overtime-rule", response_model=ProjectOvertimeRule | None)
+async def get_project_overtime_rule(
+    project_id: int, service: ProjectServiceDeps, user: ActiveUserDeps
+) -> ProjectOvertimeRule | None:
+    """Read the project overtime coefficient rule; None means specialist tariffs apply."""
+    return await service.get_overtime_rule(user, project_id)
+
+
+@router.put("/{project_id}/overtime-rule", status_code=204)
+async def save_project_overtime_rule(
+    project_id: int,
+    service: ProjectServiceDeps,
+    user: ActiveUserDeps,
+    dto: ProjectOvertimeRule | None = None,
+) -> None:
+    """Replace or clear the project overtime coefficient rule as OWNER."""
+    await service.save_overtime_rule(user, project_id, dto)
 
 
 @router.get("/{project_id}/rates", response_model=list[ProjectRateOut])

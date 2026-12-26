@@ -13,9 +13,9 @@ from app.executor.schema import AddHoursToExecutorRequest, TaskActivityKind
 from app.github_label.models import GithubLabel
 from app.notification.models import Notification
 from app.overtime.models import TimeEntry, WorkHours, WorkOvertime
-from app.overtime.schema import WorkSchedule
-from app.overtime.service import mark_overtime_estimates
-from app.project.models import ProjectExecutorRate
+from app.overtime.schema import ProjectOvertimeRule, WorkSchedule
+from app.overtime.service import apply_project_overtime_rule, mark_overtime_estimates
+from app.project.models import Project
 from app.shared.db import DbSessionDeps
 from app.task.access import task_scope
 from app.task.models import Task, TaskActivity
@@ -333,56 +333,48 @@ class ExecutorRepository:
         from zoneinfo import ZoneInfo
 
         rows = await self.db_session.execute(
-            select(TimeEntry, WorkHours, Executor, User, ProjectExecutorRate)
+            select(TimeEntry, WorkHours, Executor, Project)
             .join(WorkHours, WorkHours.id == TimeEntry.work_hours_id)
             .join(Executor, Executor.id == TimeEntry.assignment_id)
-            .join(User, User.id == TimeEntry.user_id)
-            .outerjoin(
-                ProjectExecutorRate,
-                ProjectExecutorRate.id == Executor.project_executor_rate_id,
-            )
+            .outerjoin(Project, Project.id == TimeEntry.project_id)
             .where(TimeEntry.tenant_id == tenant_id, TimeEntry.user_id == user_id)
         )
         entries = []
-        for entry, schedule, assignment, specialist, project_rate in rows:
+        for entry, schedule, assignment, project in rows:
             if schedule.timezone is None:
                 continue
             started_at = entry.started_at
             if started_at.tzinfo is None:
                 started_at = started_at.replace(tzinfo=UTC)
             local_start = started_at.astimezone(ZoneInfo(schedule.timezone))
+            project_rule = (
+                ProjectOvertimeRule.from_settings(project.overtime_rule_settings)
+                if project is not None
+                else None
+            )
             entries.append(
-                {
-                    "id": entry.task_activity_id,
-                    "assignment_id": entry.assignment_id,
-                    "user_id": entry.user_id,
-                    "task_id": entry.task_id,
-                    "project_id": entry.project_id,
-                    "tenant_id": entry.tenant_id,
-                    "work_hours_id": entry.work_hours_id,
-                    "hours": str(entry.duration_hours),
-                    "local_started_at": local_start.replace(tzinfo=None).isoformat(),
-                    "hourly_rate": assignment.hourly_rate,
-                    "rate_calculation_type": (
-                        project_rate.rate_calculation_type
-                        if project_rate is not None
-                        else specialist.rate_calculation_type
-                    ),
-                    "rate_threshold_hours": (
-                        project_rate.rate_threshold_hours
-                        if project_rate is not None
-                        else specialist.rate_threshold_hours
-                    ),
-                    "rate_k1": project_rate.rate_k1 if project_rate else specialist.rate_k1,
-                    "rate_k2": project_rate.rate_k2 if project_rate else specialist.rate_k2,
-                    "work_schedule": {
-                        "strategy": schedule.work_strategy_type,
-                        "start": (schedule.work_interval_start or WorkSchedule().start).isoformat(),
-                        "end": (schedule.work_interval_end or WorkSchedule().end).isoformat(),
-                        "daily_hours": str(schedule.work_daily_norm or WorkSchedule().daily_hours),
-                        "timezone": schedule.timezone,
+                apply_project_overtime_rule(
+                    {
+                        "id": entry.task_activity_id,
+                        "assignment_id": entry.assignment_id,
+                        "user_id": entry.user_id,
+                        "task_id": entry.task_id,
+                        "project_id": entry.project_id,
+                        "tenant_id": entry.tenant_id,
+                        "work_hours_id": entry.work_hours_id,
+                        "hours": str(entry.duration_hours),
+                        "local_started_at": local_start.replace(tzinfo=None).isoformat(),
+                        "hourly_rate": assignment.hourly_rate,
+                        "work_schedule": {
+                            "strategy": schedule.work_strategy_type,
+                            "start": (schedule.work_interval_start or WorkSchedule().start).isoformat(),
+                            "end": (schedule.work_interval_end or WorkSchedule().end).isoformat(),
+                            "daily_hours": str(schedule.work_daily_norm or WorkSchedule().daily_hours),
+                            "timezone": schedule.timezone,
+                        },
                     },
-                }
+                    project_rule,
+                )
             )
         return entries
 

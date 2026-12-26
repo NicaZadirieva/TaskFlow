@@ -6,8 +6,9 @@ from unittest.mock import AsyncMock
 import pytest
 from pydantic import ValidationError
 
-from app.overtime.schema import WorkSchedule
+from app.overtime.schema import ProjectOvertimeRule, WorkSchedule
 from app.overtime.service import (
+    apply_project_overtime_rule,
     calculate_overtime,
     mark_overtime_estimates,
     project_overtime_warnings,
@@ -19,6 +20,9 @@ def entry(local_start, hours, assignment=1, user=1, strategy="interval", **sched
     return {
         "id": assignment,
         "assignment_id": assignment,
+        "task_id": assignment,
+        "tenant_id": 1,
+        "work_hours_id": 1,
         "user_id": user,
         "local_started_at": local_start,
         "hours": str(hours),
@@ -72,6 +76,91 @@ def test_daily_norm_splits_a_single_entry_at_midnight():
     assert calculate_overtime(entries) == {
         1: (Decimal(2), Decimal(2000)),
         2: (Decimal(1), Decimal(1000)),
+    }
+
+
+def specialist_rule(user_id=1, order="daily"):
+    return ProjectOvertimeRule.model_validate(
+        {
+            "specialists": [
+                {
+                    "user_id": user_id,
+                    "threshold_hours": 2,
+                    "first_hours_coefficient": "1.5",
+                    "subsequent_hours_coefficient": "2",
+                    "application_order": order,
+                }
+            ]
+        }
+    )
+
+
+def rule_entry(local_start, hours, order="daily"):
+    return apply_project_overtime_rule(
+        entry(local_start, hours), specialist_rule(order=order)
+    )
+
+
+def test_specialist_coefficients_reset_daily_by_default():
+    entries = [
+        rule_entry("2026-11-30T19:00:00", 3),
+        rule_entry("2026-12-01T19:00:00", 3),
+    ]
+    assert calculate_overtime(entries)[1] == (Decimal(6), Decimal(10000))
+
+
+def test_cumulative_order_applies_threshold_across_days_of_the_task():
+    entries = [
+        rule_entry("2026-11-30T19:00:00", 3, "cumulative"),
+        rule_entry("2026-12-01T19:00:00", 3, "cumulative"),
+    ]
+    assert calculate_overtime(entries)[1] == (Decimal(6), Decimal(11000))
+
+
+def test_coefficients_apply_only_to_specialist_with_saved_rule():
+    row = entry("2026-11-30T19:00:00", 3)
+    assert apply_project_overtime_rule(row, None) is row
+    assert calculate_overtime([row])[1] == (Decimal(3), Decimal(3000))
+    rule = specialist_rule(user_id=2)
+    assert apply_project_overtime_rule(row, rule) is row
+    applied = apply_project_overtime_rule(
+        entry("2026-11-30T19:00:00", 3, assignment=2, user=2), rule
+    )
+    assert applied["overtime_threshold_hours"] == Decimal(2)
+    assert applied["overtime_first_hours_coefficient"] == Decimal("1.5")
+    assert applied["overtime_subsequent_hours_coefficient"] == Decimal(2)
+    assert applied["overtime_application_order"] == "daily"
+    assert calculate_overtime([applied])[2] == (Decimal(3), Decimal(5000))
+
+
+def test_specialist_rule_does_not_affect_other_users():
+    rule = ProjectOvertimeRule.model_validate(
+        {
+            "specialists": [
+                {
+                    "user_id": 2,
+                    "threshold_hours": 1,
+                    "first_hours_coefficient": "3",
+                    "subsequent_hours_coefficient": "4",
+                    "application_order": "daily",
+                }
+            ]
+        }
+    )
+    default_entry = apply_project_overtime_rule(
+        entry("2026-11-30T19:00:00", 3, user=1), rule
+    )
+    override_entry = apply_project_overtime_rule(
+        entry("2026-11-30T19:00:00", 3, assignment=2, user=2), rule
+    )
+    assert default_entry == entry("2026-11-30T19:00:00", 3, user=1)
+    assert override_entry["overtime_threshold_hours"] == Decimal(1)
+    assert override_entry["overtime_first_hours_coefficient"] == Decimal(3)
+    assert override_entry["overtime_subsequent_hours_coefficient"] == Decimal(4)
+    assert override_entry["overtime_application_order"] == "daily"
+    assert calculate_overtime([default_entry, override_entry]) == {
+        1: (Decimal(3), Decimal(3000)),
+        2: (Decimal(3), Decimal(11000)),
     }
 
 
@@ -146,6 +235,7 @@ def test_backdated_entry_marks_the_later_task_exceeding_daily_norm():
             ]
         ),
         record_overtime_estimation=AsyncMock(),
+        replace_work_overtimes=AsyncMock(),
     )
     asyncio.run(mark_overtime_estimates(repo, 1, 3, 7))
     repo.get_work_entries.assert_awaited_once_with(3, 1)

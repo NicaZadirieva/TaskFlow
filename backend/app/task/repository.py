@@ -14,6 +14,7 @@ from app.knowledge.repository import get_missing_knowledge_counts
 from app.overtime.models import WorkOvertime
 from app.overtime.repository import (
     get_overtime_statistics,
+    get_project_overtime_rule,
     get_project_overtime_warnings,
 )
 from app.project.models import Project
@@ -206,6 +207,9 @@ class TaskRepository:
         result["urgent_task_ids"] = [row.id for row in rows if row.urgent]
         result["overdue_task_ids"] = [row.id for row in rows if row.overdue]
         result["overtime"] = await get_overtime_statistics(
+            self.db_session, user, project_id
+        )
+        result["overtime_rule"] = await get_project_overtime_rule(
             self.db_session, user, project_id
         )
         return result

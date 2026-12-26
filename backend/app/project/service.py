@@ -9,6 +9,8 @@ from sqlalchemy import delete, select
 
 from app.executor.repository import QualificationRepoDeps
 from app.notification.repository import sync_budget_overrun_notification
+from app.overtime.schema import ProjectOvertimeRule
+from app.overtime.service import calculate_daily_overtime
 from app.project.models import Project, ProjectClient, ProjectRate
 from app.project.repository import ProjectRepositoryDeps
 from app.project.schema import (
@@ -148,6 +150,59 @@ class ProjectService:
         project = await self._get_owned_project(user, project_id)
         project.qualification_settings = settings.model_dump(mode="json")
         await self.repository.save_project(project)
+
+    async def get_overtime_rule(
+        self, user: User, project_id: int
+    ) -> ProjectOvertimeRule | None:
+        """Return saved specialist coefficient rules or None when none are set."""
+        project = await self._get_owned_project(user, project_id)
+        return ProjectOvertimeRule.from_settings(project.overtime_rule_settings)
+
+    async def save_overtime_rule(
+        self, user: User, project_id: int, rule: ProjectOvertimeRule | None
+    ) -> None:
+        """Save or clear specialist coefficient rules and refresh overtime cost."""
+        project = await self._get_owned_project(user, project_id)
+        await self._validate_overtime_specialists(user, rule)
+        has_rules = rule is not None and bool(rule.specialists)
+        project.overtime_rule_settings = (
+            rule.model_dump(mode="json") if has_rules else None
+        )
+        await self.repository.save_project(project)
+        await self._recalculate_project_overtimes(project_id, user.tenant_id)
+
+    async def _validate_overtime_specialists(
+        self, user: User, rule: ProjectOvertimeRule | None
+    ) -> None:
+        """Require every specialist override to target an active TEAM/OWNER user."""
+        if rule is None:
+            return
+        requested = {entry.user_id for entry in rule.specialists}
+        valid = await self.repository.get_active_specialist_ids(
+            user.tenant_id, requested
+        )
+        if requested - valid:
+            raise HTTPException(
+                422,
+                "Specialist must be an active TEAM or OWNER in the tenant",
+            )
+
+    async def _recalculate_project_overtimes(
+        self, project_id: int, tenant_id: int
+    ) -> None:
+        """Refresh materialized daily overtime so totals use the new project rule."""
+        from app.executor.repository import ExecutorRepository
+
+        user_ids = await self.repository.list_project_entry_user_ids(
+            project_id, tenant_id
+        )
+        executor_repo = ExecutorRepository(self.repository.db_session)
+        for user_id in user_ids:
+            entries = await executor_repo.get_work_entries(tenant_id, user_id)
+            await executor_repo.replace_work_overtimes(
+                tenant_id, user_id, calculate_daily_overtime(entries)
+            )
+        await self.repository.db_session.commit()
 
     async def get_project_rates(self, user: User, project_id: int):
         if user.role != TenantRole.OWNER:

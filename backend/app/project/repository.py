@@ -5,6 +5,7 @@ from sqlalchemy import delete, exists, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.executor.models import Executor
+from app.overtime.models import TimeEntry
 from app.project.models import (
     Project,
     ProjectClient,
@@ -121,10 +122,6 @@ class ProjectRepository:
             user_id=user.id,
             tenant_id=tenant_id,
             hourly_rate=hourly_rate or 0,
-            rate_calculation_type=user.rate_calculation_type,
-            rate_threshold_hours=user.rate_threshold_hours,
-            rate_k1=user.rate_k1,
-            rate_k2=user.rate_k2,
         )
         self.db_session.add(snapshot)
         await self.db_session.flush()
@@ -255,10 +252,6 @@ class ProjectRepository:
                     user_id=rate.user_id,
                     tenant_id=tenant_id,
                     hourly_rate=rate.hourly_rate,
-                    rate_calculation_type=user.rate_calculation_type,
-                    rate_threshold_hours=user.rate_threshold_hours,
-                    rate_k1=user.rate_k1,
-                    rate_k2=user.rate_k2,
                 )
                 self.db_session.add(snapshot)
             else:
@@ -269,10 +262,6 @@ class ProjectRepository:
                 )
                 if has_assignment_history is None:
                     snapshot.hourly_rate = rate.hourly_rate
-                    snapshot.rate_calculation_type = user.rate_calculation_type
-                    snapshot.rate_threshold_hours = user.rate_threshold_hours
-                    snapshot.rate_k1 = user.rate_k1
-                    snapshot.rate_k2 = user.rate_k2
 
         await self.db_session.execute(
             delete(ProjectRate).where(ProjectRate.project_id == project_id)
@@ -282,6 +271,35 @@ class ProjectRepository:
         )
         await self.db_session.flush()
         await self.db_session.commit()
+
+    async def list_project_entry_user_ids(
+        self, project_id: int, tenant_id: int
+    ) -> list[int]:
+        """Return specialists with recorded time in the project to refresh their overtime."""
+        statement = (
+            select(TimeEntry.user_id)
+            .where(
+                TimeEntry.project_id == project_id,
+                TimeEntry.tenant_id == tenant_id,
+            )
+            .distinct()
+            .order_by(TimeEntry.user_id)
+        )
+        return list(await self.db_session.scalars(statement))
+
+    async def get_active_specialist_ids(
+        self, tenant_id: int, user_ids: set[int]
+    ) -> set[int]:
+        """Return active OWNER/TEAM users from the requested tenant subset."""
+        if not user_ids:
+            return set()
+        statement = select(User.id).where(
+            User.tenant_id == tenant_id,
+            User.id.in_(user_ids),
+            User.is_active.is_(True),
+            User.role.in_([TenantRole.OWNER, TenantRole.TEAM]),
+        )
+        return set(await self.db_session.scalars(statement))
 
     async def get_project_assignee_ids_with_history(
         self, project_id: int, tenant_id: int
