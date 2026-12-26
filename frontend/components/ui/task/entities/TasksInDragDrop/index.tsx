@@ -250,6 +250,7 @@ export default function TasksInDragDrop({
 														>
 															<TaskDragCard
 																task={task}
+																canManageAssignees={currentUser.role === TenantRole.OWNER}
 																draggable={canDrag(task)}
 																dragging={state.isDragging}
 																onOpen={(item) =>

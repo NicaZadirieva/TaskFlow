@@ -4,8 +4,8 @@ from typing import Annotated, NoReturn
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, HTTPException
-from sqlalchemy import func, or_, select, update
-from sqlalchemy.orm import selectinload, with_loader_criteria
+from sqlalchemy import and_, exists, func, or_, select, update
+from sqlalchemy.orm import aliased, selectinload, with_loader_criteria
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.executor.models import Executor
@@ -625,9 +625,20 @@ class ExecutorRepository:
         return res.scalar_one_or_none()
 
     async def get_planned_by_all_users(self, task_id: int, tenant_id: int):
+        newer = aliased(Executor)
         stmt = select(func.sum(Executor.planned)).where(
             Executor.task_id == task_id,
             Executor.tenant_id == tenant_id,
+            ~exists(select(newer.id).where(
+                newer.tenant_id == Executor.tenant_id,
+                newer.task_id == Executor.task_id,
+                newer.user_id == Executor.user_id,
+                newer.role_in_task == Executor.role_in_task,
+                or_(
+                    newer.assigned_at > Executor.assigned_at,
+                    and_(newer.assigned_at == Executor.assigned_at, newer.id > Executor.id),
+                ),
+            )),
         )
         res = await self.db_session.execute(stmt)
         return res.scalar_one_or_none()

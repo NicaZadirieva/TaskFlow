@@ -1,6 +1,7 @@
 import type { ExecutorShortOut } from '@/api/dto/task/get_tasks/ExecutorShortOut';
 import type { Executor } from '@/entities/executor.interface';
 import { defaultWorkSchedule } from '@/entities/work-schedule.interface';
+import toNum from '@/utils/toNum';
 
 export function fromExecutorOut(dto: ExecutorShortOut): Executor {
 	return {
@@ -16,8 +17,8 @@ export function fromExecutorOut(dto: ExecutorShortOut): Executor {
 		roleInTask: dto.role_in_task,
 		isActive: dto.is_active,
 		removed: dto.removed,
-		hours: dto.hours ? dto.hours : 0,
-		planned: dto.planned ? dto.planned : 0,
+		hours: toNum(dto.hours),
+		planned: toNum(dto.planned),
 		hourlyRate: dto.hourly_rate ? dto.hourly_rate : 0,
 		removeReason: dto.remove_reason ? dto.remove_reason : undefined,
 		reassignedReason: dto.reassigned_reason ? dto.reassigned_reason : undefined

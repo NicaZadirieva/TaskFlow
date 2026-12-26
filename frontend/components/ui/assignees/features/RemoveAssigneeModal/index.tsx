@@ -26,7 +26,7 @@ export default function RemoveAssigneeModal({
 	assignee
 }: {
 	assignee: Executor;
-	onRemove: (newAssignee: Executor) => void;
+	onRemove: (newAssignee: Executor) => void | Promise<void>;
 	isOpen: boolean;
 	onClose: () => void;
 }) {
@@ -46,7 +46,11 @@ export default function RemoveAssigneeModal({
 			return;
 		}
 		const newAssignee = { ...assignee, removed: true, removeReason: reason };
-		await onRemove(newAssignee);
+		try {
+			await onRemove(newAssignee);
+		} catch {
+			return;
+		}
 
 		message.success(`${newAssignee.userName} удалён: ${reason}`);
 		closeRemoveModal();

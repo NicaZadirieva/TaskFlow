@@ -26,6 +26,7 @@ import EditTaskForm from '../../features/EditTaskForm';
 import FitEstimate from '../../features/FitEstimate';
 import { User } from '@/entities/user.interface';
 import { useReassignAssignee } from '@/hooks/useReassignAssignee';
+import { useRemoveAssignee } from '@/hooks/useRemoveAssignee';
 
 export default function TaskEditor({
 	task,
@@ -67,6 +68,7 @@ export default function TaskEditor({
 		taskId: task.id,
 		onSuccess: () => router.refresh()
 	});
+	const removeAssigneeMutation = useRemoveAssignee({ taskId: task.id });
 
 	const [editedTask, updateEditedTask] = useState<Task>(task);
 
@@ -79,7 +81,19 @@ export default function TaskEditor({
 		updateEditedTask((prev) => ({ ...prev, ...patch }));
 	}, []);
 
-	const removeAssignee = (removed: Executor) => {
+	const removeAssignee = async (removed: Executor) => {
+		if (removed.id != null) {
+			await removeAssigneeMutation.mutateAsync(removed);
+			updateEditedTask((prev) => ({
+				...prev,
+				assignees: prev.assignees.map((entry) =>
+					entry.id === removed.id ? { ...removed, isActive: false } : entry
+				)
+			}));
+			setRemoving(null);
+			router.refresh();
+			return;
+		}
 		updateEditedTask((prev) => {
 			const index = prev.assignees.findIndex((a) => a.id === removed.id);
 			if (index === -1) {
@@ -113,12 +127,12 @@ export default function TaskEditor({
 		}
 
 		try {
-			await reassignAssignee.mutateAsync(assignee);
+			const replacement = await reassignAssignee.mutateAsync(assignee);
 			updateEditedTask((prev) => ({
 				...prev,
 				assignees: prev.assignees.map((entry) =>
 					entry.id === assignee.id
-						? { ...entry, removed: false, removeReason: undefined }
+						? { ...entry, id: replacement.id, isActive: true, removed: false, removeReason: undefined }
 						: entry
 				)
 			}));

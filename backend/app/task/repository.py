@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import Select, and_, cast, exists, func, literal, or_, select
+from sqlalchemy import Select, and_, case, cast, exists, func, literal, or_, select
 from sqlalchemy.orm import aliased, selectinload, with_loader_criteria
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.types import Numeric
@@ -332,7 +332,7 @@ class TaskRepository:
         user_ids: list[int] | None = None,
     ) -> Select:
         if f.ids is not None:
-            return stmt.where(Task.id.in_(f.ids))
+            stmt = stmt.where(Task.id.in_(f.ids))
 
         if f.q.strip():
             stmt = self._apply_text_filter(stmt, f.q.strip())
@@ -398,9 +398,18 @@ class TaskRepository:
         planned_budget = zero
         actual_budget = zero
 
+        latest = {}
+        for e in executors:
+            key = (e.tenant_id, e.task_id, e.user_id, e.role_in_task)
+            if key not in latest or (e.assigned_at, e.id) > (
+                latest[key].assigned_at, latest[key].id
+            ):
+                latest[key] = e
+
         for e in executors:
             rate = Decimal(e.hourly_rate or 0)
-            planned = e.planned if e.planned is not None else zero
+            key = (e.tenant_id, e.task_id, e.user_id, e.role_in_task)
+            planned = (e.planned or zero) if latest[key] is e else zero
             hours = e.hours if e.hours is not None else zero
 
             planned_hours += planned
@@ -431,7 +440,19 @@ class TaskRepository:
 
         zero = literal(Decimal(0), Numeric(12, 2))
 
-        planned_amount = func.coalesce(Executor.planned, zero) * func.coalesce(
+        newer = aliased(Executor)
+        has_newer = exists(select(newer.id).where(
+            newer.tenant_id == Executor.tenant_id,
+            newer.task_id == Executor.task_id,
+            newer.user_id == Executor.user_id,
+            newer.role_in_task == Executor.role_in_task,
+            or_(
+                newer.assigned_at > Executor.assigned_at,
+                and_(newer.assigned_at == Executor.assigned_at, newer.id > Executor.id),
+            ),
+        ))
+        planned = case((has_newer, zero), else_=func.coalesce(Executor.planned, zero))
+        planned_amount = planned * func.coalesce(
             cast(Executor.hourly_rate, Numeric(12, 2)), zero
         )
         actual_amount = func.coalesce(Executor.hours, zero) * func.coalesce(
@@ -460,7 +481,7 @@ class TaskRepository:
         stmt = (
             select(
                 Executor.task_id,
-                func.coalesce(func.sum(Executor.planned), zero).label(
+                func.coalesce(func.sum(planned), zero).label(
                     "estimated_hours"
                 ),
                 func.coalesce(func.sum(Executor.hours), zero).label("actual_hours"),

@@ -219,6 +219,15 @@
 	min-width: 0;
 }
 
+.removed {
+	text-decoration: line-through;
+	color: var(--ant-text-3);
+}
+
+.assigneeAction {
+	flex-shrink: 0;
+}
+
 .assigneeInfo {
 	display: flex;
 	align-items: center;

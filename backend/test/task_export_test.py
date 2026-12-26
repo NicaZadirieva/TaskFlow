@@ -142,7 +142,7 @@ def test_csv_export_keeps_only_task_rows():
     assert "Неудачная оценка" not in content
 
 
-def test_excel_id_selection_marks_other_filters_as_unused():
+def test_excel_id_selection_reports_other_filters():
     service = TaskService(None, None, None, None)
     service.list_tasks = AsyncMock(return_value=SimpleNamespace(items=[]))
     content = asyncio.run(
@@ -156,5 +156,6 @@ def test_excel_id_selection_marks_other_filters_as_unused():
     with ZipFile(BytesIO(content)) as archive:
         sheet = archive.read("xl/worksheets/sheet2.xml").decode()
         assert "11, 22" in sheet
-        assert "Не применяется при выборе по ID задач" in sheet
-        assert "ignored" not in sheet
+        assert "Не применяется при выборе по ID задач" not in sheet
+        assert "ignored" in sheet
+        assert ">7<" in sheet

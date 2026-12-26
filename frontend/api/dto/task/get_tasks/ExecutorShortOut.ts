@@ -15,8 +15,8 @@ export interface ExecutorShortOut {
 	is_active: boolean;
 	removed: boolean;
 
-	hours?: number | null;
-	planned?: number | null;
+	hours?: number | string | null;
+	planned?: number | string | null;
 
 	hourly_rate?: number | null;
 	remove_reason?: string | null;
