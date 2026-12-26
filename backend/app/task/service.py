@@ -142,6 +142,19 @@ def _latest_executor_assignments(executors: list[Executor]) -> list[Executor]:
     return list(latest.values())
 
 
+def _executor_outputs(executors: list[Executor]) -> list[ExecutorShortOut]:
+    totals: dict[tuple[int, str], Decimal] = {}
+    for executor in executors:
+        key = (executor.user_id, executor.role_in_task)
+        totals[key] = totals.get(key, Decimal(0)) + (executor.hours or Decimal(0))
+    return [
+        ExecutorShortOut.model_validate(executor).model_copy(
+            update={"hours": totals[(executor.user_id, executor.role_in_task)]}
+        )
+        for executor in _latest_executor_assignments(executors)
+    ]
+
+
 def _task_export_row(task: Task, format: str) -> list[str]:
     return [
         str(task.id),
@@ -1337,10 +1350,7 @@ class TaskService:
                 "executors": (
                     []
                     if user.role == TenantRole.CLIENT
-                    else [
-                        ExecutorShortOut.model_validate(executor)
-                        for executor in _latest_executor_assignments(task.executors)
-                    ]
+                    else _executor_outputs(task.executors)
                 ),
                 "task_images": image_urls,
             }
@@ -1387,12 +1397,7 @@ class TaskService:
                         "executors": (
                             []
                             if user.role == TenantRole.CLIENT
-                            else [
-                                ExecutorShortOut.model_validate(executor)
-                                for executor in _latest_executor_assignments(
-                                    task.executors
-                                )
-                            ]
+                            else _executor_outputs(task.executors)
                         ),
                         "task_images": await self._presign_task_images(
                             task.task_images, task.id, user.tenant_id

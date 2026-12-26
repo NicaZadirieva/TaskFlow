@@ -50,7 +50,7 @@ def test_task_totals_use_latest_plan_and_all_actual_hours(api):  # noqa: F811
     task = client.get("/v1/task/2").json()
     qa = next(entry for entry in task["executors"] if entry["role_in_task"] == "QA")
     assert float(qa["planned"]) == 5
-    assert float(qa["hours"]) == 3
+    assert float(qa["hours"]) == 4
     assert float(task["executors_estimated_hours"]) == 5
     assert float(task["executors_estimated_budget"]) == 500
     response = client.put("/v1/executor/hours/add", json={
@@ -166,7 +166,7 @@ def test_separate_roles_keep_rates_hours_and_removal_independent(api):  # noqa: 
     assert restored["executors_estimated_hours"] == before["executors_estimated_hours"]
     assert float(restored["estimated_hours"]) == 7
     restored_qa = next(e for e in restored["executors"] if e["role_in_task"] == "QA")
-    assert restored_qa["hours"] is None
+    assert float(restored_qa["hours"]) == 3
     assert float(restored_qa["planned"]) == 2
     response = client.put(
         "/v1/executor/hours/add",
@@ -176,8 +176,10 @@ def test_separate_roles_keep_rates_hours_and_removal_independent(api):  # noqa: 
     restored = client.get("/v1/task/2").json()
     assert candidate_hours() == (7, 6)
     restored_qa = next(e for e in restored["executors"] if e["role_in_task"] == "QA")
-    assert float(restored_qa["hours"]) == 2
+    assert float(restored_qa["hours"]) == 5
     assert float(restored_qa["planned"]) == 2
+    restored_backend = next(e for e in restored["executors"] if e["role_in_task"] == "Backend")
+    assert float(restored_backend["hours"] or 0) == 0
     assert float(restored["executors_actual_hours"]) == 6
     assert float(restored["executors_actual_budget"]) == 4000
     assert float(response.json()["all_hours"]) == 6
@@ -185,13 +187,27 @@ def test_separate_roles_keep_rates_hours_and_removal_independent(api):  # noqa: 
     assert float(restored["estimated_hours"]) == 7
     listed = next(t for t in client.get("/v1/task/all").json()["items"] if t["id"] == 2)
     listed_qa = next(e for e in listed["executors"] if e["role_in_task"] == "QA")
-    assert float(listed_qa["hours"]) == 2
+    assert float(listed_qa["hours"]) == 5
     assert float(listed_qa["planned"]) == 2
     with Session(engine) as session:
         old = session.get(Executor, qa["id"])
         new = session.get(Executor, restored_qa["id"])
         assert (float(old.hours), float(new.hours)) == (3, 2)
         assert (float(old.planned), float(new.planned)) == (2, 2)
+    assert client.post(
+        "/v1/executor/remove",
+        json={"task_id": 2, "user_id": 5, "assignment_id": restored_qa["id"]},
+    ).status_code == 200
+    assert client.post(
+        "/v1/executor/reassign",
+        json={"task_id": 2, "user_id": 5, "assignment_id": restored_qa["id"]},
+    ).status_code == 200
+    restored_again = client.get("/v1/task/2").json()
+    qa_again = next(e for e in restored_again["executors"] if e["role_in_task"] == "QA")
+    assert float(qa_again["planned"]) == 2
+    assert float(qa_again["hours"]) == 5
+    assert restored_again["executors_estimated_hours"] == before["executors_estimated_hours"]
+    assert float(restored_again["executors_actual_hours"]) == 6
     assert (
         client.post(
             "/v1/executor/create",
