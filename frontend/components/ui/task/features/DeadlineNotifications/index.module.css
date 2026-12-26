@@ -1,7 +1,14 @@
 .notifications {
 	display: flex;
 	justify-content: flex-end;
-	margin-bottom: 16px;
+}
+
+.bell {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	background: var(--ant-text-2, #595959);
+	mask: url('/design/header/notifications-bell.svg') center / contain no-repeat;
 }
 
 .list {

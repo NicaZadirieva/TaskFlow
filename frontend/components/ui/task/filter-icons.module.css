@@ -1,0 +1,15 @@
+.arrow,
+.reset {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	flex: none;
+	background: var(--ant-text-3, #8c8c8c);
+	mask: url('/design/filters/chevron-down.svg') center / contain no-repeat;
+	pointer-events: none;
+}
+
+.reset {
+	background: var(--ant-text-2, #595959);
+	mask-image: url('/design/filters/reset-filters.svg');
+}

@@ -5,6 +5,7 @@ import { useTaskFilters } from '@/hooks/useTaskFilters';
 import type { TaskDeadline } from '@/lib/taskFilters';
 
 import { Select } from 'antd';
+import icons from '../../filter-icons.module.css';
 
 const deadlineOptions: { value: TaskDeadline; label: string }[] = [
 	{ value: 'overdue', label: 'Просрочено' },
@@ -19,6 +20,7 @@ export default function DeadlineFilter() {
 
 	return (
 		<Select<TaskDeadline[]>
+			suffixIcon={<span className={icons.arrow} aria-hidden="true" />}
 			mode="multiple"
 			allowClear
 			placeholder="Дедлайн"

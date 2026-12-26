@@ -1,0 +1,91 @@
+.header {
+	min-height: 56px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 24px;
+	background: var(--ant-surface, #fff);
+	border-bottom: 1px solid var(--ant-line, #f0f0f0);
+	box-sizing: border-box;
+}
+
+.headerSkeleton {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+	width: 100%;
+}
+
+.skeletonGroup {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.skeletonGroup:first-child {
+	gap: 8px;
+}
+
+.skeletonSearch:global(.ant-skeleton-element),
+.skeletonNotifications:global(.ant-skeleton-element),
+.skeletonPage:global(.ant-skeleton-element),
+.skeletonPageSize:global(.ant-skeleton-element) {
+	max-width: 100%;
+}
+
+.skeletonSearch :global(.ant-skeleton-input) {
+	width: 312px;
+}
+.skeletonViews,
+.skeletonPages {
+	display: flex;
+	align-items: center;
+}
+
+.skeletonViews {
+	gap: 2px;
+}
+
+.skeletonPages {
+	gap: 8px;
+}
+
+.skeletonViews :global(.ant-skeleton-button),
+.skeletonPages :global(.ant-skeleton-button) {
+	min-width: 0;
+}
+
+.skeletonBoard :global(.ant-skeleton-button) {
+	width: 83px;
+}
+.skeletonList :global(.ant-skeleton-button) {
+	width: 90px;
+}
+.skeletonDrag :global(.ant-skeleton-button) {
+	width: 116px;
+}
+.skeletonPage :global(.ant-skeleton-button) {
+	width: 32px;
+}
+.skeletonPageSize :global(.ant-skeleton-button) {
+	width: 111px;
+}
+
+.skeletonDivider {
+	width: 1px;
+	height: 20px;
+	background: var(--ant-line, #f0f0f0);
+}
+.skeletonNotifications :global(.ant-skeleton-button) {
+	width: 162px;
+}
+
+@media (max-width: 1100px) {
+	.header {
+		flex-wrap: wrap;
+	}
+}

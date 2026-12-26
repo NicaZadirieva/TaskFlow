@@ -20,7 +20,7 @@ export default function DraftAssigneeDialogs({
 	removing: Executor | null;
 	setRemoving: (assignee: Executor | null) => void;
 	addAssignee: (assignee: Executor) => void;
-	removeAssignee: (assignee: Executor) => void;
+	removeAssignee: (assignee: Executor) => void | Promise<void>;
 	users: User[];
 }) {
 	return (

@@ -17,6 +17,17 @@ beforeEach(() => {
 	navigation.search = 'priority=high&tag=2&sortBy=due_date&offset=100';
 });
 
+it('keeps navigation in the header and filters in the page', () => {
+	const { rerender } = render(<TaskListControls variant="header" total={200} />);
+	expect(screen.getByRole('searchbox', { name: 'Поиск задач' })).toBeInTheDocument();
+	expect(screen.getByText('Drag & Drop')).toBeInTheDocument();
+	expect(screen.getByTitle('2')).toBeInTheDocument();
+	expect(screen.queryByRole('button', { name: 'Сбросить фильтры' })).not.toBeInTheDocument();
+	rerender(<TaskListControls variant="filters" />);
+	expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+	expect(screen.getByRole('button', { name: 'Сбросить фильтры' })).toBeInTheDocument();
+});
+
 it('keeps explicit IDs on pagination and clears them when opening all tasks', async () => {
 	navigation.search = 'ids=11,22&view=list&limit=10';
 	render(<TaskListControls total={22} />);
@@ -39,6 +50,15 @@ it('preserves filters, sorting and offset when switching to the list', async () 
 	expect(params.get('tag')).toBe('2');
 	expect(params.get('sortBy')).toBe('due_date');
 	expect(params.get('offset')).toBe('100');
+});
+
+it('keeps the drag view when changing filters', async () => {
+	navigation.search = 'view=drag';
+	render(<TaskListControls />);
+	await userEvent.type(screen.getByRole('searchbox', { name: 'Поиск задач' }), 'релиз{Enter}');
+	const params = new URL(navigation.push.mock.calls[0][0], 'http://localhost').searchParams;
+	expect(params.get('view')).toBe('drag');
+	expect(params.get('q')).toBe('релиз');
 });
 
 it('resets filters and sorting while keeping the list view', async () => {

@@ -13,6 +13,10 @@ from uuid import uuid4
 from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from fastapi import Depends, HTTPException, UploadFile
+from minio import Minio
+from minio.error import S3Error
+
 from app.executor.models import Executor
 from app.executor.repository import QualificationRepoDeps
 from app.github_label.models import GithubLabel
@@ -39,11 +43,11 @@ from app.task.models import Task, TaskActivity
 from app.task.schema import (
     CreateTaskExecutor,
     CreateTaskRequest,
-    ExecutorShortOut,
     EstimateExecutorOut,
     EstimateQualification,
     EstimateQualificationOut,
     EstimateRoleRequirement,
+    ExecutorShortOut,
     FitEstimateRequest,
     FitEstimateResponse,
     TaskDeadlineWarning,
@@ -56,9 +60,6 @@ from app.task.schema import (
     UserShortOut,
 )
 from app.user.models import TenantRole, User
-from fastapi import Depends, HTTPException, UploadFile
-from minio import Minio
-from minio.error import S3Error
 
 from .repository import TaskRepoDeps
 
@@ -141,6 +142,19 @@ def _latest_executor_assignments(executors: list[Executor]) -> list[Executor]:
     return list(latest.values())
 
 
+def _executor_outputs(executors: list[Executor]) -> list[ExecutorShortOut]:
+    totals: dict[tuple[int, str], Decimal] = {}
+    for executor in executors:
+        key = (executor.user_id, executor.role_in_task)
+        totals[key] = totals.get(key, Decimal(0)) + (executor.hours or Decimal(0))
+    return [
+        ExecutorShortOut.model_validate(executor).model_copy(
+            update={"hours": totals[(executor.user_id, executor.role_in_task)]}
+        )
+        for executor in _latest_executor_assignments(executors)
+    ]
+
+
 def _task_export_row(task: Task, format: str) -> list[str]:
     return [
         str(task.id),
@@ -166,14 +180,7 @@ def _export_tasks_csv(rows: list[list[str]]) -> bytes:
     return output.getvalue().encode("utf-8-sig")
 
 
-def _filter_is_ignored_by_ids(filters: TaskFilters, key: str) -> bool:
-    ignored_keys = {"q", "priority", "status", "deadline", "tag_ids"}
-    return filters.ids is not None and key in ignored_keys
-
-
-def _filter_display_value(filters: TaskFilters, key: str, value) -> str:
-    if _filter_is_ignored_by_ids(filters, key):
-        return "Не применяется при выборе по ID задач"
+def _filter_display_value(value) -> str:
     if isinstance(value, list):
         return ", ".join(str(item) for item in value) or "Пустая выборка"
     if value is None or value == "":
@@ -181,9 +188,7 @@ def _filter_display_value(filters: TaskFilters, key: str, value) -> str:
     return str(value)
 
 
-def _display_user_ids(filters: TaskFilters, user_ids: list[int] | None) -> str:
-    if filters.ids is not None:
-        return "Не применяется при выборе по ID задач"
+def _display_user_ids(user_ids: list[int] | None) -> str:
     if not user_ids:
         return "Не задан"
     return ", ".join(str(item) for item in user_ids)
@@ -207,8 +212,8 @@ def _task_export_filter_rows(
     values = filters.model_dump(mode="json")
     filter_rows = [["Фильтр", "Значение"]]
     for key, label in labels.items():
-        filter_rows.append([label, _filter_display_value(filters, key, values[key])])
-    filter_rows.append(["ID исполнителей", _display_user_ids(filters, user_ids)])
+        filter_rows.append([label, _filter_display_value(values[key])])
+    filter_rows.append(["ID исполнителей", _display_user_ids(user_ids)])
     return filter_rows
 
 
@@ -1345,10 +1350,7 @@ class TaskService:
                 "executors": (
                     []
                     if user.role == TenantRole.CLIENT
-                    else [
-                        ExecutorShortOut.model_validate(executor)
-                        for executor in _latest_executor_assignments(task.executors)
-                    ]
+                    else _executor_outputs(task.executors)
                 ),
                 "task_images": image_urls,
             }
@@ -1395,12 +1397,7 @@ class TaskService:
                         "executors": (
                             []
                             if user.role == TenantRole.CLIENT
-                            else [
-                                ExecutorShortOut.model_validate(executor)
-                                for executor in _latest_executor_assignments(
-                                    task.executors
-                                )
-                            ]
+                            else _executor_outputs(task.executors)
                         ),
                         "task_images": await self._presign_task_images(
                             task.task_images, task.id, user.tenant_id

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import ColoredFilterOption from '../../../shared/ColoredFilterOption';
 import MultipleFilterDropdownProps from './MultipleFilterDropdownProps.props';
 import FilterSelectionLabel from '../FilterSelectionLabel';
+import icons from '../../filter-icons.module.css';
 
 export default function MultipleFilterDropdown({
 	storage,
@@ -31,6 +32,7 @@ export default function MultipleFilterDropdown({
 
 	return (
 		<Select
+			suffixIcon={<span className={icons.arrow} aria-hidden="true" />}
 			className={cn({ [styles.active]: selected.length > 0 })}
 			style={{ width: widthInPx }}
 			mode="multiple"

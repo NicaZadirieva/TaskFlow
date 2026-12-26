@@ -40,8 +40,9 @@ export function useTaskFilters() {
 			}
 
 			const params = filtersToSearchParams(next);
-			if (searchParams?.get('view') === 'list') {
-				params.set('view', 'list');
+			const view = searchParams?.get('view');
+			if (view === 'list' || view === 'drag') {
+				params.set('view', view);
 			}
 			const qs = params.toString();
 			const url = qs ? `${pathname}?${qs}` : pathname;

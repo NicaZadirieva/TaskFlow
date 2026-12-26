@@ -11,7 +11,6 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { buildMenuItems, buildSelection } from './helper/builders';
 import { NAV_ITEMS } from './nav_items_content';
-import DeadlineNotifications from '@/components/ui/task/features/DeadlineNotifications';
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
@@ -21,10 +20,12 @@ const MOBILE_BREAKPOINT = 576; // совпадает с sm в antd
 
 export default function SideMenu({
 	children,
+	header,
 	role,
 	tenantSlug
 }: {
 	children: React.ReactNode;
+	header: React.ReactNode;
 	role: TenantRole;
 	tenantSlug: string;
 }) {
@@ -158,8 +159,8 @@ export default function SideMenu({
 
 			<Layout className={cn('side-menu-content', styles.mainLayout)}>
 				<div className="side-menu-mobile-spacer" />
+				{header}
 				<Content className={styles.mainContent}>
-					<DeadlineNotifications />
 					{children}
 				</Content>
 			</Layout>

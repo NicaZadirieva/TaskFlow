@@ -1,5 +1,5 @@
-import TaskLoading from '@/components/ui/task/widgets/TaskLoading';
+import TaskResultsLoading from './TaskResultsLoading';
 
 export default function Loading() {
-	return <TaskLoading />;
+	return <TaskResultsLoading />;
 }
