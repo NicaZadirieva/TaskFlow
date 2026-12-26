@@ -1,6 +1,5 @@
 'use client';
 
-import { BellOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Badge, Button, Drawer, Empty, Spin } from 'antd';
 import Link from 'next/link';
@@ -80,32 +79,31 @@ export default function DeadlineNotifications() {
 		warnings.data.length === 0 && hours.data.length === 0 &&
 		overtime.data.length === 0 && stored.data.length === 0;
 	return (
-		<div className={styles.notifications}>
-			<Badge
-				count={
-					(warnings.data?.length ?? 0) +
+		<div className={styles.notifications} data-name="Button · Уведомления">
+			<Button
+				aria-label="Уведомления"
+				icon={<span className={styles.bell} aria-hidden="true" />}
+				onClick={() => {
+					setOpen(true);
+					void warnings.refetch();
+					void stored.refetch();
+					void hours.refetch();
+					void overtime.refetch();
+					void knowledge.refetch();
+					void events.refetch();
+				}}
+			>
+				Уведомления
+				<Badge
+					count={
+						(warnings.data?.length ?? 0) +
 					(stored.data?.filter((item) => item.view_at === null && item.status === 'open').length ?? 0) +
 					(hours.data?.length ?? 0) +
 					(overtime.data?.length ?? 0) + (knowledge.data?.length ?? 0) + (events.data?.length ?? 0)
-				}
-				overflowCount={999}
-			>
-				<Button
-					aria-label="Уведомления"
-					icon={<BellOutlined />}
-					onClick={() => {
-						setOpen(true);
-						void warnings.refetch();
-						void stored.refetch();
-						void hours.refetch();
-						void overtime.refetch();
-						void knowledge.refetch();
-						void events.refetch();
-					}}
-				>
-					Уведомления
-				</Button>
-			</Badge>
+					}
+					overflowCount={999}
+				/>
+			</Button>
 			<Drawer
 				title="Уведомления"
 				rootClassName={styles.drawer}
@@ -209,7 +207,7 @@ export default function DeadlineNotifications() {
 											{warning.expected_finish && (
 												<div>
 													Расчётное завершение:{' '}
-														{formatDeadline(warning.expected_finish, warning.timezone)}
+													{formatDeadline(warning.expected_finish, warning.timezone)}
 												</div>
 											)}
 										</>
@@ -228,8 +226,8 @@ export default function DeadlineNotifications() {
 								<div>
 									{item.notification_type === 'budget_overrun' && item.payload && (
 										<div>
-										План: {String(item.payload.planned_budget)}; бюджет: {String(item.payload.project_budget)}; превышение: {String(item.payload.overrun)}
-									</div>
+											План: {String(item.payload.planned_budget)}; бюджет: {String(item.payload.project_budget)}; превышение: {String(item.payload.overrun)}
+										</div>
 									)}
 									{item.notification_type === 'work_overtime' && item.payload && (
 										<div>Переработка: {String(item.payload.hours)} ч; стоимость: {String(item.payload.cost)}</div>
@@ -247,8 +245,8 @@ export default function DeadlineNotifications() {
 												: 'не задан'}
 										</div>
 									)}
-									{item.project_id && <Link href={`/projects/${item.project_id}`} onClick={() => { setOpen(false); void markNotificationRead(item.id); }}>Открыть проект</Link>}
-									{item.view_at === null && <Button size="small" onClick={() => { void markNotificationRead(item.id).then(() => stored.refetch()); }}>Отметить прочитанным</Button>}
+									{item.project_id && <Link href={`/projects/${item.project_id}`} onClick={() => { setOpen(false); void markNotificationRead(item.id) }}>Открыть проект</Link>}
+									{item.view_at === null && <Button size="small" onClick={() => { void markNotificationRead(item.id).then(() => stored.refetch()) }}>Отметить прочитанным</Button>}
 								</div>
 							}
 						/>

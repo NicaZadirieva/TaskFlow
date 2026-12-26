@@ -1,0 +1,45 @@
+.content {
+	min-height: calc(100vh - 104px);
+	padding: 4px 8px 8px;
+	background: var(--ant-bg, #f5f5f5);
+}
+
+.filters {
+	margin-bottom: 16px;
+}
+
+.filtersSkeleton {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 24px;
+}
+
+.filtersSkeleton :global(.ant-skeleton-button) {
+	min-width: 0;
+}
+.priority :global(.ant-skeleton-button) {
+	width: 170px;
+}
+.status :global(.ant-skeleton-button) {
+	width: 150px;
+}
+.tags :global(.ant-skeleton-button) {
+	width: 150px;
+}
+.assignees :global(.ant-skeleton-button) {
+	width: 200px;
+}
+.deadline :global(.ant-skeleton-button) {
+	width: 190px;
+}
+.sortBy :global(.ant-skeleton-button) {
+	width: 161px;
+}
+.sortOrder :global(.ant-skeleton-button) {
+	width: 134px;
+}
+.reset :global(.ant-skeleton-button) {
+	width: 175px;
+}

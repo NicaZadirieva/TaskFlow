@@ -4,6 +4,8 @@ import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 
 import SideMenu from '../../components/layout/menu';
+import AppHeader from './AppHeader';
+import TaskLoadingProvider from './TaskLoadingContext';
 import { Providers } from '../providers';
 import './globals.css';
 
@@ -34,7 +36,9 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
 					key={`${currentUser.tenant_id}:${currentUser.user_id}:${currentUser.role}`}
 				>
 					<AntdRegistry>
-						<SideMenu role={currentUser.role} tenantSlug={currentUser.tenant_slug}>{children}</SideMenu>
+						<TaskLoadingProvider>
+							<SideMenu role={currentUser.role} tenantSlug={currentUser.tenant_slug} header={<AppHeader />}>{children}</SideMenu>
+						</TaskLoadingProvider>
 					</AntdRegistry>
 				</Providers>
 			</body>

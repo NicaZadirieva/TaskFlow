@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import TaskList from '@/components/ui/task/widgets/TaskList';
-import TaskLoading from '@/components/ui/task/widgets/TaskLoading';
+import TaskResultsLoading from './TaskResultsLoading';
 import { toURLSearchParams } from '@/lib/toUrlSearchParams';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -15,7 +15,7 @@ export default async function ListAllTasksPage({
 		<Suspense
 			key={params.toString()}
 			fallback={
-				<TaskLoading view={params.get('view') === 'list' ? 'list' : 'board'} />
+				<TaskResultsLoading view={params.get('view') === 'list' ? 'list' : 'board'} />
 			}
 		>
 			<TaskList searchParams={searchParams} />
